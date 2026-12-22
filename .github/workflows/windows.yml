@@ -1,6 +1,6 @@
 # Windows (lots 0.0 et 0.3) : tests du moteur qui doit tourner sous Windows, puis l'app de bureau MotionStudio en
-# installeur NSIS x64 NON SIGNÉ (bêta pour quelques testeurs, décision d'Alexis du 8/12 ; signature Azure avant
-# l'ouverture publique), en artefact téléchargeable. Le DMG Mac se construit sur le Mac d'Alexis (signature
+# installeur NSIS x64 NON SIGNÉ (Windows affiche un avertissement au premier lancement ; signature Azure
+# possible plus tard par les variables du flux), en artefact téléchargeable. Le DMG Mac se construit sur un Mac (signature
 # Developer ID dans son trousseau), pas ici.
 #
 # Fichiers hors git : app/construire.ts les produit avec les programmes épinglés (app/binaires.json) :
@@ -78,9 +78,7 @@ jobs:
           key: binaires-win32-x64-${{ hashFiles('app/binaires.json') }}
       # Programmes épinglés (Bun, ffmpeg, ffprobe, yt-dlp), whisper-cli compilé, bruitages et musiques produits,
       # interface et page de rendu construites, moteur regroupé, dépendances de production pour win32-x64.
-      # --beta : version publique avec une clé de forfait de bêta tirée par le flux (tout compte a la pastille) tant
-      # que la clé de production (lot 0.0) n'existe pas ; avec MS_FORFAIT_CLE_PRODUCTION, --beta est sans effet.
-      - run: bun construire.ts --plateforme win32-x64 --beta
+      - run: bun construire.ts --plateforme win32-x64
         working-directory: app
       # Sans variables Azure : installeur non signé (electron-builder.config.cjs l'annonce dans le journal).
       - run: bunx electron-builder --win nsis --x64 --config electron-builder.config.cjs --publish never

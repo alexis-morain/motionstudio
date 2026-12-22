@@ -138,5 +138,5 @@ if (import.meta.main) {
     console.error(`\n${r.defauts.length} défaut(s) : rien n'est commité dans ${resolve(sortie)}. Corrige la source ou la liste permise, puis relance dans un dossier vide.`);
     process.exit(1);
   }
-  console.log(`${r.fichiers} fichiers exportés dans ${resolve(sortie)}, un commit sur main, rien de poussé.`);
+  console.log(`${r.fichiers} fichiers exportés dans ${resolve(sortie)}${args.includes("--sans-git") ? ", sans dépôt git" : ", un commit sur main, rien de poussé"}.`);
 }

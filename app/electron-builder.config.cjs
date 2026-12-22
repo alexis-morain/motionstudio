@@ -73,7 +73,9 @@ module.exports = {
   },
   electronLanguages: ["fr", "en"],
   mac: {
-    files: ["!**/node_modules/uiohook-napi/**"],
+    // Liste complète, pas seulement l'exclusion : une liste de plateforme faite de seules négations reprend « tout
+    // le dossier » (cache/ et construit/ partaient dans l'asar : 375 Mo de trop, vu le 22/12).
+    files: ["dist/**", "pages/**", "package.json", "!**/*.map", "!**/node_modules/uiohook-napi/**"],
     category: "public.app-category.video",
     target: [{ target: "dmg", arch: ["arm64"] }, { target: "zip", arch: ["arm64"] }],
     icon: "ressources/icone.icns",
