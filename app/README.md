@@ -97,7 +97,7 @@ cd app && bun construire.ts # app/dist + app/construit/darwin-arm64/moteur (vers
 # Signée Developer ID, notarisée et agrafée (Mac d'Alexis : identité et profil notarytool déjà dans le trousseau) :
 export CSC_NAME="Alexis Morain (27VZJ5H6Q9)" APPLE_KEYCHAIN_PROFILE=colophon-notarytool
 bunx electron-builder --mac dmg --arm64 --config electron-builder.config.cjs   # app signée, notarisée, agrafée
-bun notariser-dmg.ts sortie/MotionStudio-0.1.0-arm64.dmg                      # DMG signé, notarisé, agrafé
+bun notariser-dmg.ts sortie/MotionStudio-0.2.0-arm64.dmg                      # DMG signé, notarisé, agrafé
 ```
 
 Installer : ouvrir le DMG, glisser MotionStudio dans Applications, l'ouvrir. Signée et notarisée, l'app passe

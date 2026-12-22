@@ -1,6 +1,6 @@
 // Signe, notarise et agrafe le DMG (lot 0.3) après electron-builder, qui notarise et agrafe l'app mais laisse le DMG
 // tel quel : un DMG notarisé passe Gatekeeper dès son ouverture, même hors ligne (ticket agrafé).
-//   CSC_NAME="Alexis Morain (27VZJ5H6Q9)" APPLE_KEYCHAIN_PROFILE=colophon-notarytool bun notariser-dmg.ts sortie/MotionStudio-0.1.0-arm64.dmg
+//   CSC_NAME="Alexis Morain (27VZJ5H6Q9)" APPLE_KEYCHAIN_PROFILE=colophon-notarytool bun notariser-dmg.ts sortie/MotionStudio-0.2.0-arm64.dmg
 import { existsSync } from "node:fs";
 
 const dmg = process.argv[2];

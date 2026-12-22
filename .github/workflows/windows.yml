@@ -13,7 +13,7 @@ name: windows
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [master, main]
     paths: ["app/**", "src/**", "scripts/**", "ui/**", "tests/**", "package.json", "bun.lock", ".github/workflows/windows.yml"]
 
 permissions:
