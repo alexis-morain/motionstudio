@@ -1,0 +1,25 @@
+// Studio web en production (lot W9) : Worker de fichiers statiques (ui/web/dist) + relais vers le service, sur le compte
+// « MORAIN Account » (zone morain.fr). Deux domaines personnalisés (certificats créés par Cloudflare) : le studio et
+// son cadre de rendu isolé (autre origine, protocole-rendu.ts). Construire avant (bun run studio:public), puis, depuis ce
+// dossier : ../../../service/node_modules/.bin/wrangler deploy  (secret : wrangler secret put RELAIS_JETON, le même que
+// celui du service).
+{
+  "$schema": "../../../service/node_modules/wrangler/config-schema.json",
+  "account_id": "bc7a2bc9600d0480905605c8c0690309",
+  "name": "motionstudio-studio",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "studio.motionstudio.morain.fr", "custom_domain": true },
+    { "pattern": "rendu.studio.motionstudio.morain.fr", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": { "SERVICE_URL": "https://motion-studio-service.alexis-c1f.workers.dev" }
+}

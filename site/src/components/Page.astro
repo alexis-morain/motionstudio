@@ -1,0 +1,35 @@
+---
+import Base from "../layouts/Base.astro";
+import Header from "./Header.astro";
+import Hero from "./Hero.astro";
+import Film from "./Film.astro";
+import Champ from "./Champ.astro";
+import Barre from "./Barre.astro";
+import Phrase from "./Phrase.astro";
+import Demos from "./Demos.astro";
+import Fonctions from "./Fonctions.astro";
+import Prix from "./Prix.astro";
+import Faq from "./Faq.astro";
+import Fin from "./Fin.astro";
+import Pied from "./Pied.astro";
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+---
+<Base t={t}>
+  <a class="saut" href="#contenu">{t.saut}</a>
+  <Header t={t} />
+  <main id="contenu">
+    <Hero t={t} />
+    <Film t={t} />
+    <Champ t={t} />
+    <Barre t={t} />
+    <Phrase t={t} />
+    <Demos t={t} />
+    <Fonctions t={t} />
+    <Prix t={t} />
+    <Faq t={t} />
+    <Fin t={t} />
+  </main>
+  <Pied t={t} />
+</Base>

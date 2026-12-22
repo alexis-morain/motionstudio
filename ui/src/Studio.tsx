@@ -1,0 +1,736 @@
+import type { PlayerRef } from "@remotion/player";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { dureeFilmImages, film as schemaFilm, FPS, TRANSITION_IMAGES, TRANSITIONS, type Film, type Scene, type Transition } from "../../src/film/schema";
+import { regleParPaire } from "../../src/film/raccord";
+
+import { api, type Detail, type Musique, type Voix } from "./api";
+import { Apercu } from "./Apercu";
+import { estWeb } from "./web";
+import { etatQualiteMaximaleIci } from "../../src/web/html-in-canvas";
+import { Timeline } from "./Timeline";
+import { EnregistrerWeb } from "./EnregistrerWeb";
+import { useImageLecteur } from "./lecteur";
+import { Champ, ChampsScene, nomsScenes, resumeScene, sceneParDefaut, typesDisponibles } from "./Editeur";
+import { credit, dateCourte, langue, ligneJournal, message as traduire, montant, secondes, travail, tx } from "./i18n";
+import { IconeBas, IconeCamera, IconeCopie, IconeCorbeille, IconeEcran, IconeEnvoi, IconeExport, IconeGlobe, IconeHaut, IconePlume, IconePlus, IconeRetour } from "./icones";
+import { Segmente } from "./Nouveau";
+import { useCapacites } from "./capacites";
+import { creditsGeneration, creditsMusique } from "../../src/fournisseurs/medias-commun";
+
+type Onglet = "scene" | "style" | "audio" | "medias" | "export";
+const ONGLETS: Onglet[] = ["scene", "style", "audio", "medias", "export"];
+const sec = secondes;
+// Dernière ligne du journal d'un travail, traduite quand elle est connue (le journal reste en français).
+// Une ligne restée en français est marquée comme telle (lang="fr").
+function Ligne({ texte }: { texte: string }) {
+  const l = ligneJournal(texte);
+  return l === texte && langue() !== "fr" ? <span lang="fr">{texte}</span> : <>{l}</>;
+}
+const derniere = (d: Detail) => <Ligne texte={d.journal.at(-1) ?? ""} />;
+
+function debutsScenes(f: Film) {
+  const d: number[] = [];
+  let t = 0;
+  for (const s of f.scenes) { d.push(t); t += Math.round(s.duree * FPS) - TRANSITION_IMAGES; }
+  return d;
+}
+
+export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiques: Record<string, Musique>; rafraichirListe: () => void }) {
+  const t = tx();
+  const [d, setD] = useState<Detail | null>(null);
+  const [brouillon, setBrouillon] = useState<Film | null>(null);
+  const [modifie, setModifie] = useState(false);
+  const [selection, setSelection] = useState(0);
+  const [onglet, setOnglet] = useState<Onglet>("scene");
+  const [voirReference, setVoirReference] = useState(false);
+  const [message, setMessage] = useState<{ ton: "ok" | "erreur"; texte: string } | null>(null);
+  const lecteur = useRef<PlayerRef>(null);
+
+  const charger = useCallback(async () => {
+    try {
+      const x = await api.film(nom);
+      setD(x);
+      setModifie((m) => { if (!m && x.storyboard) setBrouillon(x.storyboard); return m; });
+    } catch (e) { setMessage({ ton: "erreur", texte: traduire((e as Error).message) }); }
+  }, [nom]);
+
+  useEffect(() => { charger(); }, [charger]);
+  useEffect(() => {
+    if (!d?.travail) return;
+    const t = setInterval(() => { charger(); rafraichirListe(); }, 1500);
+    return () => clearInterval(t);
+  }, [d?.travail, charger, rafraichirListe]);
+
+  // Studio web (lot W7) : fin d'un travail Claude mené dans la page, annoncée en bandeau.
+  useEffect(() => {
+    if (!estWeb()) return;
+    const f = (e: Event) => {
+      const x = (e as CustomEvent<{ nom: string; type: string; ok: boolean; texte: string }>).detail;
+      if (x.nom !== nom) return;
+      setMessage(x.ok ? { ton: "ok", texte: t.claudeWeb.fini(travail(x.type)) } : { ton: "erreur", texte: t.claudeWeb.echec(travail(x.type), traduire(x.texte)) });
+      charger();
+      rafraichirListe();
+    };
+    addEventListener("ms-claude", f);
+    return () => removeEventListener("ms-claude", f);
+  }, [nom, charger, rafraichirListe]);
+
+  const validation = useMemo(() => (brouillon ? schemaFilm.safeParse(brouillon) : null), [brouillon]);
+  const [valide, setValide] = useState<Film | null>(null);
+  useEffect(() => { if (validation?.success) setValide(validation.data); }, [validation]);
+  // Aperçu : le code des scènes libres écrites, compilé dans la page par le film.
+  const codes = d?.codes;
+  const apercu = useMemo(() => (valide && codes ? { ...valide, scenes: valide.scenes.map((s) => (s.type === "libre" && s.fichier && codes[s.fichier] ? { ...s, code: codes[s.fichier] } : s)) } : valide), [valide, codes]);
+
+  const maj = (f: Film) => { setBrouillon(f); setModifie(true); setMessage(null); };
+  const agir = async (f: () => Promise<unknown>, ok?: string) => {
+    setMessage(null);
+    try { await f(); if (ok) setMessage({ ton: "ok", texte: ok }); charger(); } catch (e) { setMessage({ ton: "erreur", texte: traduire((e as Error).message) }); }
+  };
+  const enregistrer = async () => {
+    if (!brouillon) return;
+    await agir(async () => {
+      const r = await api.enregistrer(nom, brouillon, d?.dateStoryboard);
+      setBrouillon(r.film);
+      setModifie(false);
+      if (r.ajustements.length) setMessage({ ton: "ok", texte: `${t.commun.enregistreOk} ${r.ajustements.map(traduire).join(t.commun.joindre)}` });
+    }, t.commun.enregistreOk);
+  };
+
+  // Raccourci : Cmd+S enregistre.
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); if (modifie && validation?.success) enregistrer(); } };
+    addEventListener("keydown", f);
+    return () => removeEventListener("keydown", f);
+  });
+
+  if (!d) return <div className="studio-chargement">{t.commun.chargement}</div>;
+
+  const scene = brouillon?.scenes[selection];
+  // Défauts de mise en page par scène : seulement si le contrôle vaut pour ce qui est à l'écran.
+  const lintValable = !!d.lint?.aJour && !modifie;
+  const defautsDe = (i: number) => (lintValable ? (d.lint?.messages ?? []).filter((m) => m.startsWith(`scène ${i + 1} :`)).map(traduire) : []);
+  const selectionner = (i: number) => {
+    setSelection(i);
+    setOnglet("scene");
+    // Juste après la transition d’entrée, quand la scène est posée.
+    if (valide) lecteur.current?.seekTo((debutsScenes(valide)[i] ?? 0) + (i > 0 ? TRANSITION_IMAGES : 0) + 15);
+  };
+  const majScene = (s: Scene) => brouillon && maj({ ...brouillon, scenes: brouillon.scenes.map((x, j) => (j === selection ? s : x)) });
+  const deplacer = (sens: -1 | 1) => {
+    if (!brouillon) return;
+    const scenes = [...brouillon.scenes];
+    [scenes[selection], scenes[selection + sens]] = [scenes[selection + sens], scenes[selection]];
+    maj({ ...brouillon, scenes });
+    setSelection(selection + sens);
+  };
+  const ajouter = (type: Scene["type"], fichier?: string) => {
+    if (!brouillon) return;
+    let s = sceneParDefaut(type, d);
+    if (fichier && s.type === "video") s = { ...s, fichier };
+    if (fichier && s.type === "image") s = { ...s, image: fichier };
+    const scenes = [...brouillon.scenes];
+    const position = Math.min(selection + 1, scenes.length - (scenes.at(-1)?.type === "fin" ? 1 : 0));
+    scenes.splice(position, 0, s);
+    maj({ ...brouillon, scenes });
+    setSelection(position);
+    setOnglet("scene");
+  };
+
+  return (
+    <div className="studio">
+      <header className="barre-studio">
+        <a href="#/" className="retour" aria-label={t.studio.retourAria}><IconeRetour /> {t.commun.projets}</a>
+        <div className="titre-studio">
+          <strong translate="no">{d.titre}</strong>
+          {d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.url.replace(/^https?:\/\/(www\.)?/, "")}</a> : <span>{t.studio.sansSite}</span>}
+        </div>
+        <div className="actions-studio">
+          {d.projet.marque ? <a className="meta-studio" href={`#/marques/${d.projet.marque}`}>{t.studio.marque(d.projet.marque)}</a> : null}
+          {/* Studio web : aucun montant en argent, les prix se disent en unités du service. */}
+          {!estWeb() && Object.keys(d.coutTotal).length ? <span className="meta-studio" title={t.studio.coutTitre}>{Object.entries(d.coutTotal).map(([dv, v]) => montant(v, dv === "EUR" ? "EUR" : "USD")).join(" + ")}</span> : null}
+          {d.travail ? <span className="etat-en-cours"><span className="point" />{travail(d.travail.type)}</span> : null}
+          {brouillon ? (
+            <Segmente nom={t.commun.format} valeur={brouillon.format} maj={(format) => maj({ ...brouillon, format })}
+              options={[{ v: "16:9", l: "16:9" }, { v: "4:5", l: "4:5" }, { v: "1:1", l: "1:1" }, { v: "9:16", l: "9:16" }]} />
+          ) : null}
+          {modifie ? <button type="button" disabled={!validation?.success} onClick={enregistrer} title="Cmd+S">{t.commun.enregistrer}</button> : <span className="etat-enregistre">{t.commun.enregistre}</span>}
+          <button type="button" className="principal" disabled={!brouillon} onClick={() => setOnglet("export")}><IconeExport /> {t.studio.exporter}</button>
+        </div>
+      </header>
+
+      {estWeb() ? <TravailWeb /> : null}
+      {message ? <div className={`bandeau ${message.ton}`} role="status">{message.texte}<button type="button" className="lien" onClick={() => setMessage(null)}>{t.commun.fermer}</button></div> : null}
+
+      {!brouillon ? (
+        <main className="attente">
+          {d.travail ? (
+            <div><h2>{t.studio.preparationTitre}</h2><p>{t.studio.preparationTexte}</p><pre>{derniere(d)}</pre></div>
+          ) : (
+            <div>
+              <h2>{d.projet.sansSite ? t.studio.attenteSansSite : t.studio.attenteVide}</h2>
+              <p>{d.projet.sansSite ? t.studio.texteSansSite : d.projet.marque ? t.studio.texteMarque : t.studio.texteEchec}</p>
+              {d.projet.sansSite || d.projet.marque ? <Medias d={d} recharger={charger} agir={agir} /> : <pre lang="fr" translate="no">{d.journal.join("\n")}</pre>}
+              <Reecrire d={d} agir={agir} libelle={t.studio.ecrireStoryboard} />
+            </div>
+          )}
+        </main>
+      ) : (
+        <div className="espace">
+          <section className="scene-centrale">
+            {apercu && voirReference && d.reference ? (
+              <div className="cote-a-cote">
+                <Apercu ref={lecteur} nom={nom} film={apercu} />
+                <Reference nom={nom} video={d.reference.video} lecteur={lecteur} />
+              </div>
+            ) : apercu ? <Apercu ref={lecteur} nom={nom} film={apercu} /> : null}
+            {d.reference ? (
+              <button type="button" className="lien bascule-reference" aria-pressed={voirReference} onClick={() => setVoirReference(!voirReference)}>
+                {voirReference ? t.studio.masquerReference : t.studio.voirReference}
+              </button>
+            ) : null}
+            {validation && !validation.success ? <pre className="erreur-validation">{z.prettifyError(validation.error)}</pre> : null}
+          </section>
+
+          <aside className="inspecteur">
+            <nav className="onglets" role="tablist">
+              {ONGLETS.map((o) => (
+                <button key={o} role="tab" aria-selected={onglet === o} className={onglet === o ? "actif" : ""} onClick={() => setOnglet(o)}>{t.studio.onglets[o]}</button>
+              ))}
+            </nav>
+            <div className="contenu-onglet">
+              {onglet === "scene" && scene ? (
+                <>
+                  <div className="tete-scene">
+                    <h3>{nomsScenes()[scene.type]} <small>{t.studio.sceneN(selection + 1)}</small></h3>
+                    <div className="outils">
+                      <button className="icone" title={t.studio.monter} aria-label={t.studio.monter} disabled={selection === 0} onClick={() => deplacer(-1)}><IconeHaut /></button>
+                      <button className="icone" title={t.studio.descendre} aria-label={t.studio.descendre} disabled={selection === brouillon.scenes.length - 1} onClick={() => deplacer(1)}><IconeBas /></button>
+                      <button className="icone" title={t.studio.dupliquerScene} aria-label={t.studio.dupliquerScene} onClick={() => { const scenes = [...brouillon.scenes]; scenes.splice(selection + 1, 0, structuredClone(scene)); maj({ ...brouillon, scenes }); setSelection(selection + 1); }}><IconeCopie /></button>
+                      <button className="icone danger" title={t.studio.supprimerScene} aria-label={t.studio.supprimerScene} disabled={brouillon.scenes.length <= 1}
+                        onClick={() => { maj({ ...brouillon, scenes: brouillon.scenes.filter((_, j) => j !== selection) }); setSelection(Math.max(0, selection - 1)); }}><IconeCorbeille /></button>
+                    </div>
+                  </div>
+                  <Champ libelle={t.commun.duree} aide={scene.voix?.duree ? t.studio.voixDure(sec(scene.voix.duree)) : undefined}>
+                    <div className="curseur-valeur">
+                      <input type="range" min={1.5} max={15} step={0.1} value={scene.duree} onChange={(e) => majScene({ ...scene, duree: Number(e.target.value) } as Scene)} />
+                      <span>{sec(scene.duree)} s</span>
+                    </div>
+                  </Champ>
+                  {selection > 0 ? (
+                    <Champ libelle={t.studio.transitionEntree} aide={scene.transition ? undefined : t.studio.automatiqueAvec(t.transitions[regleParPaire(brouillon.scenes[selection - 1].type, scene.type)])}>
+                      <select value={scene.transition ?? ""} onChange={(e) => majScene({ ...scene, transition: (e.target.value || undefined) as Transition | undefined } as Scene)}>
+                        <option value="">{t.studio.automatique}</option>
+                        {TRANSITIONS.map((x) => <option key={x} value={x}>{t.transitions[x]}</option>)}
+                      </select>
+                    </Champ>
+                  ) : null}
+                  {defautsDe(selection).length ? (
+                    <div className="alerte-lint" role="note">
+                      <strong>{t.studio.miseEnPage}</strong>
+                      {defautsDe(selection).map((m, k) => <p key={k}>{m.replace(/^(scène \d+ : |scene \d+: )/, "")}</p>)}
+                    </div>
+                  ) : null}
+                  {brouillon.bruitages ? (
+                    <Champ libelle={t.studio.bruitagesScene}>
+                      <select value={Array.isArray(scene.sfx) ? "liste" : scene.sfx ?? "auto"} onChange={(e) => majScene({ ...scene, sfx: e.target.value === "liste" ? scene.sfx : (e.target.value as "auto" | "aucun") } as Scene)}>
+                        <option value="auto">{t.studio.automatiques}</option><option value="aucun">{t.commun.aucun}</option>
+                        {Array.isArray(scene.sfx) ? <option value="liste">{t.studio.listeMain}</option> : null}
+                      </select>
+                    </Champ>
+                  ) : null}
+                  <ChampsScene s={scene} maj={majScene} d={d} />
+                  {scene.type === "libre" ? <Libre d={d} s={scene} position={selection + 1} agir={agir} modifie={modifie} /> : null}
+                  {scene.type === "image" || scene.type === "video" ? <Generer d={d} s={scene} position={selection + 1} agir={agir} modifie={modifie} /> : null}
+                  {scene.type !== "libre" || scene.fichier ? <Demande d={d} position={selection + 1} agir={agir} modifie={modifie} /> : null}
+                  {brouillon.voixOff ? (
+                    <Champ libelle={t.studio.voixOff} aide={t.studio.voixOffAide}>
+                      <textarea rows={3} maxLength={400} value={scene.voix?.texte ?? ""}
+                        onChange={(e) => majScene({ ...scene, voix: e.target.value ? { texte: e.target.value } : undefined } as Scene)} />
+                    </Champ>
+                  ) : null}
+                </>
+              ) : null}
+              {onglet === "style" ? <Style f={brouillon} maj={maj} d={d} agir={agir} /> : null}
+              {onglet === "audio" ? <Audio f={brouillon} maj={maj} d={d} agir={agir} modifie={modifie} /> : null}
+              {onglet === "medias" ? <><Medias d={d} recharger={charger} agir={agir} ajouter={ajouter} /><ImporterFacecam d={d} agir={agir} /><PoserReference d={d} agir={agir} /></> : null}
+              {onglet === "export" ? <Export d={d} f={brouillon} musiques={musiques} agir={agir} modifie={modifie} /> : null}
+            </div>
+          </aside>
+
+          <section className="bande" aria-label={t.studio.scenesAria}>
+            <div className="bande-entete">
+              <span>{t.studio.nbScenes(brouillon.scenes.length, valide ? `${sec(dureeFilmImages(valide) / FPS)} s` : "…")}</span>
+              <span className="rangee">
+                <label className="ajout-scene">
+                  <IconePlus /> {t.studio.ajouterScene}
+                  <select value="" aria-label={t.studio.ajouterScene} onChange={(e) => e.target.value && ajouter(e.target.value as Scene["type"])}>
+                    <option value="">{t.studio.ajouterScene}</option>
+                    {typesDisponibles(d).map((x) => <option key={x} value={x}>{nomsScenes()[x]}</option>)}
+                  </select>
+                </label>
+                <Controle d={d} agir={agir} modifie={modifie} />
+                <Reecrire d={d} agir={agir} compact />
+              </span>
+            </div>
+            <Timeline f={brouillon} nom={nom} selection={selection} selectionner={selectionner} lecteur={lecteur} defautsDe={defautsDe}
+              majDuree={(i, duree) => maj({ ...brouillon, scenes: brouillon.scenes.map((x, j) => (j === i ? ({ ...x, duree } as Scene) : x)) })} />
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Agir = (f: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+// Images et plans générés (lot 5.4) : 3 candidats d'après la scène et la charte, plafond de 0,50 € par film.
+function Generer({ d, s, position, agir, modifie }: { d: Detail; s: Extract<Scene, { type: "image" | "video" }>; position: number; agir: Agir; modifie: boolean }) {
+  const type = s.type === "image" ? "image" : "plan";
+  const candidats = d.generes[String(position - 1)];
+  const actuel = s.type === "image" ? s.image : s.fichier;
+  const prix = type === "image" ? 0.09 : 0.25;
+  const reste = 0.5 - d.coutImages;
+  const t = tx().generer;
+  const image = type === "image";
+  // Studio web : prix en unités du service, confirmé avant la génération ; le plafond par film reste
+  // tenu (sans montant affiché).
+  const credits = creditsGeneration(type, s.duree);
+  // Médias payants : seulement avec un service branché (ou, hors version publique, treg) ; sinon une phrase, jamais un bouton qui échoue.
+  const capacites = useCapacites();
+  if (!capacites) return null;
+  if (!capacites.mediasPayants) return <p className="aide">{t.sansService}</p>;
+  return (
+    <div className="bloc-generer">
+      {estWeb() ? (
+        <div className="rangee">
+          <button type="button" disabled={!!d.travail || modifie || reste < prix} title={reste < prix ? t.plafondFilm : undefined}
+            onClick={() => { if (confirm(tx().couts.generation(image, credits))) agir(() => api.generer(d.nom, position, type), t.lanceeCredits(image, credits)); }}>
+            {t.boutonCredits(image, credits)}
+          </button>
+        </div>
+      ) : (
+        <div className="rangee">
+          <button type="button" disabled={!!d.travail || modifie || reste < prix} title={reste < prix ? t.plafond(montant(0.5, "EUR")) : undefined}
+            onClick={() => agir(() => api.generer(d.nom, position, type), t.lancee(image, montant(prix, "EUR")))}>
+            {t.bouton(image)}
+          </button>
+          <span className="aide">{t.depense(montant(d.coutImages, "EUR"), montant(0.5, "EUR"))}</span>
+        </div>
+      )}
+      {d.travail?.type === "génération" ? <p className="aide">{derniere(d)}</p> : null}
+      {candidats?.fichiers.length ? (
+        <div className="candidats" role="radiogroup" aria-label={t.candidats}>
+          {candidats.fichiers.map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={actuel === f} className={actuel === f ? "actif" : ""} disabled={modifie}
+              onClick={() => agir(() => api.choisir(d.nom, position, f), t.choisi)}>
+              {candidats.type === "image" ? <img src={`/media/${d.nom}/${f}`} alt="" /> : <video src={`/media/${d.nom}/${f}#t=1`} muted preload="metadata" />}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Film de référence (lot 5.6) : la vidéo suit l'aperçu, au même instant, pour comparer plan à plan.
+function Reference({ nom, video, lecteur }: { nom: string; video: string; lecteur: React.RefObject<PlayerRef | null> }) {
+  const el = useRef<HTMLVideoElement>(null);
+  useImageLecteur(lecteur, (image) => {
+    const v = el.current;
+    if (v && Math.abs(v.currentTime - image / FPS) > 0.08) v.currentTime = Math.min(image / FPS, (v.duration || 1e6) - 0.05);
+  });
+  return <div className="reference"><video ref={el} src={`/media/${nom}/${video}`} muted preload="auto" aria-label={tx().reference.aria} /></div>;
+}
+
+// Prise face caméra (lot 5.7) : importée, montée sans silences, posée avant la fin du film.
+function ImporterFacecam({ d, agir }: { d: Detail; agir: Agir }) {
+  const t = tx().facecam;
+  return (
+    <>
+      <h3>{t.titre}</h3>
+      <p className="aide">{t.aide}</p>
+      <label className="bouton">
+        {t.importer}
+        <input type="file" accept="video/mp4,video/quicktime,.mov,.m4v" hidden disabled={!!d.travail}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) agir(() => api.facecam(d.nom, f), estWeb() ? t.monteeWeb : t.envoyee); e.target.value = ""; }} />
+      </label>
+      {d.travail?.type === "face caméra" ? <p className="aide">{derniere(d)}</p> : null}
+    </>
+  );
+}
+
+function PoserReference({ d, agir }: { d: Detail; agir: Agir }) {
+  const [lien, setLien] = useState("");
+  const t = tx().reference;
+  return (
+    <>
+      <h3>{t.titre}</h3>
+      <p className="aide">{t.aide}</p>
+      <div className="rangee">
+        <input type="url" placeholder="https://…" value={lien} onChange={(e) => setLien(e.target.value)} aria-label={t.lienAria} />
+        <button type="button" disabled={!!d.travail || !/^https?:\/\//.test(lien)} onClick={() => agir(() => api.reference(d.nom, lien.trim()), estWeb() ? t.lanceeWeb : t.lancee)}>{t.analyser}</button>
+      </div>
+      {estWeb() ? (
+        <>
+          <p className="aide">{t.importerAide}</p>
+          <label className="bouton">
+            {t.importer}
+            <input type="file" accept="video/*" hidden disabled={!!d.travail}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) agir(() => api.reference(d.nom, f), t.importeeWeb); e.target.value = ""; }} />
+          </label>
+        </>
+      ) : null}
+      {d.travail?.type === "référence" ? <p className="aide">{derniere(d)}</p> : null}
+      {d.reference?.fiche ? <details><summary>{t.fiche}</summary><pre className="fiche" translate="no">{d.reference.fiche}</pre></details> : null}
+    </>
+  );
+}
+
+// Doubler le film dans une autre langue (lot 3.3) : une copie traduite, avec ses voix, qui s'ouvre comme un autre film.
+const LANGUES_DOUBLAGE = ["en", "es", "de", "it", "fr"];
+function Doublage({ d, agir, modifie }: { d: Detail; agir: Agir; modifie: boolean }) {
+  const actuelle = (d.projet as { langue?: string }).langue ?? d.etude?.langue ?? "fr";
+  const choix = LANGUES_DOUBLAGE.filter((c) => c !== actuelle);
+  const [langue, setLangue] = useState(choix[0]);
+  const t = tx().doublage;
+  return (
+    <>
+      <h3>{t.titre}</h3>
+      <div className="rangee">
+        <select value={langue} aria-label={t.aria} onChange={(e) => setLangue(e.target.value)}>
+          {choix.map((c) => <option key={c} value={c}>{t.langues[c]}</option>)}
+        </select>
+        <button type="button" disabled={!!d.travail || modifie} onClick={() => agir(async () => {
+          const r = await api.doubler(d.nom, langue);
+          return r;
+        }, t.lance(`${d.nom}-${langue}`))}>{t.doubler}</button>
+      </div>
+      {d.travail?.type === "doublage" ? <p className="aide">{derniere(d)}</p> : null}
+    </>
+  );
+}
+
+// Modifier la scène en le demandant (lot 3.1) ; la dernière modification s'annule.
+function Demande({ d, position, agir, modifie }: { d: Detail; position: number; agir: Agir; modifie: boolean }) {
+  const [texte, setTexte] = useState("");
+  const enCours = d.travail?.type === "modification";
+  const t = tx().demande;
+  return (
+    <div className="bloc-demande">
+      <Champ libelle={t.libelle} aide={t.aide}>
+        <textarea rows={2} maxLength={500} value={texte} onChange={(e) => setTexte(e.target.value)} />
+      </Champ>
+      <div className="rangee">
+        <button type="button" disabled={!!d.travail || modifie || texte.trim().length < 3} title={modifie ? t.enregistreDabord : undefined}
+          onClick={() => agir(async () => { await api.demander(d.nom, position, texte.trim()); setTexte(""); }, t.lancee)}>
+          {t.modifier}
+        </button>
+        {d.historique ? (
+          <button type="button" className="lien" disabled={!!d.travail || modifie} onClick={() => agir(async () => api.annuler(d.nom), t.annulee)}>
+            {t.annuler}
+          </button>
+        ) : null}
+      </div>
+      {enCours ? <p className="aide" aria-live="polite">{derniere(d)}</p> : null}
+    </div>
+  );
+}
+
+// Scène libre : écrire ou réécrire son code d'après l'intention, suivre les essais, lire le code produit.
+function Libre({ d, s, position, agir, modifie }: { d: Detail; s: Extract<Scene, { type: "libre" }>; position: number; agir: Agir; modifie: boolean }) {
+  const enCours = d.travail?.type === "scène libre";
+  const code = s.fichier ? d.codes[s.fichier] : undefined;
+  const essais = d.journal.filter((l) => /scène libre \d+/.test(l));
+  const t = tx().libre;
+  return (
+    <div className="bloc-libre">
+      <button type="button" disabled={!!d.travail || modifie || s.intention.trim().length < 10}
+        title={modifie ? tx().demande.enregistreDabord : undefined}
+        onClick={() => agir(() => api.ecrireLibre(d.nom, position, s.intention), t.lancee)}>
+        {s.fichier ? t.regenerer : t.ecrire}
+      </button>
+      {s.fichier && !s.bibliotheque ? (
+        <button type="button" className="lien" disabled={!!d.travail || modifie}
+          onClick={() => agir(() => api.garderBibliotheque(d.nom, position), t.garderLance)}>
+          {t.garder}
+        </button>
+      ) : null}
+      {s.bibliotheque ? <p className="aide">{t.deBibliotheque(s.bibliotheque)}</p> : null}
+      {modifie ? <p className="aide">{t.enregistrePuis}</p> : null}
+      {enCours || essais.length ? (
+        <ol className="essais" aria-live="polite">
+          {(enCours ? d.journal : essais).slice(-5).map((l, k) => <li key={k}><Ligne texte={l.trim()} /></li>)}
+        </ol>
+      ) : null}
+      {code ? (
+        <details className="code-libre">
+          <summary>{t.code(s.fichier!)}</summary>
+          <pre>{code}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+// État du contrôle de mise en page et bouton pour le relancer (une image par scène, quelques secondes).
+function Controle({ d, agir, modifie }: { d: Detail; agir: Agir; modifie: boolean }) {
+  const enCours = d.travail?.type === "contrôle";
+  const n = d.lint?.messages.length ?? 0;
+  const t = tx().controle;
+  const etat = enCours ? t.enCours : modifie ? t.enregistrePour : !d.lint?.aJour ? t.nonControle : n ? t.defauts(n) : t.verifiee;
+  return (
+    <button type="button" className={`lien ${d.lint?.aJour && n && !modifie ? "lint-ko" : ""}`} disabled={!!d.travail || modifie}
+      title={t.titre} onClick={() => agir(() => api.controler(d.nom))}>
+      {etat}
+    </button>
+  );
+}
+
+function Reecrire({ d, agir, compact, libelle }: { d: Detail; agir: Agir; compact?: boolean; libelle?: string }) {
+  const [ouvert, setOuvert] = useState(!compact);
+  const [brief, setBrief] = useState(d.projet.brief ?? "");
+  const t = tx();
+  if (!ouvert) return <button type="button" className="lien" onClick={() => setOuvert(true)}><IconePlume /> {t.reecrire.ouvrir}</button>;
+  return (
+    <div className={compact ? "reecrire flottant" : "reecrire"}>
+      <textarea rows={3} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={t.reecrire.placeholder} />
+      <div className="rangee">
+        <button type="button" className="principal" disabled={!!d.travail} onClick={() => { agir(() => api.regenerer(d.nom, brief)); if (compact) setOuvert(false); }}>{libelle ?? t.reecrire.tout}</button>
+        {compact ? <button type="button" className="lien" onClick={() => setOuvert(false)}>{t.commun.annuler}</button> : null}
+      </div>
+      {compact ? <p className="aide">{t.reecrire.aide}</p> : null}
+    </div>
+  );
+}
+
+function Style({ f, maj, d, agir }: { f: Film; maj: (f: Film) => void; d: Detail; agir: Agir }) {
+  const t = tx().style;
+  const couleur = (cle: "fond" | "texte" | "accent", libelle: string) => (
+    <label className="couleur">
+      <input type="color" value={f.da[cle]} onChange={(e) => maj({ ...f, da: { ...f.da, [cle]: e.target.value } })} />
+      <span>{libelle}</span><code>{f.da[cle]}</code>
+    </label>
+  );
+  return (
+    <>
+      <h3>{t.couleurs}</h3>
+      <div className="couleurs">{couleur("fond", t.fond)}{couleur("texte", t.texte)}{couleur("accent", t.accent)}</div>
+      {d.etude?.palette ? <button type="button" className="lien" onClick={() => maj({ ...f, da: { ...f.da, ...d.etude!.palette } })}>{t.reprendre}</button> : null}
+      <h3>{t.appareils}</h3>
+      <Segmente nom={t.appareils} valeur={f.maquettes} maj={(maquettes) => maj({ ...f, maquettes })} options={[{ v: "plat", l: t.aPlat }, { v: "3d", l: t.en3d }]} />
+      <h3>{tx().commun.logo}</h3>
+      <div className="logo-ligne">
+        {f.da.logo ? <img src={`/media/${d.nom}/${f.da.logo}?v=${d.modifie}`} alt={tx().commun.logo} className="logo-apercu" /> : <span className="aide">{t.aucunLogo}</span>}
+        <label className="bouton"><IconeEnvoi /> {t.remplacer}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) agir(async () => { const r = await api.envoyerFichier(d.nom, x, "logo"); maj({ ...f, da: { ...f.da, logo: r.chemin, logoFond: null } }); }, t.logoRemplace); e.target.value = ""; }} />
+        </label>
+        {f.da.logo ? <label className="interrupteur"><input type="checkbox" checked={!!f.da.logoFond} onChange={(e) => maj({ ...f, da: { ...f.da, logoFond: e.target.checked ? f.da.texte : null } })} /><span>{t.pastille}</span></label> : null}
+      </div>
+      <h3>{t.police}</h3>
+      <p className="aide">{f.da.police?.famille ?? tx().commun.aucune}{d.etude?.policeSource === "site" ? t.repriseSite : d.etude?.policeSource === "repli" ? t.repli : ""}</p>
+    </>
+  );
+}
+
+function Audio({ f, maj, d, agir, modifie }: { f: Film; maj: (f: Film) => void; d: Detail; agir: Agir; modifie: boolean }) {
+  const [voix, setVoix] = useState<Voix | null>(null);
+  useEffect(() => { api.listeVoix().then(setVoix).catch(() => {}); }, []);
+  const valeur = f.voixOff ? `${f.voixOff.moteur}:${f.voixOff.voix}` : "";
+  const valeurVoix = valeur;
+  const parlees = f.scenes.filter((s) => s.voix?.texte).length;
+  const pretes = f.scenes.filter((s) => s.voix?.fichier).length;
+  const t = tx().audio;
+  return (
+    <>
+      <h3>{t.voixOff}</h3>
+      <label className="interrupteur">
+        <input type="checkbox" checked={!!f.voixOff} onChange={(e) => maj({ ...f, voixOff: e.target.checked ? (voix?.defaut ?? { moteur: "mac", voix: "Thomas" }) as NonNullable<Film["voixOff"]> : null })} />
+        <span>{t.interrupteur}</span>
+      </label>
+      {f.voixOff ? (
+        <>
+          <Champ libelle={tx().commun.voix}>
+            <select value={valeur} onChange={(e) => { const [moteur, ...n] = e.target.value.split(":"); maj({ ...f, voixOff: { moteur: moteur as NonNullable<Film["voixOff"]>["moteur"], voix: n.join(":") } }); }}>
+              {!voix ? <option value={valeurVoix}>{t.chargementVoix}</option> : null}
+              {voix?.mac.length ? <optgroup label={t.voixMacFr}>{voix.mac.filter((v) => v.langue === "fr_FR").map((v) => <option key={v.nom} value={`mac:${v.nom}`} translate="no">{v.nom}</option>)}</optgroup> : null}
+              {voix?.elevenlabs.length ? <optgroup label="ElevenLabs">{voix.elevenlabs.map((v) => <option key={v.id} value={`elevenlabs:${v.id}`} translate="no">{v.nom}</option>)}</optgroup> : null}
+              {voix?.mac.length ? <optgroup label={t.autresLangues}>{voix.mac.filter((v) => v.langue !== "fr_FR").map((v) => <option key={`${v.nom}${v.langue}`} value={`mac:${v.nom}`} translate="no">{v.nom} ({v.langue})</option>)}</optgroup> : null}
+              {voix && voix.gratuite !== undefined ? <option value="gratuite:defaut" disabled={!voix.gratuite}>{t.voixGratuite(!!voix.gratuite)}</option> : null}
+              {voix && valeur && ![...voix.mac.map((v) => `mac:${v.nom}`), ...voix.elevenlabs.map((v) => `elevenlabs:${v.id}`), "gratuite:defaut"].includes(valeur) ? <option value={valeur}>{t.indisponibleIci(f.voixOff.voix)}</option> : null}
+            </select>
+          </Champ>
+          {estWeb() && voix && !voix.service ? <p className="aide">{t.sansService(!!voix.gratuite)}</p> : null}
+          <p className="aide">{t.resume(parlees, pretes)}</p>
+          <button type="button" disabled={!!d.travail || modifie || parlees === 0} title={modifie ? t.enregistreDabord : undefined}
+            onClick={() => agir(() => api.voix(d.nom, f.voixOff), estWeb() ? t.genereesWeb(!!f.sousTitres) : t.lancee)}><IconeMicro /> {t.generer}</button>
+          <label className="interrupteur">
+            <input type="checkbox" checked={!!f.sousTitres} onChange={(e) => maj({ ...f, sousTitres: e.target.checked })} />
+            <span>{t.sousTitres}</span>
+          </label>
+          {f.sousTitres && pretes && !f.scenes.some((s) => s.voix?.mots?.length) ? <p className="aide">{t.sousTitresApres}</p> : null}
+        </>
+      ) : null}
+      <h3>{t.bruitages}</h3>
+      <label className="interrupteur">
+        <input type="checkbox" checked={!!f.bruitages} onChange={(e) => maj({ ...f, bruitages: e.target.checked })} />
+        <span>{t.bruitagesTexte}</span>
+      </label>
+      <h3>{t.musique}</h3>
+      <p className="aide">{t.musiqueAide}</p>
+    </>
+  );
+}
+
+function Medias({ d, recharger, agir, ajouter }: { d: Detail; recharger: () => void; agir: Agir; ajouter?: (t: Scene["type"], f?: string) => void }) {
+  const [duree, setDuree] = useState(12);
+  void recharger;
+  const t = tx().mediasFilm;
+  return (
+    <>
+      <h3>{t.images}</h3>
+      <div className="grille-medias">
+        {(d.etude?.images ?? []).map((im) => (
+          <figure key={im.image}>
+            <img src={`/media/${d.nom}/${im.image}`} alt={im.alt} loading="lazy" />
+            {ajouter ? <button type="button" className="lien" onClick={() => ajouter("image", im.image)}>{t.ajouterAuFilm}</button> : null}
+          </figure>
+        ))}
+        <label className="depot">
+          <IconeEnvoi /><span>{t.ajouterImages}</span>
+          <input type="file" multiple accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) agir(async () => { for (const x of fs) await api.envoyerFichier(d.nom, x, "image"); }, t.imagesAjoutees(fs.length)); e.target.value = ""; }} />
+        </label>
+      </div>
+      {d.projet.sansSite ? (
+        <label className="bouton"><IconeEnvoi /> {tx().commun.logo}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) agir(() => api.envoyerFichier(d.nom, x, "logo"), t.logoAjoute); e.target.value = ""; }} />
+        </label>
+      ) : null}
+      {ajouter ? (
+        <>
+          <h3>{t.videos}</h3>
+          <div className="rangee">
+            <label className="champ etroit"><span className="libelle">{tx().commun.duree}</span>
+              <select value={duree} onChange={(e) => setDuree(Number(e.target.value))}>{[8, 12, 20, 30].map((n) => <option key={n} value={n}>{n} s</option>)}</select>
+            </label>
+          </div>
+          {estWeb() ? <EnregistrerWeb nom={d.nom} duree={duree} desactive={!!d.travail} fini={(texte, echec) => agir(async () => { if (echec) throw new Error(texte); }, texte)} /> : null}
+          <div className="actions-medias">
+            {/* Visite filmée : moteur local, ou service (Browser Run) dans le studio web (lot W5). */}
+            <button type="button" disabled={!!d.travail || !d.etude?.captures} onClick={() => agir(() => api.visite(d.nom, duree), t.visite)}><IconeGlobe /> {t.filmer}</button>
+            {estWeb() ? null : <>
+              <button type="button" disabled={!!d.travail} onClick={() => agir(() => api.ecran(d.nom, duree), t.ecranLance)} title={t.ecranTitre}><IconeEcran /> {t.ecran}</button>
+            </>}
+            <label className="bouton"><IconeCamera /> {tx().commun.importer}
+              <input type="file" accept="video/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) agir(() => api.importerVideo(d.nom, x), t.videoImportee); e.target.value = ""; }} />
+            </label>
+          </div>
+          {d.videos.length ? (
+            <ul className="liste-videos">
+              {d.videos.map((v) => (
+                <li key={v}>
+                  <video src={`/media/${d.nom}/${v}`} muted preload="metadata" />
+                  <span>{v.replace("videos/", "")}</span>
+                  <button type="button" className="lien" onClick={() => ajouter("video", v)}>{t.ajouterAuFilm}</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="aide">{t.aideVideo}</p>}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musiques: Record<string, Musique>; agir: Agir; modifie: boolean }) {
+  const [musique, setMusique] = useState(f.musique ? Object.entries(musiques).find(([, m]) => m.credit === f.musique?.credit)?.[0] ?? "" : "");
+  const enCours = d.travail?.type === "rendu";
+  const [qualite, setQualite] = useState(d.rendu?.qualite ?? "1080p");
+  const [progresWeb, setProgresWeb] = useState<{ etape: string; progression: number } | null>(null);
+  // Décochée à chaque ouverture : jamais par défaut (décision d'Alexis du 8/12).
+  const maximale = useMemo(() => etatQualiteMaximaleIci(estWeb()), []);
+  const capacites = useCapacites();
+  const [qualiteMaximale, setQualiteMaximale] = useState(maximale.parDefaut);
+  const t = tx().export;
+  useEffect(() => {
+    const f = (e: Event) => setProgresWeb((e as CustomEvent).detail);
+    addEventListener("ms-rendu", f);
+    return () => removeEventListener("ms-rendu", f);
+  }, []);
+  return (
+    <>
+      <h3>{t.qualite}</h3>
+      <Segmente nom={t.qualite} valeur={qualite} maj={setQualite}
+        options={[{ v: "720p", l: "720p" }, { v: "1080p", l: "1080p" }, { v: "4k", l: "4K" }]} />
+      <p className="aide">{qualite === "4k" ? t.aide4k : qualite === "720p" ? t.aide720 : t.aide1080}</p>
+      <label className="case" title={t.explicationMax(maximale)}>
+        <input type="checkbox" checked={qualiteMaximale && maximale.disponible} disabled={!maximale.disponible} onChange={(e) => setQualiteMaximale(e.target.checked)} />
+        {t.qualiteMax}
+      </label>
+      <p className="aide">{t.explicationMax(maximale)}</p>
+      <Doublage d={d} agir={agir} modifie={modifie} />
+      <h3>{t.musique}</h3>
+      <div className="liste-choix" role="radiogroup" aria-label={t.musique}>
+        {[["", { titre: t.sansMusique, caractere: "", credit: "", fichier: "" }] as const,
+          ...(capacites?.mediasPayants ? [["generee", { titre: t.musiqueOriginale, caractere: estWeb() ? tx().couts.originaleDetail(creditsMusique()) : t.originaleDetail, credit: "", fichier: "" }] as const] : []),
+          ...Object.entries(musiques).map(([k, m]) => [k, { ...m, caractere: tx().musiques[k] ?? m.caractere }] as const)].map(([k, m]) => (
+          <button key={k} type="button" role="radio" aria-checked={musique === k} className={musique === k ? "actif" : ""} onClick={() => setMusique(k)}>
+            <strong>{m.titre}</strong>{m.caractere ? <small>{m.caractere}</small> : null}
+          </button>
+        ))}
+      </div>
+      <p className="aide">{t.formatDuree(f.format, sec(dureeFilmImages(f) / FPS))}</p>
+      <button type="button" className="principal grand" disabled={!!d.travail || modifie || !!progresWeb} onClick={() => agir(() => api.rendre(d.nom, musique, f.format, qualite, qualiteMaximale && maximale.disponible), estWeb() ? t.renduWeb : t.renduLance)}>
+        <IconeExport /> {enCours || progresWeb ? t.enCours : modifie ? t.enregistreAvant : t.rendre}
+      </button>
+      {progresWeb ? <p className="aide" role="status">{t.progresWeb(travail(progresWeb.etape), Math.round(progresWeb.progression * 100))}</p> : null}
+      <button type="button" onClick={() => agir(() => api.exporter(d.nom))}><IconeExport /> {t.exporterProjet}</button>
+      {d.sousTitres?.length ? (
+        <p className="aide">{t.sousTitres} {d.sousTitres.map((c) => (
+          <button key={c} type="button" className="lien" onClick={() => agir(() => api.telecharger(`/media/${d.nom}/${c}`, `${d.nom}.${c.split(".").pop()}`))}>{c.split(".").pop()!.toUpperCase()}</button>
+        ))}</p>
+      ) : null}
+      {enCours ? <p className="aide">{derniere(d)}</p> : null}
+      {d.etat === "film" && !enCours ? (
+        <div className="resultat">
+          <video src={`/media/${d.nom}/film.mp4?v=${d.modifie}#t=1.5`} controls preload="metadata" />
+          <a className="bouton" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
+          {d.rendu?.format && d.rendu.format !== f.format ? <p className="aide">{t.autreFormat(d.rendu.format, f.format)}</p> : null}
+          <p className="aide">{d.rendu ? t.renduEn(d.rendu.secondesDeCalcul ?? "") : ""}{d.rendu?.son ? t.son(d.rendu.son.integre) : ""}</p>
+          {d.rendu?.credit ? <p className="credit">{t.credit(credit(d.rendu.credit))}</p> : null}
+          {d.rendu?.problemes.length ? <p className="erreur">{d.rendu.problemes.map(traduire).join(tx().commun.joindre)}</p> : null}
+        </div>
+      ) : null}
+      {d.versions.length > 1 ? (
+        <>
+          <h3>{t.versions}</h3>
+          <ol className="versions">
+            {d.versions.map((v, k) => (
+              <li key={v.n}>
+                <a href={`/media/${d.nom}/rendus/v${v.n}/film.mp4`} target="_blank" rel="noreferrer">v{v.n}</a>
+                <span className="aide">{dateCourte(v.date)} · {v.format}{v.qualite ? ` · ${v.qualite}` : ""}</span>
+                {k > 0 ? <button type="button" className="lien" disabled={!!d.travail || modifie} onClick={() => agir(() => api.revenir(d.nom, v.n), t.revenu(v.n))}>{t.revenir}</button> : <span className="aide">{t.derniere}</span>}
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+// Studio web (lot W6) : avancement des voix, de whisper et de la face caméra, faits dans la page.
+function TravailWeb() {
+  const [p, setP] = useState<{ etape: string; progression: number } | null>(null);
+  useEffect(() => {
+    const f = (e: Event) => setP((e as CustomEvent).detail);
+    addEventListener("ms-voix", f);
+    return () => removeEventListener("ms-voix", f);
+  }, []);
+  return p ? <div className="bandeau ok" role="status">{tx().web.travail(travail(p.etape), p.progression ? Math.round(p.progression * 100) : null)}</div> : null;
+}
+
+function IconeMicro() {
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><rect x="6" y="2.5" width="4" height="7" rx="2" /><path d="M4 8a4 4 0 0 0 8 0M8 12v1.5" /></svg>;
+}

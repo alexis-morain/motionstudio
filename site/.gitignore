@@ -1,0 +1,6 @@
+.taste-skill/
+captures/*.png
+.wrangler/
+node_modules/
+dist/
+.astro/

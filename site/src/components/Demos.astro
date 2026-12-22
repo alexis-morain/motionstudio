@@ -1,0 +1,36 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const d = t.demos;
+const compos = ["plein", "droite", "gauche", "bord", "haut"];
+---
+<section class="demos" id="demos" data-chapitre="encre" aria-labelledby="titre-demos">
+  <div class="cadre">
+    <div class="entete">
+      <h2 id="titre-demos" class="entre">{d.h2}</h2>
+      <p class="intro entre">{d.intro}</p>
+    </div>
+    {d.items.map((it, i) => (
+      <article class={`demo demo-${compos[i]}`}>
+        <div class="panneau entre">
+          <video data-demo muted playsinline loop preload="none" poster={`/medias/${it.id}.jpg`} width="960" height="540" aria-label={it.aria}>
+            <source src={`/medias/${it.id}.webm`} type="video/webm">
+            <source src={`/medias/${it.id}.mp4`} type="video/mp4">
+          </video>
+          {it.son && (
+            <button class="son" type="button" data-son aria-pressed="false">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2z" fill="currentColor"/><path data-onde d="M11 5.5c1 .8 1 4.2 0 5M12.8 4c1.8 1.6 1.8 6.4 0 8" stroke="currentColor" stroke-width="1.4" fill="none" opacity="0.35"/></svg>
+              <span>{d.son.allumer}</span>
+            </button>
+          )}
+        </div>
+        <div class="texte">
+          <h3 class="entre">{it.titre}</h3>
+          {it.textes.map((p) => <p class="entre">{p}</p>)}
+          {it.source && <p class="source entre">{it.source}</p>}
+        </div>
+      </article>
+    ))}
+  </div>
+</section>

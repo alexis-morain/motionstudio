@@ -1,0 +1,41 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const f = t.film;
+const reel = t.lang === "fr" ? "fr" : "en";
+const premiere = t.lang === "fr" ? "16x9" : "en";
+const src = premiere === "en" ? "film-en" : "film-16x9";
+---
+<section class="film" id="film" data-chapitre="encre" aria-labelledby="titre-film">
+  <div class="cadre">
+    <h2 id="titre-film" class="entre">{f.h2}</h2>
+    <div class="scene-film entre" data-format={premiere === "9x16" ? "9x16" : "16x9"} data-scene-film>
+      <video data-film muted playsinline loop preload="metadata" poster={`/medias/${src}.jpg`} width="1280" height="720"
+        aria-label={f.aria[premiere as "16x9" | "en"]} data-aria={JSON.stringify(f.aria)}>
+        <source src={`/medias/${src}.webm`} type="video/webm">
+        <source src={`/medias/${src}.mp4`} type="video/mp4">
+      </video>
+      <button class="lecture" type="button" data-lecture aria-label={f.pause}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path data-icone d="M4 2h3v12H4zM9 2h3v12H9z" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="bande entre" role="group" aria-label={f.bande}>
+      {f.scenes.map((nom, i) => (
+        <button type="button" data-scene={i} aria-current={i === 0 ? "true" : undefined} aria-label={`${f.scene} ${i + 1} : ${nom}`}>
+          <img src={`/medias/reel-${reel}-${i}.jpg`} alt="" width="480" height="270" decoding="async">
+          <span>{nom}</span>
+        </button>
+      ))}
+    </div>
+    <div class="reglages entre">
+      <div class="versions" role="group" aria-label={f.versions.label}>
+        {(["16x9", "9x16", "en"] as const).map((v) => (
+          <button type="button" data-version={v} aria-pressed={String(v === premiere)} lang={v === "en" && t.lang === "fr" ? "en" : undefined}>{f.versions[v]}</button>
+        ))}
+      </div>
+      <p class="legende" data-legende-version data-legendes={JSON.stringify(f.legendes)}>{f.legendes[premiere as "16x9" | "en"]}</p>
+      <p class="legende">{f.legende}</p>
+    </div>
+  </div>
+</section>

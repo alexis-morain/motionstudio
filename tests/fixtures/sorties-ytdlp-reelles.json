@@ -1,0 +1,106 @@
+[
+  {
+    "url": "https://vimeo.com/57733101",
+    "reel": true,
+    "classe": "prive",
+    "sortie": "ERROR: [vimeo] 57733101: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies\n\n[vimeo] Extracting URL: https://vimeo.com/57733101\n[vimeo] 57733101: Downloading webpage",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://player.vimeo.com/video/20605178",
+    "reel": true,
+    "classe": "bloque",
+    "sortie": "ERROR: [vimeo] 20605178: Got HTTP Error 403 when using impersonate target \"chrome-152:windows-10\". If you are using a data center IP or VPN/proxy, your IP may be blocked; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U\n\n[vimeo] Extracting URL: https://player.vimeo.com/video/20605178\n[vimeo] 20605178: Downloading webpage",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://player.vimeo.com/video/22439234",
+    "reel": true,
+    "classe": "trop-long",
+    "sortie": "[vimeo] Extracting URL: https://player.vimeo.com/video/22439234\n[vimeo] 22439234: Downloading webpage\n[vimeo] 22439234: Downloading akfire_interconnect_quic m3u8 information\n[vimeo] 22439234: Downloading fastly_skyfire m3u8 information\n[vimeo] 22439234: Downloading akfire_interconnect_quic MPD information\n[vimeo] 22439234: Downloading fastly_skyfire MPD information\n[download] The Mountain does not pass filter (duration<=?180), skipping ..",
+    "code": 0,
+    "delai": false
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    "reel": true,
+    "classe": "trop-long",
+    "sortie": "[youtube] Extracting URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ\n[youtube] aqz-KE-bpKQ: Downloading webpage\n[youtube] aqz-KE-bpKQ: Downloading visionos player API JSON\n[youtube] aqz-KE-bpKQ: Downloading m3u8 information\n[download] Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film does not pass filter (duration<=?180), skipping ..",
+    "code": 0,
+    "delai": false
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX",
+    "reel": true,
+    "classe": "introuvable",
+    "sortie": "ERROR: [youtube] XXXXXXXXXXX: This video is unavailable\n\n[youtube] Extracting URL: https://www.youtube.com/watch?v=XXXXXXXXXXX\n[youtube] XXXXXXXXXXX: Downloading webpage\n[youtube] XXXXXXXXXXX: Downloading visionos player API JSON",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://httpbin.org/status/404",
+    "reel": true,
+    "classe": "introuvable",
+    "sortie": "ERROR: [generic] 404: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)\n\n[generic] Extracting URL: https://httpbin.org/status/404\n[generic] 404: Downloading webpage",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://www.linkedin.com/posts/inexistant-activity-1234",
+    "reel": true,
+    "classe": "introuvable",
+    "sortie": "ERROR: [generic] inexistant-activity-1234: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)\n\n[generic] Extracting URL: https://www.linkedin.com/posts/inexistant-activity-1234\n[generic] inexistant-activity-1234: Downloading webpage",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://example.com/",
+    "reel": true,
+    "classe": "introuvable",
+    "sortie": "ERROR: Unsupported URL: https://example.com/\n\n[generic] Extracting URL: https://example.com/\n[generic] example: Downloading webpage\n[generic] example: Extracting information",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://x.com/i/status/1",
+    "reel": true,
+    "classe": "introuvable",
+    "sortie": "ERROR: [twitter] 1: No video could be found in this tweet\n\n[twitter] Extracting URL: https://x.com/i/status/1\n[twitter] 1: Downloading guest token\n[twitter] 1: Downloading GraphQL JSON",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://www.instagram.com/p/CxxxxxxxxXX/",
+    "reel": true,
+    "classe": "prive",
+    "sortie": "ERROR: [Instagram] CxxxxxxxxXX: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Otherwise, if the post is accessible in browser without being logged-in, please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U\n\n[Instagram] Setting up session\n[Instagram] Extracting URL: https://www.instagram.com/p/CxxxxxxxxXX/\n[Instagram] CxxxxxxxxXX: Checking post accessibility\n[Instagram] CxxxxxxxxXX: Downloading JSON metadata\n[Instagram] CxxxxxxxxXX: Downloading webpage",
+    "code": 1,
+    "delai": false
+  },
+  {
+    "url": "https://player.vimeo.com/video/76979871",
+    "reel": true,
+    "classe": "prive",
+    "sortie": "ERROR: This format is DRM protected; Try selecting another format with --format or add --check-formats to automatically fallback to the next best format\nERROR: This format is DRM protected; Try selecting another format with --format or add --check-formats to automatically fallback to the next best format\n\n[vimeo] Extracting URL: https://player.vimeo.com/video/76979871\n[vimeo] 76979871: Downloading webpage\n[vimeo] 76979871: Downloading akfire_interconnect_quic m3u8 information\n[vimeo] 76979871: Downloading fastly_skyfire m3u8 information\n[vimeo] 76979871: Downloading akfire_interconnect_quic MPD information\n[vimeo] 76979871: Downloading fastly_skyfire MPD information\n[info] 76979871: Downloading 1 format(s): hls-fastly_skyfire-2644+hls-fastly_skyfire-audio-high-English\n[hlsnative] Downloading m3u8 manifest\n[hlsnative] Downloading m3u8 manifest\n[info] Maximum number of downloads reached, stopping due to --max-downloads\nAborting remaining downloads",
+    "code": 101,
+    "delai": false
+  },
+  {
+    "url": "https://player.vimeo.com/video/1084537",
+    "reel": true,
+    "classe": "trop-long",
+    "sortie": "[vimeo] Extracting URL: https://player.vimeo.com/video/1084537\n[vimeo] 1084537: Downloading webpage\n[vimeo] 1084537: Downloading akfire_interconnect_quic m3u8 information\n[vimeo] 1084537: Downloading fastly_skyfire m3u8 information\n[vimeo] 1084537: Downloading akfire_interconnect_quic MPD information\n[vimeo] 1084537: Downloading fastly_skyfire MPD information\n[download] Big Buck Bunny does not pass filter (duration<=?180), skipping ..",
+    "code": 0,
+    "delai": false
+  },
+  {
+    "url": "https://download.samplelib.com/mp4/inexistant-404.mp4",
+    "reel": true,
+    "classe": "bloque",
+    "sortie": "ERROR: [generic] inexistant-404: Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)\n\n[generic] Extracting URL: https://download.samplelib.com/mp4/inexistant-404.mp4\n[generic] inexistant-404: Downloading webpage",
+    "code": 1,
+    "delai": false
+  }
+]

@@ -1,0 +1,35 @@
+/* Pages de l'app (premier lancement, réglages) : tokens de DESIGN.md. */
+@font-face { font-family: "Figtree"; src: url("figtree.woff2") format("woff2"); font-weight: 300 900; }
+:root {
+  --fond: #f4f4f2; --panneau: #ffffff; --encre: #17171a; --second: #64646b; --filet: #e2e2de; --filet-fort: #cfcfca;
+  --accent: #ff5b2e; --accent-fort: #e2471c; --danger: #c4321c; --succes: #2f6b3c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fond); color: var(--encre); font: 14px/1.45 "Figtree", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main { padding: 28px; max-width: 680px; margin: 0 auto; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.second { color: var(--second); }
+.panneau { background: var(--panneau); border: 1px solid var(--filet); border-radius: 12px; padding: 20px; margin: 16px 0; }
+.barre { height: 8px; border-radius: 999px; background: var(--filet); overflow: hidden; margin: 16px 0 8px; }
+.barre > div { height: 100%; width: 0; background: var(--accent); transition: width 180ms ease-out; }
+button { font: inherit; font-weight: 500; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--filet-fort); background: var(--panneau); color: var(--encre); transition: background 150ms ease-out; }
+button:hover { background: var(--fond); }
+button.principal { background: var(--accent); border-color: var(--accent); color: var(--encre); }
+button.principal:hover { background: var(--accent-fort); border-color: var(--accent-fort); }
+button:disabled { opacity: 0.5; cursor: default; }
+input[type="text"], input[type="password"], input[type="email"], input[type="url"] { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--filet-fort); border-radius: 8px; background: var(--panneau); color: var(--encre); }
+label { display: block; font-weight: 500; margin: 12px 0 4px; }
+.modes { display: grid; gap: 8px; }
+.mode { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--filet); border-radius: 12px; background: var(--panneau); cursor: pointer; }
+.mode:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode input { margin-top: 3px; accent-color: var(--accent); }
+.mode strong { display: block; font-weight: 600; }
+.ligne { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.ligne input { flex: 1; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--fond); border: 1px solid var(--filet); border-radius: 8px; padding: 8px; display: block; overflow-x: auto; white-space: pre; }
+.message { min-height: 20px; margin-top: 8px; }
+.message.erreur { color: var(--danger); }
+.message.ok { color: var(--succes); }
+.cache { display: none; }

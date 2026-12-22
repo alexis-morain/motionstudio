@@ -1,0 +1,24 @@
+{
+  "name": "motionstudio",
+  "productName": "MotionStudio",
+  "version": "0.1.0",
+  "description": "MotionStudio : films de lancement et d'explication à partir d'un site",
+  "author": "Alexis Morain <alexis@morain.fr>",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "main": "dist/main.cjs",
+  "scripts": {
+    "construire": "bun construire.ts",
+    "dmg": "bun construire.ts && electron-builder --mac dmg --arm64 --config electron-builder.config.cjs",
+    "windows": "bun construire.ts --plateforme win32-x64 && electron-builder --win nsis --x64 --config electron-builder.config.cjs",
+    "dev": "bun construire.ts --principal && electron ."
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  }
+}

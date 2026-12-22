@@ -1,0 +1,18 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const f = t.fin;
+---
+<section class="fin" id="commencer" data-chapitre="accent" aria-labelledby="titre-fin">
+  <div class="cadre">
+    <h2 id="titre-fin" class="sr">{f.h2}</h2>
+    <p class="phrase-trou entre">{f.mot}</p>
+    <ul class="actions">
+      {f.actions.map((a) => (
+        <li class="entre"><a href={a.href}>{a.texte}</a><span>{a.aide}</span></li>
+      ))}
+    </ul>
+    <p class="ligne-fin entre">{f.ligne}</p>
+  </div>
+</section>

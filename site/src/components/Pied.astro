@@ -1,0 +1,24 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const p = t.pied;
+---
+<footer class="pied" data-chapitre="encre">
+  <div class="cadre">
+    <p class="nom" aria-hidden="true"><span>{p.nom}</span></p>
+    <div class="rangee">
+      <a class="mail" href="mailto:alexis@morain.fr">alexis@morain.fr</a>
+      <nav aria-label={p.nav}>
+        <ul>
+          {p.liens.map((l) => <li><a href={l.href} hreflang={l.lang} lang={l.lang}>{l.texte}</a></li>)}
+        </ul>
+      </nav>
+    </div>
+    <div class="mentions">
+      <p>{p.films}</p>
+      <p>{p.legal}</p>
+      <a class="haut" href="#contenu">{p.haut}</a>
+    </div>
+  </div>
+</footer>

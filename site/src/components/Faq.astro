@@ -1,0 +1,19 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const f = t.faq;
+---
+<section class="faq" id="questions" data-chapitre="papier" aria-labelledby="titre-faq">
+  <div class="cadre">
+    <h2 id="titre-faq" class="entre">{f.h2}</h2>
+    <div class="questions">
+      {f.q.map((x) => (
+        <details class="q entre" name="faq">
+          <summary><span>{x.q}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+          <div class="reponse">{x.r.map((p) => <p>{p}</p>)}</div>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

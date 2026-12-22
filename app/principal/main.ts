@@ -1,0 +1,393 @@
+// Processus principal de l'app de bureau MotionStudio (lot 0.3).
+// - Lance le moteur (runtime Bun embarqué + moteur regroupé) qui sert le studio et son API sur la boucle locale
+//   (port choisi par le système, jeton tiré à chaque lancement), et ouvre la fenêtre du studio dessus, avec la
+//   sécurité du lot 0.4 (app/securite.ts). Plus de navigateur externe ni de lanceur AppleScript.
+// - Rend les films dans une fenêtre cachée de l'app (Chromium d'Electron) quand le moteur le demande (pont.ts) ;
+//   le moteur serveur reste en secours (décision W-9).
+// - Premier lancement : Chrome de Remotion (moteur serveur, contrôle de mise en page, étude) téléchargé avec sa
+//   progression. Réglages : mode Claude, clé API dans safeStorage, modèle whisper.
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { avantPret, brancherSecurite, origineStudio, PREFERENCES_FENETRE } from "../securite";
+import { envMoteur, lireLigneMoteur, type LancementMoteur } from "./moteur";
+import { navigationRenduAutorisee, requeteDuRendu, requeteEcran } from "./pont";
+import { enregistrerEcranApp } from "./ecran";
+import { envClaude, envService, lireReglages, lireSecretChiffre, MESSAGE_CLE_ILLISIBLE, messageConnexionRefusee, type Reglages } from "./reglages";
+import { cheminDeConnexion, commandeCheminDeConnexion } from "./systeme";
+
+const TELEMETRIE_REMOTION = "https://www.remotion.pro/api/track/register-usage-point";
+// Dossier de l'app (app/ depuis le dépôt, app.asar une fois empaquetée) : pas __dirname, que bun build fige au chemin de construction.
+const DOSSIER_APP = app.getAppPath();
+const PAGES = join(DOSSIER_APP, "pages");
+const PRELOAD = join(DOSSIER_APP, "dist", "preload.cjs");
+const PRELOAD_ECRAN = join(DOSSIER_APP, "dist", "preload-ecran.cjs");
+
+app.setName("MotionStudio");
+avantPret(app);
+// Tests (app/parcours) : un dossier de données à part, pour ne pas toucher aux films de l'utilisateur.
+if (process.env.MS_DONNEES_APP) app.setPath("userData", process.env.MS_DONNEES_APP);
+const DONNEES = app.getPath("userData");
+const JOURNAUX = join(DONNEES, "journaux");
+mkdirSync(JOURNAUX, { recursive: true });
+const journal = (quoi: string) => appendFileSync(join(JOURNAUX, "app.log"), `${new Date().toISOString()} ${quoi}\n`);
+// Deux instances sur les mêmes données se disputeraient les films : une seule par dossier de données (le verrou
+// d'Electron suit userData, d'où sa place après MS_DONNEES_APP).
+const seule = app.requestSingleInstanceLock();
+if (!seule) { journal("une autre instance tourne déjà sur ces données : fermeture"); app.quit(); }
+
+let fenetre: BrowserWindow | null = null;
+let fenetreReglages: BrowserWindow | null = null;
+let moteur: ChildProcess | null = null;
+// Port du studio gardé d'un redémarrage du moteur à l'autre : la sécurité de la fenêtre est liée à son origine.
+let portStudio = 0;
+let pont: { url: string; jeton: string } | null = null;
+let chemin = process.env.PATH ?? "";
+
+// ---------- réglages et secrets (safeStorage) ----------
+
+const FICHIER_REGLAGES = join(DONNEES, "reglages.json");
+const fichierSecret = (nom: "cle" | "session") => join(DONNEES, `${nom}.chiffre`);
+// Claude Code installé sur la machine (dans le PATH de l'utilisateur) : le mode par défaut en dépend.
+function claudeCodeDetecte(): boolean {
+  const r = spawnSync(process.platform === "win32" ? "where" : "which", ["claude"], { env: { ...process.env, PATH: chemin }, timeout: 3000 });
+  return r.status === 0;
+}
+const lireReglagesApp = (): Reglages => lireReglages(existsSync(FICHIER_REGLAGES) ? JSON.parse(readFileSync(FICHIER_REGLAGES, "utf8")) : null, { claudeCode: claudeCodeDetecte() });
+function etatSecret(nom: "cle" | "session") {
+  const f = fichierSecret(nom);
+  const e = lireSecretChiffre(existsSync(f) ? readFileSync(f) : null, (b) => safeStorage.decryptString(b), safeStorage.isEncryptionAvailable());
+  if (e.illisible) journal(`secret « ${nom} » illisible (app reconstruite ou Trousseau refusé) : à ressaisir`);
+  return e;
+}
+const lireSecret = (nom: "cle" | "session") => etatSecret(nom).valeur;
+function ecrireSecret(nom: "cle" | "session", valeur: string | null) {
+  if (valeur === null) { rmSync(fichierSecret(nom), { force: true }); return; }
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("chiffrement du système indisponible : la clé ne peut pas être gardée");
+  writeFileSync(fichierSecret(nom), safeStorage.encryptString(valeur), { mode: 0o600 });
+}
+
+// ---------- moteur ----------
+
+function lancement(): LancementMoteur {
+  return envMoteur({
+    empaquetee: app.isPackaged, ressources: process.resourcesPath, depot: join(DOSSIER_APP, ".."), donnees: DONNEES,
+    plateforme: process.platform, version: app.getVersion(), bun: process.env.MS_BUN ?? "bun", bureau: pont ?? undefined,
+  });
+}
+
+// Moteur regroupé : sans auto-installation de paquets par Bun.
+const argsRuntime = (l: LancementMoteur) => (l.script.endsWith(".js") ? ["--no-install", l.script] : [l.script]);
+
+function envProcessus(l: LancementMoteur): NodeJS.ProcessEnv {
+  const chrome = existsSync(join(DONNEES, "chrome.txt")) ? readFileSync(join(DONNEES, "chrome.txt"), "utf8").trim() : "";
+  return { ...process.env, PATH: chemin, ...l.env, ...envService(lireReglagesApp(), { session: lireSecret("session") }), ...envClaude(lireReglagesApp(), { cle: lireSecret("cle"), session: lireSecret("session") }), ...(etatSecret("cle").illisible ? { MS_CLE_ILLISIBLE: "1" } : {}), ...(chrome ? { MS_CHROME: chrome } : {}) };
+}
+
+// Commande du moteur à part (installations) : lignes de progression relayées.
+function executerMoteur(args: string[], surLigne: (l: string) => void, envEnPlus: Record<string, string> = {}): Promise<number> {
+  const l = lancement();
+  mkdirSync(l.travail, { recursive: true });
+  const p = spawn(l.runtime, [...argsRuntime(l), ...args], { cwd: l.travail, env: { ...envProcessus(l), ...envEnPlus }, stdio: ["ignore", "pipe", "pipe"] });
+  let reste = "";
+  p.stdout!.on("data", (d: Buffer) => { reste += d.toString(); const lignes = reste.split("\n"); reste = lignes.pop()!; lignes.forEach(surLigne); });
+  p.stderr!.on("data", (d: Buffer) => journal(`[${args[0]}] ${d.toString().trim()}`));
+  return new Promise((r) => p.on("close", (code) => r(code ?? 1)));
+}
+
+function demarrerMoteur(): Promise<string> {
+  const l = lancement();
+  mkdirSync(l.travail, { recursive: true });
+  journal(`moteur : ${l.runtime} ${l.script} ui (travail ${l.travail})`);
+  // Entrée standard en tube : le moteur s'arrête quand elle se ferme, donc avec l'app, même tuée (pas d'orphelin).
+  const p = spawn(l.runtime, [...argsRuntime(l), "ui", "--port", String(portStudio), "--sans-navigateur"], { cwd: l.travail, env: envProcessus(l), stdio: ["pipe", "pipe", "pipe"] });
+  moteur = p;
+  return new Promise((resoudre, rejeter) => {
+    let reste = "";
+    p.stdout!.on("data", (d: Buffer) => {
+      reste += d.toString();
+      const lignes = reste.split("\n");
+      reste = lignes.pop()!;
+      for (const ligne of lignes) {
+        journal(`[moteur] ${ligne}`);
+        const lu = lireLigneMoteur(ligne.trim());
+        if (lu.studio) { portStudio = Number(new URL(lu.studio).port); resoudre(lu.studio); }
+      }
+    });
+    p.stderr!.on("data", (d: Buffer) => journal(`[moteur] ${d.toString().trim()}`));
+    p.on("exit", (code) => { if (moteur === p) moteur = null; rejeter(new Error(`le moteur s'est arrêté (code ${code}) : voir ${join(JOURNAUX, "app.log")}`)); });
+  });
+}
+
+function arreterMoteur(): Promise<void> {
+  const p = moteur;
+  moteur = null;
+  if (!p || p.exitCode !== null) return Promise.resolve();
+  return new Promise((r) => { p.once("exit", () => r()); p.kill(); });
+}
+
+// ---------- pont de rendu : fenêtres cachées de l'app ----------
+
+async function ouvrirFenetreRendu(page: string, temoin?: string) {
+  const origine = new URL(page).origin;
+  const s = session.fromPartition(`rendu-${randomBytes(6).toString("hex")}`);
+  // Témoin HttpOnly du serveur de rendu local (lot 1.3) : la page ne peut pas le lire ; sans lui, le serveur refuse tout.
+  if (temoin) await s.cookies.set({ url: origine, name: "ms_rendu", value: temoin, httpOnly: true, sameSite: "strict" });
+  s.webRequest.onBeforeRequest((d, rappel) => {
+    const ok = d.url.startsWith("data:") || d.url.startsWith("blob:") || d.url === TELEMETRIE_REMOTION || (() => { try { return new URL(d.url).origin === origine; } catch { return false; } })();
+    if (!ok) journal(`rendu : requête refusée ${d.url.slice(0, 200)}`);
+    rappel({ cancel: !ok });
+  });
+  s.setPermissionRequestHandler((_wc, permission, rappel) => { journal(`rendu : permission refusée ${permission}`); rappel(false); });
+  s.setPermissionCheckHandler(() => false);
+  // Fenêtre cachée, sans ralentissement en arrière-plan : le rendu garde sa vitesse (Safari en arrière-plan : 60 à 544 s).
+  const w = new BrowserWindow({ show: false, width: 1280, height: 720, title: "MotionStudio : rendu",
+    webPreferences: { ...PREFERENCES_FENETRE, session: s, backgroundThrottling: false, paintWhenInitiallyHidden: true } });
+  // Mêmes gardes que la fenêtre du studio : aucune fenêtre ouverte, aucune navigation hors de la page de rendu (page
+  // principale et cadres des scènes libres), aucun <webview>.
+  w.webContents.setWindowOpenHandler(({ url }) => { journal(`rendu : fenêtre refusée ${url.slice(0, 200)}`); return { action: "deny" }; });
+  w.webContents.on("will-frame-navigate", (e) => {
+    if (navigationRenduAutorisee(e.url, page, e.isMainFrame)) return;
+    journal(`rendu : navigation refusée ${e.url.slice(0, 200)}`);
+    e.preventDefault();
+  });
+  w.webContents.on("will-navigate", (e, url) => { if (url !== page) { journal(`rendu : navigation refusée ${url.slice(0, 200)}`); e.preventDefault(); } });
+  w.webContents.on("will-attach-webview", (e) => e.preventDefault());
+  w.webContents.on("page-title-updated", (_e, titre) => { if (/rendu fini/.test(titre)) setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 500); });
+  // Filet : une page qui ne finit jamais est fermée au bout de 20 minutes (le moteur a son propre délai).
+  setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 20 * 60_000);
+  w.loadURL(page).catch((e) => journal(`rendu : ${e}`));
+}
+
+function demarrerPont(): Promise<{ url: string; jeton: string }> {
+  const jeton = randomBytes(24).toString("base64url");
+  const serveur = createServer(async (req, res) => {
+    const morceaux: Buffer[] = [];
+    for await (const m of req) morceaux.push(m as Buffer);
+    const demande = () => new Request(`http://127.0.0.1${req.url}`, { method: req.method, headers: req.headers as Record<string, string>,
+      body: req.method === "POST" ? Buffer.concat(morceaux) : undefined });
+    // Enregistrement de l'écran (lot 0.6) : Windows seulement (le Mac a screencapture et son outil de clics). La réponse
+    // arrive à la fin de l'enregistrement : le moteur attend, puis convertit la vidéo et lit le journal des clics.
+    if (req.url === "/ecran") {
+      if (process.platform !== "win32") { res.writeHead(501).end(); return; }
+      const e = await requeteEcran(demande(), jeton, join(DONNEES, "films"));
+      if ("erreur" in e) { res.writeHead(e.erreur).end(); return; }
+      try {
+        journal(`enregistrement de l'écran : ${e.secondes} s`);
+        const { depsEcranElectron } = await import("./ecran-electron");
+        const r = await enregistrerEcranApp(depsEcranElectron({ pages: PAGES, preload: PRELOAD_ECRAN, noter: journal }), e);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ video: r.video, clics: r.clics }));
+      } catch (err) {
+        journal(`enregistrement de l'écran impossible : ${(err as Error)?.message ?? err}`);
+        res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ erreur: String((err as Error)?.message ?? err).slice(0, 300) }));
+      }
+      return;
+    }
+    const r = await requeteDuRendu(demande(), jeton);
+    if ("erreur" in r) { res.writeHead(r.erreur).end(); return; }
+    journal(`rendu dans une fenêtre de l'app : ${r.page}`);
+    await ouvrirFenetreRendu(r.page, r.temoin);
+    res.writeHead(202).end();
+  });
+  return new Promise((r) => serveur.listen(0, "127.0.0.1", () => {
+    const a = serveur.address();
+    r({ url: `http://127.0.0.1:${typeof a === "object" && a ? a.port : 0}`, jeton });
+  }));
+}
+
+// ---------- fenêtres ----------
+
+// Session des pages de l'app : à part de celle du studio (dont le filtre ne laisse passer que le serveur local), et
+// limitée aux fichiers de app/pages ; aucune permission.
+let sessionPages: Electron.Session | null = null;
+function sessionDesPages() {
+  if (sessionPages) return sessionPages;
+  const s = session.fromPartition("pages-app");
+  const base = pathToFileURL(PAGES).href + "/";
+  s.webRequest.onBeforeRequest((d, rappel) => {
+    const ok = d.url.startsWith(base) || d.url.startsWith("devtools:");
+    if (!ok) journal(`pages : requête refusée ${d.url.slice(0, 200)}`);
+    rappel({ cancel: !ok });
+  });
+  s.setPermissionRequestHandler((_wc, _p, rappel) => rappel(false));
+  s.setPermissionCheckHandler(() => false);
+  sessionPages = s;
+  return s;
+}
+
+function fenetreDePage(page: string, o: { largeur: number; hauteur: number; titre: string }) {
+  const w = new BrowserWindow({ width: o.largeur, height: o.hauteur, title: o.titre, show: false, backgroundColor: "#ffffff", resizable: true,
+    webPreferences: { ...PREFERENCES_FENETRE, preload: PRELOAD, session: sessionDesPages() } });
+  w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
+  w.webContents.on("will-navigate", (e) => e.preventDefault());
+  w.once("ready-to-show", () => w.show());
+  w.loadFile(join(PAGES, page));
+  return w;
+}
+
+// Seules les pages de l'app (fichiers de app/pages) parlent au processus principal ; jamais le studio.
+const depuisPageApp = (e: IpcMainInvokeEvent) => (e.senderFrame?.url ?? "").startsWith("file://") && e.senderFrame!.url.includes("/pages/");
+
+async function ouvrirStudio() {
+  const adresse = await demarrerMoteur();
+  const origine = origineStudio(adresse);
+  if (!fenetre || fenetre.isDestroyed()) {
+    fenetre = new BrowserWindow({ width: 1440, height: 900, minWidth: 1024, minHeight: 680, title: "MotionStudio", show: false, backgroundColor: "#ffffff",
+      webPreferences: { ...PREFERENCES_FENETRE } });
+    brancherSecurite(fenetre.webContents, session.defaultSession, origine, shell, (quoi) => journal(`sécurité : ${quoi}`), ouvrirReglages);
+    fenetre.once("ready-to-show", () => fenetre?.show());
+    fenetre.on("closed", () => { fenetre = null; });
+  }
+  await fenetre.loadURL(adresse);
+}
+
+async function relancerStudio() {
+  await arreterMoteur();
+  await ouvrirStudio();
+}
+
+async function premierLancement(): Promise<void> {
+  if (existsSync(join(DONNEES, "chrome.txt"))) return;
+  const w = fenetreDePage("premier-lancement.html", { largeur: 560, hauteur: 420, titre: "MotionStudio" });
+  await new Promise<void>((fini) => {
+    const installer = async () => {
+      // Deux essais avant d'afficher l'échec : le serveur de Remotion coupe parfois la connexion (ECONNRESET, vu le 8/12).
+      let code = 1;
+      for (let essai = 1; essai <= 2 && code !== 0 && !w.isDestroyed(); essai++) {
+        if (essai > 1) journal("premier lancement : nouvel essai du téléchargement de Chrome");
+        code = await executerMoteur(["installer", "chrome"], (ligne) => {
+          const lu = lireLigneMoteur(ligne.trim());
+          if (lu.progres && !w.isDestroyed()) w.webContents.send("progres", lu.progres);
+          if (lu.chrome) writeFileSync(join(DONNEES, "chrome.txt"), lu.chrome);
+        });
+      }
+      if (w.isDestroyed()) return fini();
+      w.webContents.send("installation", code === 0 ? "ok" : "echec");
+    };
+    ipcMain.handle("premier:reessayer", (e) => { if (depuisPageApp(e)) installer(); });
+    ipcMain.handle("premier:continuer", (e) => { if (depuisPageApp(e)) { w.destroy(); fini(); } });
+    w.on("closed", () => fini());
+    w.webContents.once("did-finish-load", installer);
+  });
+  ipcMain.removeHandler("premier:reessayer");
+  ipcMain.removeHandler("premier:continuer");
+}
+
+function ouvrirReglages() {
+  if (fenetreReglages && !fenetreReglages.isDestroyed()) { fenetreReglages.focus(); return; }
+  fenetreReglages = fenetreDePage("reglages.html", { largeur: 720, hauteur: 760, titre: "Réglages de MotionStudio" });
+  fenetreReglages.on("closed", () => { fenetreReglages = null; });
+}
+
+function brancherReglages() {
+  const garde = <A extends unknown[], R>(f: (...a: A) => R) => (e: IpcMainInvokeEvent, ...a: A) => {
+    if (!depuisPageApp(e)) throw new Error("refusé : seules les pages de l'app lisent les réglages");
+    return f(...a);
+  };
+  ipcMain.handle("reglages:lire", garde(() => {
+    const l = lancement();
+    return {
+      reglages: lireReglagesApp(), cle: !!lireSecret("cle"), session: !!lireSecret("session"), chiffrement: safeStorage.isEncryptionAvailable(),
+      cleIllisible: etatSecret("cle").illisible ? MESSAGE_CLE_ILLISIBLE : null, sessionIllisible: !!etatSecret("session").illisible,
+      mcp: `claude mcp add --scope user motionstudio -- "${l.runtime}" ${l.env.MS_MCP.endsWith(".js") ? "--no-install " : ""}"${l.env.MS_MCP}"`,
+      claudeCode: claudeCodeDetecte(),
+      whisper: existsSync(join(l.env.MS_MODELES, "ggml-small.bin")), version: app.getVersion(),
+    };
+  }));
+  ipcMain.handle("reglages:enregistrer", garde(async (r: unknown) => {
+    writeFileSync(FICHIER_REGLAGES, JSON.stringify(lireReglages(r, { claudeCode: claudeCodeDetecte() }), null, 2));
+    await relancerStudio();
+    return lireReglagesApp();
+  }));
+  ipcMain.handle("reglages:cle", garde(async (cle: unknown) => {
+    const v = cle === null ? null : String(cle).trim();
+    if (v !== null && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(v)) throw new Error("clé Anthropic attendue (sk-ant-…)");
+    ecrireSecret("cle", v);
+    await relancerStudio();
+    return !!lireSecret("cle");
+  }));
+  // Service facultatif (celui qu'on héberge soi-même) : lien de connexion par mail, puis code du lien collé ici.
+  ipcMain.handle("reglages:connexion", garde(async (email: unknown) => {
+    const { service } = lireReglagesApp();
+    if (!service) throw new Error("aucune adresse de service réglée");
+    const r = await fetch(`${service}/v1/connexion`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: String(email) }) });
+    if (!r.ok) throw new Error(messageConnexionRefusee(r.status, await r.json().catch(() => null))); // le texte du service, pas le seul code HTTP
+    return true;
+  }));
+  ipcMain.handle("reglages:verifier", garde(async (code: unknown) => {
+    const { service } = lireReglagesApp();
+    if (!service) throw new Error("aucune adresse de service réglée");
+    const r = await fetch(`${service}/v1/connexion/verifier`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jeton: String(code).trim() }) });
+    if (!r.ok) throw new Error(`lien expiré ou déjà utilisé (${r.status})`);
+    const { session: s, email } = await r.json() as { session: string; email: string };
+    ecrireSecret("session", s);
+    await relancerStudio();
+    return { email };
+  }));
+  ipcMain.handle("reglages:deconnexion", garde(async () => { ecrireSecret("session", null); await relancerStudio(); return true; }));
+  ipcMain.handle("reglages:whisper", garde(async () => {
+    const code = await executerMoteur(["installer", "whisper"], (ligne) => {
+      const lu = lireLigneMoteur(ligne.trim());
+      if (lu.progres && fenetreReglages && !fenetreReglages.isDestroyed()) fenetreReglages.webContents.send("progres", lu.progres);
+    });
+    if (code !== 0) throw new Error("téléchargement du modèle impossible : voir le journal de l'app");
+    return true;
+  }));
+  ipcMain.handle("reglages:journaux", garde(() => shell.openPath(JOURNAUX)));
+}
+
+function menu() {
+  const mac = process.platform === "darwin";
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(mac ? [{ label: "MotionStudio", submenu: [
+      { role: "about" as const, label: "À propos de MotionStudio" }, { type: "separator" as const },
+      { id: "reglages", label: "Réglages…", accelerator: "Cmd+,", click: ouvrirReglages }, { type: "separator" as const },
+      { role: "hide" as const, label: "Masquer MotionStudio" }, { role: "hideOthers" as const, label: "Masquer les autres" }, { type: "separator" as const },
+      { role: "quit" as const, label: "Quitter MotionStudio" },
+    ] }] : [{ label: "Fichier", submenu: [{ id: "reglages", label: "Réglages…", accelerator: "Ctrl+,", click: ouvrirReglages }, { role: "quit" as const, label: "Quitter" }] }]),
+    { label: "Édition", submenu: [{ role: "undo" as const, label: "Annuler" }, { role: "redo" as const, label: "Rétablir" }, { type: "separator" as const },
+      { role: "cut" as const, label: "Couper" }, { role: "copy" as const, label: "Copier" }, { role: "paste" as const, label: "Coller" }, { role: "selectAll" as const, label: "Tout sélectionner" }] },
+    { label: "Présentation", submenu: [{ role: "reload" as const, label: "Recharger" }, { role: "togglefullscreen" as const, label: "Plein écran" },
+      ...(!app.isPackaged || process.env.MS_OUTILS === "1" ? [{ role: "toggleDevTools" as const, label: "Outils de développement" }] : [])] },
+    { role: "windowMenu" as const, label: "Fenêtre" },
+  ]));
+}
+
+app.on("second-instance", () => { if (fenetre) { if (fenetre.isMinimized()) fenetre.restore(); fenetre.focus(); } });
+// Entre la fenêtre du premier lancement et celle du studio, aucune fenêtre n'est ouverte : l'app ne se ferme pas là.
+let enDemarrage = true;
+app.on("window-all-closed", () => { if (!enDemarrage) app.quit(); });
+app.on("before-quit", () => { void arreterMoteur(); });
+app.on("activate", () => { if (!fenetre && app.isReady()) ouvrirStudio().catch(erreurFatale); });
+
+function erreurFatale(e: unknown) {
+  journal(`erreur : ${(e as Error)?.stack ?? e}`);
+  dialog.showErrorBox("MotionStudio ne démarre pas", `${(e as Error)?.message ?? e}\n\nJournal : ${join(JOURNAUX, "app.log")}`);
+  app.quit();
+}
+
+app.whenReady().then(async () => {
+  if (!seule) return;
+  if (process.platform !== "win32") {
+    const shellUtilisateur = process.env.SHELL || "/bin/zsh";
+    const [cmd, ...args] = commandeCheminDeConnexion(shellUtilisateur);
+    const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 5000 });
+    chemin = cheminDeConnexion(r.stdout ?? "", process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin");
+  }
+  menu();
+  brancherReglages();
+  pont = await demarrerPont();
+  journal(`démarrage ${app.getVersion()} (${app.isPackaged ? "empaquetée" : "dépôt"}), données ${DONNEES}`);
+  // Bibliothèque de scènes livrée avec l'app : copiée une fois dans les données, où l'utilisateur en ajoute.
+  const bibliotheque = join(lancement().env.MS_RACINE, "bibliotheque");
+  if (!existsSync(join(DONNEES, "bibliotheque")) && existsSync(bibliotheque)) cpSync(bibliotheque, join(DONNEES, "bibliotheque"), { recursive: true });
+  await premierLancement();
+  await ouvrirStudio();
+  enDemarrage = false;
+  // Parcours de test (app/parcours) : l'app installée n'a plus --inspect (fusibles), on ne peut pas cliquer son menu.
+  if (process.env.MS_OUVRIR_REGLAGES === "1") ouvrirReglages();
+}).catch(erreurFatale);

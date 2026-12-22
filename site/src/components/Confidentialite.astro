@@ -1,0 +1,19 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const c = t.confidentialite;
+---
+<header class="barre"><a class="marque" href={t.base}>MotionStudio</a></header>
+<main id="contenu" class="texte-long">
+  <h1>{c.h1}</h1>
+  <p class="maj">{c.maj}</p>
+  {c.sections.map((s) => (
+    <section>
+      <h2>{s.h}</h2>
+      {s.p?.map((x) => <p>{x}</p>)}
+      {s.liste ? <ul>{s.liste.map((x) => <li>{x}</li>)}</ul> : null}
+    </section>
+  ))}
+  <p class="retour"><a href={t.base}>{c.retour}</a></p>
+</main>

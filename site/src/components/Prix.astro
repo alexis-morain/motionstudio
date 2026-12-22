@@ -1,0 +1,20 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const c = t.claude;
+---
+<section class="prix" id="libre" data-chapitre="encre" aria-labelledby="titre-prix">
+  <div class="cadre">
+    <h2 id="titre-prix" class="entre">{c.h2}</h2>
+    <div class="gauche">
+      <p class="chapo entre">{c.texte}</p>
+      <p class="mention entre">{c.mention} {c.prix}</p>
+    </div>
+    <ul class="voies">
+      {c.voies.map((v) => (
+        <li class="voie entre"><h3>{v.titre}</h3><p>{v.texte}</p></li>
+      ))}
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,6 @@
+# Lexique de prononciation des voix off (français). Une entrée par ligne : « mot = ce que la voix doit lire ».
+# Appliqué au seul texte envoyé à la synthèse (say, ElevenLabs), jamais aux sous-titres ni au storyboard.
+# Mot entier, sans tenir compte de la casse ; le pluriel est une entrée à part. Lignes en # : commentaires.
+SaaS = Sass
+freelance = free lance
+freelances = free lances

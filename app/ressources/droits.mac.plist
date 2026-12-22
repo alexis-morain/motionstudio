@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Droits du runtime renforcé (signature Developer ID), le minimum mesuré le 8/12 :
+     - allow-jit : JIT de V8 (Electron, ses processus de rendu) et de JavaScriptCore (Bun embarqué). Sans lui, Bun
+       tourne sans JIT, 2,8 fois plus lentement (boucle de 3e8 tours : 40 s au lieu de 14 s).
+     Retirés : allow-unsigned-executable-memory (V8 et Bun passent par MAP_JIT), disable-library-validation (les modules
+     natifs chargés, rspack et fsevents, sont signés avec l'app, même équipe), caméra et micro (aucune capture dans l'app
+     aujourd'hui : le studio refuse toute permission, la face caméra est un fichier importé ; à ajouter avec W6).
+     L'enregistrement d'écran (outil des clics) ne demande pas de droit, seulement l'accord de l'utilisateur (TCC). -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>

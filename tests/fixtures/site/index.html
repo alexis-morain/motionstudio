@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier Test, menuiserie à Tours</title>
+<meta name="description" content="Menuiserie sur mesure à Tours depuis 1998.">
+<style>
+  @font-face { font-family: "Fausse Police"; src: url("police.woff2") format("woff2"); font-weight: 300 900; }
+  :root { --accent: #d9480f; }
+  body { margin: 0; background: #f7f3ea; color: #333333; font-family: "Fausse Police", serif; }
+  header { display: flex; justify-content: space-between; padding: 20px 40px; }
+  nav a { margin-left: 20px; color: #333333; }
+  h1 { color: #1a1a2e; font-size: 56px; margin: 80px 40px 20px; }
+  h2 { color: #1a1a2e; margin: 60px 40px 10px; }
+  p { margin: 0 40px 16px; max-width: 700px; }
+  .btn { display: inline-block; background: #d9480f; color: #fff; padding: 14px 24px; margin: 0 40px; border-radius: 6px; }
+  section { min-height: 700px; }
+  .carte { background: #ffffff; border: 1px solid #e4ddd0; border-radius: 16px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); padding: 24px 0; margin: 0 40px; width: 600px; }
+  .carte p { color: #6b6b6b; }
+  section > p { color: #6b6b6b; }
+  .dark { --background: 222 47% 11%; --foreground: 210 40% 98%; --primary: 24 95% 53%; }
+  #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; background: #000; color: #fff; padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><img src="logo.png" alt="Atelier Test logo" width="120"></a>
+  <nav><a href="#">Réalisations</a><a href="#">Contact</a></nav>
+</header>
+<section>
+  <h1>Des escaliers en chêne, posés en une semaine</h1>
+  <p>Depuis 1998, plus de 450 chantiers en Touraine.</p>
+  <a class="btn" href="#">Demander un devis</a>
+  <a class="btn" href="#">Voir nos réalisations</a>
+</section>
+<section><h2>Fabriqué dans notre atelier</h2><p>Chaque pièce est dessinée et assemblée à Tours.</p></section>
+<section><h2>Un seul interlocuteur</h2><p>Du relevé de mesures à la pose.</p></section>
+<section class="avis">
+  <h2>Ils nous ont fait confiance</h2>
+  <div class="carte"><p>« Un travail propre, livré à la date annoncée. »</p><p>Marc D., Tours</p></div>
+  <blockquote>Notre escalier a été posé en quatre jours, sans une trace dans la maison.<cite>Claire M., Joué-lès-Tours</cite></blockquote>
+</section>
+<div id="cookie-banner">Ce site utilise des cookies. <button>Tout accepter</button></div>
+</body>
+</html>

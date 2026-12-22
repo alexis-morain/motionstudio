@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-09",
+  "devise": "USD",
+  "note": "Prix relevés sur les pages officielles le 9/12/2026, à relire avant chaque changement de modèle. Un modèle absent fait échouer le calcul plutôt que de compter 0. Lot 0.5 (fournisseurs directs par le Worker).",
+  "musique": {
+    "source": "https://ai.google.dev/gemini-api/docs/pricing (section Lyria 3 et Lyria 3.5) ; requête : https://ai.google.dev/gemini-api/docs/music-generation",
+    "citation": "Lyria 3 Clip Preview (30s) : $0.04 per song ; Lyria 3.5 (Full Song) : $0.08 per song (Paid Tier ; Free Tier : Not available)",
+    "modeles": {
+      "lyria-3-clip-preview": { "parMorceau": 0.04, "dureeMax": 30, "note": "classé « legacy » par la page de prix, toujours servi" },
+      "lyria-3.5": { "parMorceau": 0.08, "dureeMax": 180 }
+    }
+  },
+  "images": {
+    "source": "https://ai.google.dev/gemini-api/docs/pricing (section Gemini Nano Banana 3) ; modèle stable : https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3 (dernière mise à jour : décembre 2026)",
+    "citation": "Output images at 1K (1024x1024px) consume 1,120 tokens ($0.0336 per image for Standard)",
+    "modeles": {
+      "gemini-nano-banana-3": { "parImage1K": 0.0336 },
+      "gemini-3-pro-image": { "parImage1K": 0.134, "note": "Nano Banana Pro, celui de treg en mode local ; 4 fois plus cher en direct" }
+    }
+  },
+  "plans": {
+    "source": "https://replicate.com/bytedance/seedance-1-lite (tarif de la page du modèle, lu dans ses données le 9/12/2026)",
+    "citation": "480p : $0.018 per second of output video ; 720p : $0.036 ; 1080p : $0.072",
+    "modeles": {
+      "bytedance/seedance-1-lite": { "parSeconde": { "480p": 0.018, "720p": 0.036, "1080p": 0.072 } }
+    }
+  },
+  "voix": {
+    "source": "https://elevenlabs.io/pricing/api (sans date sur la page)",
+    "citation": "Multilingual v2 : 0,08 $ par 1 000 caractères, 10 000 caractères au plus par requête",
+    "modeles": {
+      "eleven_multilingual_v2": { "par1000Caracteres": 0.08 }
+    }
+  },
+  "conditions": [
+    {
+      "fournisseur": "Gemini API (images, Lyria)",
+      "source": "https://ai.google.dev/gemini-api/terms (en vigueur le 23 mars 2026)",
+      "points": [
+        "Clients dans l'EEE, en Suisse ou au Royaume-Uni : services payants seulement (« You may use only Paid Services when making API Clients available to users in the European Economic Area, Switzerland, or the United Kingdom ») : projet Cloud avec facturation active, ce que le service fait déjà.",
+        "Sorties : « Google won't claim ownership over that content » ; aucune interdiction de revendre les sorties trouvée.",
+        "Le fournisseur de l'app répond de l'usage que ses clients font du contenu ; 18 ans au moins ; pas de produit visant des mineurs.",
+        "Images et musique portent un filigrane SynthID (invisible, inaudible)."
+      ],
+      "gene": "aucune gêne bloquante relevée"
+    },
+    {
+      "fournisseur": "Replicate (Seedance)",
+      "source": "https://replicate.com/terms (1er avril 2026)",
+      "points": [
+        "Sorties : « Replicate hereby grants to you all right, title and interest, if any, in and to Output, including your use of Output for commercial purposes such as sale or publication, subject to any Third Party Terms ».",
+        "Le client ne doit pas « rent, lease, lend, sell, sublicense… or otherwise make available any Services to any person… including… software as a service »."
+      ],
+      "gene": "Les conditions de Replicate interdisent de rendre ses services disponibles à des tiers, y compris en logiciel en tant que service. Qui héberge un service ouvert à d'autres personnes doit vérifier ces conditions, et la licence de ByteDance pour Seedance (non relue : absente de la page du modèle), avant de proposer les plans générés. Relevé du 1er avril 2026."
+    },
+    {
+      "fournisseur": "ElevenLabs (voix)",
+      "source": "https://elevenlabs.io/terms-of-use (9/10/2026) ; https://elevenlabs.io/oem-terms (28/02/2025)",
+      "points": [
+        "Offre gratuite : usage non commercial seulement ; offres payantes : usage commercial, « you retain all rights in and to your Output ».",
+        "Conditions OEM : interdit de « Make Available the Services or any Bundled Service » sous les formules Free, Starter, Creator ou Pro ; seules Scale (299 $/mois), Business ou Enterprise le permettent.",
+        "Les clients finaux doivent accepter un contrat qui reprend au moins les restrictions d'ElevenLabs (ElevenLabs tiers bénéficiaire), pour leurs seules opérations internes ; audit possible."
+      ],
+      "gene": "Les conditions OEM d'ElevenLabs réservent la mise à disposition du service à des tiers aux formules Scale, Business ou Enterprise, avec des conditions d'utilisation pour les clients finaux qui reprennent les siennes. Qui héberge un service ouvert à d'autres personnes doit le vérifier ; pour son propre usage, la clé personnelle suffit. Relevé du 28 février 2025 (conditions OEM) et du 9 octobre 2026 (conditions d'utilisation)."
+    }
+  ]
+}

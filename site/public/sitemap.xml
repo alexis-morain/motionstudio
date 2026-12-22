@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://motionstudio.morain.fr/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/"/>
+  </url>
+  <url>
+    <loc>https://motionstudio.morain.fr/en/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/"/>
+  </url>
+  <url>
+    <loc>https://motionstudio.morain.fr/confidentialite/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/confidentialite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/privacy/"/>
+  </url>
+  <url>
+    <loc>https://motionstudio.morain.fr/en/privacy/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/confidentialite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/privacy/"/>
+  </url>
+</urlset>

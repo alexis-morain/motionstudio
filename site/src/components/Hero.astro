@@ -1,0 +1,18 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const [l1, l2] = t.hero.h1;
+---
+<section class="hero" data-chapitre="papier" aria-labelledby="titre-hero">
+  <div class="hero-scene">
+    <div class="hero-fond" data-hero-fond aria-hidden="true"></div>
+    <h1 id="titre-hero" class="titre">
+      <span class="lignes"><span>{l1}</span> <span>{l2}</span></span>
+      <span class="immerge" data-hero-fenetre aria-hidden="true">
+        <span class="immerge-interne" data-hero-interne data-texte={`${l1}\n${l2}`}></span>
+      </span>
+    </h1>
+    <p class="hero-phrase">{t.hero.phrase}</p>
+  </div>
+</section>

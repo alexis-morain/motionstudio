@@ -1,0 +1,55 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const c = t.champ;
+const ex0 = c.exemplesDonnees[0];
+const fmt = (d: number) => `${String(d).replace(".", t.lang === "fr" ? "," : ".")} s`;
+---
+<section class="champ" id="champ" data-chapitre="papier" aria-labelledby="titre-champ">
+  <div class="cadre">
+    <h2 id="titre-champ" class="appel entre">{c.h2}</h2>
+    <div class="saisie entre" data-ui data-saisie>
+      <label class="sr" for="adresse">{c.label}</label>
+      <input id="adresse" name="adresse" type="text" value={ex0.valeur} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <span class="mesure" aria-hidden="true" data-mesure></span>
+      <i class="curseur" aria-hidden="true" data-curseur></i>
+    </div>
+    <div class="exemples entre" role="group" aria-label={c.exemples}>
+      {c.exemplesDonnees.map((e, i) => (
+        <button type="button" data-exemple={e.id} data-valeur={e.valeur} aria-pressed={String(i === 0)}>{e.etiquette}</button>
+      ))}
+    </div>
+    <div class="reponse entre" data-ui>
+      <div class="plans" aria-live="polite" data-plans>
+        {c.exemplesDonnees.map((e, i) => (
+          <div class="plan" data-plan={e.id} data-cles={e.cles.join("|")} data-film={e.film} data-debuts={e.debuts.join(",")} hidden={i !== 0 ? true : undefined} lang={e.lang}>
+            <p class="total">{c.total.replace("{n}", String(e.scenes.length)).replace("{d}", e.duree)}</p>
+            <ul aria-label={c.storyboard}>
+              {e.scenes.map((s, k) => (
+                <li>
+                  <button type="button" data-debut={e.debuts[k]} aria-current={k === 0 ? "true" : undefined}>
+                    <span class="type">{c.types[s.type as keyof typeof c.types]}</span>
+                    <span class="nom">{s.titre}</span>
+                    <span class="duree">{fmt(s.duree)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <div class="inconnu" data-inconnu data-aucun={c.aucun} hidden>
+          <p class="adresse-saisie"><span>{t.js.adresseSaisie}</span><b data-adresse-saisie></b></p>
+          <p class="phrase-inconnu">{c.inconnu}</p>
+          <a class="bouton" href="#commencer" data-remplir>{c.inconnuBouton}</a>
+        </div>
+      </div>
+      <figure class="clip" data-clip>
+        <video data-champ-film muted playsinline loop preload="none" poster={`/medias/${ex0.film}.jpg`} width="960" height="540" aria-label={c.filmDe}>
+          <source src={`/medias/${ex0.film}.webm`} type="video/webm">
+          <source src={`/medias/${ex0.film}.mp4`} type="video/mp4">
+        </video>
+      </figure>
+    </div>
+  </div>
+</section>

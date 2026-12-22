@@ -1,0 +1,24 @@
+// Page publique de MotionStudio : Worker de fichiers statiques, sans D1 ni autre ressource, offre gratuite.
+// Un petit script (worker.js) ne sert que /medias/* : il rend les plages d'octets (206) que Safari exige pour lire
+// une vidéo, ce que les fichiers statiques seuls ne font pas. Tout le reste est servi sans passer par le script.
+// Domaine : motionstudio.morain.fr (zone morain.fr, compte « MORAIN Account »), créé par custom_domain au déploiement.
+// Le site est construit par Astro dans dist/ (bun run build) : construire avant de vérifier, prévisualiser ou déployer.
+// Depuis site/ :  vérifier  npx wrangler deploy --dry-run   ·   prévisualiser  npx wrangler dev --port 8790
+//                 déployer (après relecture des captures)  npx wrangler deploy
+{
+  "$schema": "../service/node_modules/wrangler/config-schema.json",
+  "account_id": "bc7a2bc9600d0480905605c8c0690309", // MORAIN Account (zone morain.fr)
+  "name": "motionstudio-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/medias/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "motionstudio.morain.fr", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

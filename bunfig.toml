@@ -1,0 +1,3 @@
+# Tests : un dossier temporaire par série, supprimé à la fin (tests/aides/temp-des-tests.ts, lot garde-remotion).
+[test]
+preload = ["./tests/aides/temp-des-tests.ts", "./tests/aides/lancements.ts"]

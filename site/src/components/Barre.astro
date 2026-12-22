@@ -1,0 +1,27 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const b = t.barre;
+const couleurs = [
+  { fond: "var(--deep)", texte: "var(--paper)" },
+  { fond: "var(--ink)", texte: "var(--paper)" },
+  { fond: "var(--paper)", texte: "var(--ink)" },
+  { fond: "var(--deep)", texte: "var(--paper)" },
+];
+---
+<section class="barre-rendu" id="comment" data-chapitre="accent" aria-labelledby="titre-barre">
+  <div class="cadre">
+    <h2 id="titre-barre" class="entre">{b.h2}</h2>
+    <div class="rendu" data-ui data-barre>
+      <ul class="etapes">
+        {b.etapes.map((e, i) => (
+          <li class="etape" style={`--poids:${e.poids};--fond:${couleurs[i].fond};--texte:${couleurs[i].texte}`}>
+            <div class="seg"><b class="duree">{e.duree}</b><span class="nom">{e.nom}</span></div>
+            <p class="clause entre">{e.texte}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>

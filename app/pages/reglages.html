@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>Réglages de MotionStudio</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <h1>Réglages</h1>
+    <p class="second">Qui écrit tes films : choisis comment MotionStudio parle à Claude. Aucun compte MotionStudio n'est nécessaire. Le changement relance le studio en une seconde.</p>
+
+    <form id="modes" class="modes">
+      <label class="mode"><input type="radio" name="mode" value="cli-client">
+        <span><strong>Mon Claude Code</strong><span class="second" id="detection-claude-code">MotionStudio lance le Claude Code installé et connecté sur cet ordinateur, facturé sur ton abonnement.</span></span></label>
+      <label class="mode"><input type="radio" name="mode" value="cle">
+        <span><strong>Ma clé API Anthropic</strong><span class="second">Facturé sur ton compte Anthropic. La clé reste chiffrée sur cet ordinateur et ne part vers aucun service.</span></span></label>
+      <label class="mode"><input type="radio" name="mode" value="mcp">
+        <span><strong>Piloter depuis Claude (MCP)</strong><span class="second">Ton Claude Code ou Claude Desktop pilote MotionStudio par ses outils MCP.</span></span></label>
+    </form>
+
+    <div class="panneau cache" id="bloc-cle">
+      <h2>Clé API Anthropic</h2>
+      <p class="second" id="cle-etat">Aucune clé enregistrée. Conseil : crée une clé dédiée avec un plafond de dépense dans la console Anthropic.</p>
+      <div class="ligne"><input type="password" id="cle" placeholder="sk-ant-…" autocomplete="off"><button type="button" class="principal" id="poser-cle">Enregistrer</button></div>
+      <div class="ligne"><button type="button" id="oublier-cle">Oublier la clé</button></div>
+    </div>
+
+    <div class="panneau cache" id="bloc-cli-client">
+      <h2>Fonctionne avec Claude Code</h2>
+      <p class="second">Installe Claude Code (claude.com/claude-code) et connecte-toi une fois dans un terminal. MotionStudio l'appelle tel quel : il ne lit ni ne garde tes identifiants.</p>
+    </div>
+
+    <div class="panneau cache" id="bloc-mcp">
+      <h2>Brancher MotionStudio sur Claude Code</h2>
+      <p class="second">Dans un terminal, une fois :</p>
+      <code id="commande-mcp"></code>
+      <p class="second">Puis demande à Claude : « fais un film de lancement pour monsite.fr avec MotionStudio ».</p>
+    </div>
+
+    <div class="ligne"><button type="button" class="principal" id="enregistrer">Enregistrer le mode</button></div>
+    <p class="message" id="message"></p>
+
+    <div class="panneau">
+      <h2>Service (facultatif)</h2>
+      <p class="second" id="service-etat">Facultatif : pour qui héberge son propre service (dossier service/ du code source). Il sert à la sauvegarde, au partage, à l'étude de site en ligne et aux images, plans et musiques générés. Aucun compte n'est nécessaire pour faire un film.</p>
+      <label for="service">Adresse du service</label>
+      <div class="ligne"><input type="url" id="service" placeholder="https://… (laisser vide sans service)"><button type="button" id="enregistrer-service">Enregistrer l'adresse</button></div>
+      <div id="bloc-connexion" class="cache">
+        <label for="email">Adresse mail</label>
+        <div class="ligne"><input type="email" id="email" placeholder="toi@exemple.fr"><button type="button" id="envoyer-lien">Recevoir le lien</button></div>
+        <label for="code">Code du lien</label>
+        <div class="ligne"><input type="text" id="code" placeholder="collé depuis le mail"><button type="button" id="verifier">Se connecter</button></div>
+      </div>
+      <div class="ligne"><button type="button" id="deconnexion" class="cache">Se déconnecter</button></div>
+    </div>
+
+    <div class="panneau">
+      <h2>Sous-titres et face caméra</h2>
+      <p class="second" id="whisper-etat">Le modèle de transcription (466 Mo) se télécharge une fois.</p>
+      <div class="barre cache" id="whisper-barre"><div id="whisper-avance"></div></div>
+      <div class="ligne"><button type="button" id="whisper">Télécharger le modèle</button></div>
+    </div>
+
+    <p class="second"><span id="version"></span> · <button type="button" id="journaux">Ouvrir les journaux</button></p>
+  </main>
+  <script src="reglages.js"></script>
+</body>
+</html>

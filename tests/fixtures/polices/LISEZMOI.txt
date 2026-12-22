@@ -1,0 +1,2 @@
+cormorant-garamond-400.woff2 : Cormorant Garamond (Christian Thalmann), SIL Open Font License 1.1, fichier latin servi par
+Google Fonts (relevé par l etude de ref-phase2). Sert aux tests de la police de la charte dans le studio web.

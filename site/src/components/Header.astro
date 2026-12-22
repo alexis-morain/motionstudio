@@ -1,0 +1,21 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+---
+<header class="barre" data-ink="papier">
+  <a class="marque" href={t.base} aria-label={t.nav.accueil}>MotionStudio</a>
+  <nav aria-label={t.nav.label}>
+    <ul class="liens">
+      {t.nav.liens.map((l) => <li><a href={l.href}>{l.texte}</a></li>)}
+    </ul>
+    <details class="menu">
+      <summary>{t.nav.menu}</summary>
+      <ul>
+        {t.nav.liens.map((l) => <li><a href={l.href}>{l.texte}</a></li>)}
+      </ul>
+    </details>
+    <a class="langue" href={t.autre} hreflang={t.nav.langue.lang} lang={t.nav.langue.lang}>{t.nav.langue.texte}</a>
+    <a class="bouton" href="#commencer"><span class="long">{t.nav.cta}</span><span class="court">{t.nav.ctaCourt}</span></a>
+  </nav>
+</header>

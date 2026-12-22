@@ -1,0 +1,93 @@
+# Windows (lots 0.0 et 0.3) : tests du moteur qui doit tourner sous Windows, puis l'app de bureau MotionStudio en
+# installeur NSIS x64 NON SIGNÉ (bêta pour quelques testeurs, décision d'Alexis du 8/12 ; signature Azure avant
+# l'ouverture publique), en artefact téléchargeable. Le DMG Mac se construit sur le Mac d'Alexis (signature
+# Developer ID dans son trousseau), pas ici.
+#
+# Fichiers hors git : app/construire.ts les produit avec les programmes épinglés (app/binaires.json) :
+# - bruitages/*.wav : synthétisés par scripts/bruitages.ts avec le ffmpeg Windows épinglé (graine fixe, mêmes sons) ;
+# - musiques/*.mp3 : téléchargées par scripts/musiques.ts depuis leurs sources CC BY (musiques/musiques.json) ;
+# - whisper-cli.exe : compilé ici (MSVC) depuis la source épinglée de whisper.cpp v1.9.6.
+# Rien d'autre n'est demandé au dépôt : pas de film, pas de secret.
+name: windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["app/**", "src/**", "scripts/**", "ui/**", "tests/**", "package.json", "bun.lock", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  moteur:
+    name: Tests du moteur sous Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - run: bun install --frozen-lockfile
+      # ffmpeg et ffprobe épinglés (app/binaires.json), dans le PATH des tests qui les lancent (prononciation). zip et
+      # unzip n'existent pas sous Windows : les tests du zip y prennent le tar du système (bsdtar).
+      - uses: actions/cache@v4
+        with:
+          path: app/cache
+          key: binaires-win32-x64-${{ hashFiles('app/binaires.json') }}
+      - run: bun app/construire.ts --plateforme win32-x64 --programmes ffmpeg,ffprobe
+      - run: Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\app\construit\win32-x64\moteur\binaires"
+        shell: pwsh
+      - run: ffmpeg -version
+      # Logique pure du moteur et de l'app (chemins, programmes, moteur de rendu, pont, empaquetage, sécurité, Claude,
+      # compilateur des scènes libres, stockage, typographie…), lot 0.6 : voix gratuite (manifeste des modèles, API locale,
+      # dépôt des voix), journal des clics et enregistrement de l'écran par le pont (ffmpeg épinglé : libvpx pour le WebM
+      # de l'essai). Les tests qui lancent say, Chrome ou un rendu viendront au fil des lots W ; un échec ici est un travail
+      # Windows à faire, pas à masquer.
+      - run: >-
+          bun test tests/chemins.test.ts tests/choix-moteur.test.ts tests/installer.test.ts tests/app-principal.test.ts
+          tests/app-empaquetage.test.ts tests/app-securite.test.ts tests/claude.test.ts tests/typographie.test.ts
+          tests/raccord.test.ts tests/abreger.test.ts tests/protocole-cadre.test.ts tests/prononciation.test.ts
+          tests/zip.test.ts tests/stockage.test.ts tests/compilateur.test.ts tests/controle.test.ts
+          tests/piper.test.ts tests/journal-souris.test.ts tests/ecran-windows.test.ts tests/voix-gratuite-api.test.ts
+
+  app:
+    name: App MotionStudio, installeur NSIS x64 non signé
+    runs-on: windows-latest
+    needs: moteur
+    timeout-minutes: 60
+    env:
+      MS_PLATEFORME: win32-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - uses: ilammy/msvc-dev-cmd@v1
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: app
+      - uses: actions/cache@v4
+        with:
+          path: app/cache
+          key: binaires-win32-x64-${{ hashFiles('app/binaires.json') }}
+      # Programmes épinglés (Bun, ffmpeg, ffprobe, yt-dlp), whisper-cli compilé, bruitages et musiques produits,
+      # interface et page de rendu construites, moteur regroupé, dépendances de production pour win32-x64.
+      # --beta : version publique avec une clé de forfait de bêta tirée par le flux (tout compte a la pastille) tant
+      # que la clé de production (lot 0.0) n'existe pas ; avec MS_FORFAIT_CLE_PRODUCTION, --beta est sans effet.
+      - run: bun construire.ts --plateforme win32-x64 --beta
+        working-directory: app
+      # Sans variables Azure : installeur non signé (electron-builder.config.cjs l'annonce dans le journal).
+      - run: bunx electron-builder --win nsis --x64 --config electron-builder.config.cjs --publish never
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotionStudio-windows-x64-non-signe
+          path: app/sortie/*.exe
+          if-no-files-found: error
+          retention-days: 14

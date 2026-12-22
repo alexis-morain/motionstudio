@@ -1,0 +1,219 @@
+diff --git a/node_modules/@remotion/renderer/.bun-tag-2da83490ca9916e6 b/.bun-tag-2da83490ca9916e6
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/assets/download-and-map-assets-to-file.js b/dist/assets/download-and-map-assets-to-file.js
+index e74be6bcdacdae84acfa816a06e58ad0d05e38f3..6475a759575a0e6ba6670c05488ad62225c426bd 100644
+--- a/dist/assets/download-and-map-assets-to-file.js
++++ b/dist/assets/download-and-map-assets-to-file.js
+@@ -129,6 +129,10 @@ const downloadAsset = async ({ src, downloadMap, indent, logLevel, shouldAnalyze
+     if ((existing === null || existing === void 0 ? void 0 : existing.type) === 'downloading') {
+         return existing.promise;
+     }
++    // Motion Studio (lot garde-remotion) : échec fermé, aucun téléchargement non data: sans garde posée.
++    if (!src.startsWith('data:') && downloadMap.downloadListeners.length === 0) {
++        throw new Error(`Motion Studio : téléchargement refusé, aucune garde posée (${src.slice(0, 200)})`);
++    }
+     let resolveDownload = () => undefined;
+     let rejectDownload = () => undefined;
+     const promise = new Promise((resolve, reject) => {
+@@ -138,7 +142,15 @@ const downloadAsset = async ({ src, downloadMap, indent, logLevel, shouldAnalyze
+     // Avoid an unhandled rejection if nobody else waits
+     promise.catch(() => undefined);
+     apply({ type: 'start', promise });
+-    downloadMap.emitter.dispatchDownload(src);
++    // Motion Studio : téléchargement refusé par la garde : retiré de la carte puis relevé.
++    try {
++        downloadMap.emitter.dispatchDownload(src);
++    }
++    catch (e) {
++        apply({ type: 'failed', promise });
++        rejectDownload(e);
++        throw e;
++    }
+     const isDataUrl = src.startsWith('data:');
+     let to;
+     try {
+@@ -308,8 +320,15 @@ const attachDownloadListenerToEmitter = (downloadMap, onDownload) => {
+         cleanupDownloadListener();
+         return Promise.resolve();
+     });
++    // Motion Studio : la garde n'est retirée qu'une fois finis les téléchargements en cours.
+     return () => {
+-        cleanup.forEach((c) => c());
++        const enVol = [...downloadMap.assetDownloads.values()].filter((d) => d.type === 'downloading').map((d) => d.promise);
++        const retirer = () => cleanup.forEach((c) => c());
++        if (!enVol.length) {
++            retirer();
++            return Promise.resolve();
++        }
++        return Promise.allSettled(enVol).then(retirer);
+     };
+ };
+ exports.attachDownloadListenerToEmitter = attachDownloadListenerToEmitter;
+diff --git a/dist/assets/read-file.js b/dist/assets/read-file.js
+index 5c085bef734835e47191c847a071bd2be1b874cc..9606c151d46daf629ed52e2e867454653a1c5204 100644
+--- a/dist/assets/read-file.js
++++ b/dist/assets/read-file.js
+@@ -47,10 +47,11 @@ const readFile = async (url, signal, redirectsSoFar = 0) => {
+         if (!response.headers.location) {
+             throw new Error(`Received a status code ${response.statusCode} but no "Location" header while calling ${response.headers.location}`);
+         }
+-        const redirectUrl = new URL(response.headers.location, url).toString();
++        // Motion Studio (bac à sable) : la garde des téléchargements ne juge que l'URL de départ ; une redirection
++        // n'est jamais suivie.
+         request.destroy();
+         response.destroy();
+-        return (0, exports.readFile)(redirectUrl, signal, redirectsSoFar + 1);
++        throw new Error(`Motion Studio : redirection refusée (${response.statusCode}) en téléchargeant ${url}`);
+     }
+     if (response.statusCode >= 400) {
+         const body = await tryToObtainBody(response);
+diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
+index daeed0b84c2719f17211fb92e0dba5e49ec22e31..5eb8bf7e3e70a791b849191a938d6a710d22ba32 100644
+--- a/dist/esm/index.mjs
++++ b/dist/esm/index.mjs
+@@ -1156,10 +1156,11 @@ var readFile = async (url, signal, redirectsSoFar = 0) => {
+     if (!response.headers.location) {
+       throw new Error(`Received a status code ${response.statusCode} but no "Location" header while calling ${response.headers.location}`);
+     }
+-    const redirectUrl = new URL(response.headers.location, url).toString();
++    // Motion Studio (bac à sable) : la garde des téléchargements ne juge que l'URL de départ ; une redirection
++    // n'est jamais suivie.
+     request.destroy();
+     response.destroy();
+-    return readFile(redirectUrl, signal, redirectsSoFar + 1);
++    throw new Error(`Motion Studio : redirection refusée (${response.statusCode}) en téléchargeant ${url}`);
+   }
+   if (response.statusCode >= 400) {
+     const body = await tryToObtainBody(response);
+@@ -16707,6 +16708,11 @@ var downloadAsset = async ({
+   if (existing?.type === "downloading") {
+     return existing.promise;
+   }
++  // Motion Studio (lot garde-remotion) : échec fermé. Sans garde posée (avant ou après un rendu), aucun téléchargement
++  // non data: ; une requête de média tardive ne part plus sans contrôle.
++  if (!src.startsWith("data:") && downloadMap.downloadListeners.length === 0) {
++    throw new Error(`Motion Studio : téléchargement refusé, aucune garde posée (${src.slice(0, 200)})`);
++  }
+   let resolveDownload = () => {
+     return;
+   };
+@@ -16721,7 +16727,14 @@ var downloadAsset = async ({
+     return;
+   });
+   apply({ type: "start", promise });
+-  downloadMap.emitter.dispatchDownload(src);
++  // Motion Studio : téléchargement refusé par la garde : retiré de la carte (sinon « en vol » à jamais) puis relevé.
++  try {
++    downloadMap.emitter.dispatchDownload(src);
++  } catch (e) {
++    apply({ type: "failed", promise });
++    rejectDownload(e);
++    throw e;
++  }
+   const isDataUrl = src.startsWith("data:");
+   let to;
+   try {
+@@ -16901,8 +16914,15 @@ var attachDownloadListenerToEmitter = (downloadMap, onDownload) => {
+     cleanupDownloadListener();
+     return Promise.resolve();
+   });
++  // Motion Studio : la garde n'est retirée qu'une fois finis les téléchargements en cours.
+   return () => {
+-    cleanup.forEach((c) => c());
++    const enVol = [...downloadMap.assetDownloads.values()].filter((d) => d.type === "downloading").map((d) => d.promise);
++    const retirer = () => cleanup.forEach((c) => c());
++    if (!enVol.length) {
++      retirer();
++      return Promise.resolve();
++    }
++    return Promise.allSettled(enVol).then(retirer);
+   };
+ };
+ 
+@@ -17247,7 +17267,15 @@ var startOffthreadVideoServer = ({
+         response.end();
+         return;
+       }
+-      const { src, time, transparent, toneMapped } = extractUrlAndSourceFromUrl(req.url);
++      let demande;
++      try {
++        demande = extractUrlAndSourceFromUrl(req.url);
++      } catch (_e) {
++        response.writeHead(400);
++        response.end("Bad Request");
++        return;
++      }
++      const { src, time, transparent, toneMapped } = demande;
+       response.setHeader("access-control-allow-origin", "*");
+       response.setHeader("cache-control", "no-cache, no-store, must-revalidate");
+       if (req.method === "OPTIONS") {
+@@ -18155,7 +18183,7 @@ var serveHandler = async (request, response, config) => {
+     return sendError(absolutePath, response, {
+       statusCode: 404,
+       code: "not_found",
+-      message: "The requested path (" + absolutePath + ") could not be found"
++      message: "The requested path could not be found"
+     });
+   }
+   let streamOpts = null;
+@@ -18448,8 +18476,7 @@ var makeOrReuseServer = async (server, config, {
+     return {
+       server,
+       cleanupServer: () => {
+-        cleanupOnDownload();
+-        return Promise.resolve();
++        return Promise.resolve(cleanupOnDownload());
+       }
+     };
+   }
+diff --git a/dist/offthread-video-server.js b/dist/offthread-video-server.js
+index 6f4b06f3701d155ab78875e5cf516623efad6736..1d42241cfb49fc01da6636328b4ccb193aabfbb9 100644
+--- a/dist/offthread-video-server.js
++++ b/dist/offthread-video-server.js
+@@ -57,7 +57,17 @@ const startOffthreadVideoServer = ({ downloadMap, logLevel, indent, offthreadVid
+                 response.end();
+                 return;
+             }
+-            const { src, time, transparent, toneMapped } = (0, exports.extractUrlAndSourceFromUrl)(req.url);
++            // Motion Studio (lot 0.4) : une requête mal formée reçoit 400 au lieu d'une erreur levée dans le gestionnaire.
++            let demande;
++            try {
++                demande = (0, exports.extractUrlAndSourceFromUrl)(req.url);
++            }
++            catch (_e) {
++                response.writeHead(400);
++                response.end('Bad Request');
++                return;
++            }
++            const { src, time, transparent, toneMapped } = demande;
+             response.setHeader('access-control-allow-origin', '*');
+             // Prevent caching of the response and excessive disk writes
+             // https://github.com/remotion-dev/remotion/issues/2760
+diff --git a/dist/prepare-server.js b/dist/prepare-server.js
+index 81f412590a414ab838819d1ef864f77b72dfe37f..021f0fecd3d8c68e6aaaeb18ebc40a8431804ea2 100644
+--- a/dist/prepare-server.js
++++ b/dist/prepare-server.js
+@@ -105,8 +105,7 @@ const makeOrReuseServer = async (server, config, { onDownload, }) => {
+         return {
+             server,
+             cleanupServer: () => {
+-                cleanupOnDownload();
+-                return Promise.resolve();
++                return Promise.resolve(cleanupOnDownload());
+             },
+         };
+     }
+diff --git a/dist/serve-handler/index.js b/dist/serve-handler/index.js
+index b9a0f614298c2404e421a8583971d73fcc9bb34e..d1247eedcad76048e3e2cd9ae6d45e5c0208edb3 100644
+--- a/dist/serve-handler/index.js
++++ b/dist/serve-handler/index.js
+@@ -169,7 +169,7 @@ const serveHandler = async (request, response, config) => {
+         return sendError(absolutePath, response, {
+             statusCode: 404,
+             code: 'not_found',
+-            message: 'The requested path (' + absolutePath + ') could not be found',
++            message: 'The requested path could not be found',
+         });
+     }
+     let streamOpts = null;

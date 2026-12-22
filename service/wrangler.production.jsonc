@@ -1,0 +1,47 @@
+// Service Motion-Studio en PRODUCTION (lot W9) : compte Cloudflare « Alex Projects » (Workers Paid), adresse
+// https://motion-studio-service.alexis-c1f.workers.dev. Se déploie avec `bun run deployer` (wrangler deploy -c ce fichier).
+// `wrangler.jsonc` reste la configuration LOCALE (wrangler dev, tests) : faux fournisseurs, ENV=local, conteneur lancé à
+// la main. Rien de local ne doit passer ici (variables ENV, *_URL, STRIPE_PRIX_* factices) : tests/wrangler-production.test.ts
+// le vérifie. Secrets (wrangler secret put -c ce fichier) : FORFAIT_CLE_PRIVEE, RELAIS_JETON ; plus tard ANTHROPIC_API_KEY,
+// GEMINI_API_KEY, REPLICATE_API_TOKEN, ELEVENLABS_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (absents : les routes
+// concernées répondent « pas encore ouvert pendant la bêta »). Détails et ordre : docs/sessions/lot-w9.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "motion-studio-service",
+  "account_id": "c1ff7348bd271fe738eea4467e6d4d88",
+  "main": "src/entree.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "motion-studio", "database_id": "a3a0ca16-f929-439a-a620-3283b0400f20", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "SAUVEGARDES", "bucket_name": "motion-studio-sauvegardes" },
+    { "binding": "PARTAGES", "bucket_name": "motion-studio-partages" },
+    { "binding": "MEDIAS", "bucket_name": "motion-studio-medias" },
+    { "binding": "ETUDES", "bucket_name": "motion-studio-etudes" },
+    { "binding": "MODELES_VOIX", "bucket_name": "motion-studio-voix" }
+  ],
+  "browser": { "binding": "BROWSER" },
+  "ai": { "binding": "AI" },
+  // Mails de connexion : Cloudflare Email Sending, domaine saasradar.fr (zone du même compte), expéditeur
+  // MotionStudio <motionstudio@saasradar.fr>. Limité à cet expéditeur : le binding ne sait rien envoyer d'autre.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["motionstudio@saasradar.fr"] }],
+  "containers": [
+    { "class_name": "ReferenceContainer", "image": "./conteneur/Dockerfile", "instance_type": "basic", "max_instances": 3 }
+  ],
+  "durable_objects": { "bindings": [{ "name": "REFERENCE", "class_name": "ReferenceContainer" }] },
+  "exports": { "ReferenceContainer": { "type": "durable-object", "storage": "sqlite" } },
+  "vars": {
+    "EXPEDITEUR_MAIL": "motionstudio@saasradar.fr",
+    "BETA_FERMEE": "oui",
+    "BETA_ORIGINES": "https://motionstudio.morain.fr",
+    "STUDIO_ORIGINES": "https://studio.motionstudio.morain.fr",
+    "URL_APP": "https://studio.motionstudio.morain.fr/",
+    "URL_PARTAGE": "https://studio.motionstudio.morain.fr",
+    "PLAFOND_ORGANISATION_USD": "20",
+    "PLAFOND_JOUR_COMPTE_USD": "2"
+  }
+}

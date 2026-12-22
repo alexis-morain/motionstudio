@@ -1,0 +1,24 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const f = t.fonctions;
+---
+<section class="fonctions" id="fonctions" data-chapitre="papier" aria-labelledby="titre-fonctions">
+  <div class="cadre" data-ui data-fonctions>
+    <h2 id="titre-fonctions" class="sr">{f.h2}</h2>
+    <input class="recherche entre" type="search" data-recherche placeholder={f.placeholder} aria-label={f.placeholder} aria-controls="liste-fonctions" autocomplete="off" spellcheck="false">
+    <ul class="commandes" id="liste-fonctions" role="listbox" aria-label={f.liste}>
+      {f.lignes.map((l, i) => (
+        <li class="commande entre" role="option" id={`fn-${i}`} data-texte={l.nom.toLowerCase()} data-touche={l.touche.toLowerCase()} aria-selected={String(i === 0)} tabindex="-1">
+          <div class="ligne">
+            <span class="nom">{l.nom}</span>
+            <kbd aria-hidden="true">{l.touche}</kbd>
+          </div>
+          <div class="ouvre"><div><p class="phrase">{l.texte}</p></div></div>
+        </li>
+      ))}
+    </ul>
+    <p class="vide" data-vide hidden>{f.vide}</p>
+  </div>
+</section>

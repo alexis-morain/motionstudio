@@ -1,0 +1,21 @@
+// Preload des pages de l'app (premier lancement, réglages), jamais du studio : la fenêtre du studio n'a aucun pont
+// vers le processus principal (les scènes libres y tournent, dans leurs cadres). Fenêtre en bac à sable : seuls
+// contextBridge et ipcRenderer sont exposés, par une liste fermée d'appels.
+import { contextBridge, ipcRenderer } from "electron";
+
+type Progres = { quoi: string; part: number };
+
+contextBridge.exposeInMainWorld("msApp", {
+  lire: () => ipcRenderer.invoke("reglages:lire"),
+  enregistrer: (r: unknown) => ipcRenderer.invoke("reglages:enregistrer", r),
+  poserCle: (cle: string | null) => ipcRenderer.invoke("reglages:cle", cle),
+  connexion: (email: string) => ipcRenderer.invoke("reglages:connexion", email),
+  verifier: (code: string) => ipcRenderer.invoke("reglages:verifier", code),
+  deconnexion: () => ipcRenderer.invoke("reglages:deconnexion"),
+  installerWhisper: () => ipcRenderer.invoke("reglages:whisper"),
+  journaux: () => ipcRenderer.invoke("reglages:journaux"),
+  reessayer: () => ipcRenderer.invoke("premier:reessayer"),
+  continuer: () => ipcRenderer.invoke("premier:continuer"),
+  surProgres: (f: (p: Progres) => void) => { ipcRenderer.on("progres", (_e, p: Progres) => f(p)); },
+  surInstallation: (f: (etat: "ok" | "echec") => void) => { ipcRenderer.on("installation", (_e, etat: "ok" | "echec") => f(etat)); },
+});

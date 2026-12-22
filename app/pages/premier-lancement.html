@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>MotionStudio</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <h1>Bienvenue dans MotionStudio</h1>
+    <p class="second">Avant le premier film, l'app télécharge le Chrome qui étudie les sites et contrôle la mise en page de tes films (140 Mo, une seule fois).</p>
+    <div class="panneau">
+      <h2 id="titre">Téléchargement de Chrome</h2>
+      <div class="barre"><div id="barre"></div></div>
+      <p class="second" id="etat">Préparation…</p>
+      <div class="ligne cache" id="actions">
+        <button class="principal" id="reessayer" type="button">Réessayer</button>
+        <button id="continuer" type="button">Continuer sans</button>
+      </div>
+    </div>
+  </main>
+  <script src="premier-lancement.js"></script>
+</body>
+</html>

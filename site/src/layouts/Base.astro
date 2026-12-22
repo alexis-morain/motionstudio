@@ -1,0 +1,44 @@
+---
+import "../styles/global.css";
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const lang = t.lang;
+const url = lang === "fr" ? "https://motionstudio.morain.fr/" : "https://motionstudio.morain.fr/en/";
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{t.meta.titre}</title>
+  <meta name="description" content={t.meta.description}>
+  <link rel="canonical" href={url}>
+  <link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/">
+  <link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/">
+  <link rel="alternate" hreflang="x-default" href="https://motionstudio.morain.fr/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MotionStudio">
+  <meta property="og:title" content={t.meta.titre}>
+  <meta property="og:description" content={t.meta.og}>
+  <meta property="og:url" content={url}>
+  <meta property="og:image" content="https://motionstudio.morain.fr/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content={t.meta.locale}>
+  <meta property="og:locale:alternate" content={t.meta.localeAlt}>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f4f3f0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/polices/big-shoulders-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/polices/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script is:inline>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+  <slot />
+  <script type="application/json" id="textes" set:html={JSON.stringify(t.js)} />
+  <script>
+    import "../scripts/main.ts";
+  </script>
+</body>
+</html>

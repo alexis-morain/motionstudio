@@ -1,0 +1,58 @@
+{
+  "whoosh-1": {
+    "titre": "Whoosh doux",
+    "fichier": "whoosh-1.wav",
+    "nature": "whoosh",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.69
+  },
+  "whoosh-2": {
+    "titre": "Whoosh aérien",
+    "fichier": "whoosh-2.wav",
+    "nature": "whoosh",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.67
+  },
+  "whoosh-3": {
+    "titre": "Whoosh grave",
+    "fichier": "whoosh-3.wav",
+    "nature": "whoosh",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.7
+  },
+  "impact": {
+    "titre": "Impact sourd",
+    "fichier": "impact.wav",
+    "nature": "impact",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.9
+  },
+  "clic": {
+    "titre": "Clic de souris",
+    "fichier": "clic.wav",
+    "nature": "clic",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.1
+  },
+  "pop": {
+    "titre": "Pop",
+    "fichier": "pop.wav",
+    "nature": "pop",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 0.2
+  },
+  "montee": {
+    "titre": "Montée",
+    "fichier": "montee.wav",
+    "nature": "montee",
+    "licence": "CC0",
+    "source": "synthese",
+    "duree": 1.43
+  }
+}

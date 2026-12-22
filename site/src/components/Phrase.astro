@@ -1,0 +1,15 @@
+---
+import type { Textes } from "../i18n/fr";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const p = t.phrase;
+---
+<section class="enonce" id="phrase" data-chapitre="papier" aria-labelledby="titre-phrase">
+  <div class="cadre">
+    <h2 id="titre-phrase" class="entre">{p.h2}</h2>
+    <ul class="liste-phrase" data-phrase>
+      {p.items.map((m, i) => <li class="entre" data-mot aria-current={i === 0 ? "true" : undefined}>{m}</li>)}
+    </ul>
+    <p class="conclusion entre">{p.fin}</p>
+  </div>
+</section>

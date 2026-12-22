@@ -1,0 +1,72 @@
+// Service Motion-Studio (lot 0.2). En local seulement pour l'instant : `bun run dev` (wrangler dev), D1 local dans
+// .wrangler/. Avant un déploiement (lot 0.0 : compte Workers Paid) : créer la base (`wrangler d1 create motion-studio`),
+// recopier son identifiant ci-dessous, poser le secret ANTHROPIC_API_KEY (`wrangler secret put`), retirer ENV et
+// ANTHROPIC_URL des variables de production.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "motion-studio-service",
+  "main": "src/entree.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // Réconciliation des appels restés en cours et nettoyage des liens et sessions expirés.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "motion-studio",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Sauvegarde des projets web (lot W3). En local, simulé par wrangler dev ; avant un déploiement : wrangler r2 bucket create.
+  // Partages (lot 1.5) : films partagés (rendus/, 90 jours) et dossiers de travail envoyés (dossiers/, 30 jours) ;
+  // règles de cycle de vie à poser au déploiement (README).
+  "r2_buckets": [
+    { "binding": "SAUVEGARDES", "bucket_name": "motion-studio-sauvegardes" },
+    { "binding": "PARTAGES", "bucket_name": "motion-studio-partages" },
+    // Médias générés (lot 0.5) : résultats gardés 24 h pour le rejeu d'une génération (purge par la tâche planifiée).
+    { "binding": "MEDIAS", "bucket_name": "motion-studio-medias" },
+    // Étude des sites (lot W5) : fichiers d'une étude gardés 24 h. Au déploiement : wrangler r2 bucket create, puis une
+    // règle de cycle de vie à 1 jour sur le préfixe etudes/ (la tâche planifiée purge aussi).
+    { "binding": "ETUDES", "bucket_name": "motion-studio-etudes" },
+    // Voix gratuites Piper (lot 0.6) : les modèles (63 Mo chacun, au-delà des 25 Mio d'un fichier statique), servis par
+    // GET /v1/voix-modeles/<fichier>. Au déploiement : wrangler r2 bucket create motion-studio-voix, puis
+    // bun scripts/poser-modeles-voix.ts --executer (sans règle de cycle de vie : ces fichiers restent).
+    { "binding": "MODELES_VOIX", "bucket_name": "motion-studio-voix" }
+  ],
+  // Cloudflare Browser Run (lot W5, décision W-4) : étude des sites et visite filmée, par @cloudflare/playwright. Sous
+  // `wrangler dev`, Chrome de la machine (pas de compte) ; au déploiement, Workers Paid (10 h par mois comprises).
+  "browser": { "binding": "BROWSER" },
+  // Film de référence par lien (lot W8, décision W-6) : yt-dlp et ffmpeg dans un conteneur Cloudflare (Containers, GA
+  // depuis le 13/04/2026, Workers Paid), une instance « basic » par téléchargement, jamais plus de 3 à la fois. L'image est
+  // construite par Docker au `wrangler deploy` (Docker doit tourner). Voir service/README.md, « Film de référence ».
+  "containers": [
+    { "class_name": "ReferenceContainer", "image": "./conteneur/Dockerfile", "instance_type": "basic", "max_instances": 3 }
+  ],
+  "durable_objects": { "bindings": [{ "name": "REFERENCE", "class_name": "ReferenceContainer" }] },
+  "exports": { "ReferenceContainer": { "type": "durable-object", "storage": "sqlite" } },
+  "vars": {
+    "ENV": "local",
+    "ANTHROPIC_URL": "http://127.0.0.1:8788/v1/messages",
+    // Lot 0.5, local : faux Gemini et faux Replicate (service/scripts/faux-gemini.ts, faux-replicate.ts). En
+    // production : retirer ces adresses, poser GEMINI_API_KEY et REPLICATE_API_TOKEN (wrangler secret put).
+    "GEMINI_URL": "http://127.0.0.1:8790",
+    "REPLICATE_URL": "http://127.0.0.1:8791",
+    // Lot 1.2, local : le faux Stripe (service/scripts/faux-stripe.ts) et ses identifiants de prix. STRIPE_SECRET_KEY et
+    // STRIPE_WEBHOOK_SECRET n'y sont PAS : en local `--var` ou .dev.vars (hors git), au déploiement `wrangler secret put`.
+    // En production : retirer STRIPE_URL (refusée hors local), poser les vrais price_… de stripe-produits.ts et URL_RETOUR_PAIEMENT.
+    "STRIPE_URL": "http://127.0.0.1:8792",
+    "STRIPE_PRIX_PERSO": "price_faux_perso",
+    "STRIPE_PRIX_SOLO": "price_faux_solo",
+    "STRIPE_PRIX_PRO": "price_faux_pro",
+    "STRIPE_PRIX_STUDIO": "price_faux_studio",
+    "STRIPE_PRIX_RECHARGE": "price_faux_recharge",
+    "URL_RETOUR_PAIEMENT": "http://127.0.0.1:4317/",
+    "PLAFOND_ORGANISATION_USD": "20",
+    "PLAFOND_JOUR_COMPTE_USD": "2",
+    // Lot W8, local seulement : un conteneur lancé à la main (docker run -d --rm -p 18080:8080 ms-reference:essai) ; en
+    // production : retirer cette variable (le Worker passe alors par le Durable Object de conteneur).
+    "REFERENCE_URL": "http://127.0.0.1:18080",
+    "URL_APP": "motion-studio://connexion"
+  }
+}

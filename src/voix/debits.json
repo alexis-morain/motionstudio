@@ -1,0 +1,7 @@
+{
+  "_lisez-moi": "Débit mesuré de chaque voix off, en mots par seconde, silences compris (moteur:voix). Une voix absente prend « repli ». Mesure : mots de la voix divisés par la durée du fichier synthétisé, sur plusieurs films.",
+  "repli": 2.63,
+  "mac:Thomas": 2.63,
+  "gratuite:defaut": 2.5,
+  "_gratuite": "gratuite:defaut = voix gratuite Piper (siwis en français, john en anglais), une seule valeur car la clé ne porte pas la langue : 186 mots sur 75,0 s (16 voix, essais/lot-0-6/mesures.json et essais/version-web/voix) ; français 2,76 mots/s (2,49 à 3,02 selon le texte), anglais 2,23 mots/s."
+}

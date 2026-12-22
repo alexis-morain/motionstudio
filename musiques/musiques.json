@@ -1,0 +1,23 @@
+{
+  "wallpaper": {
+    "titre": "Wallpaper",
+    "fichier": "wallpaper.mp3",
+    "caractere": "électro légère, pulsée",
+    "credit": "« Wallpaper » Kevin MacLeod (incompetech.com), licence CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3"
+  },
+  "inspired": {
+    "titre": "Inspired",
+    "fichier": "inspired.mp3",
+    "caractere": "piano et cordes, montée positive",
+    "credit": "« Inspired » Kevin MacLeod (incompetech.com), licence CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3"
+  },
+  "daily-beetle": {
+    "titre": "Daily Beetle",
+    "fichier": "daily-beetle.mp3",
+    "caractere": "pop guillerette, rythmée",
+    "credit": "« Daily Beetle » Kevin MacLeod (incompetech.com), licence CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Daily%20Beetle.mp3"
+  }
+}
