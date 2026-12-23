@@ -151,7 +151,8 @@ describe("Claude Code de l'app", () => {
     const progres: number[] = [];
     const f = await installerClaudeCode((p) => progres.push(p), travail, "darwin-arm64", { archive: { url: URL_NPM, sha512 }, fetch: fauxFetch(corps) });
     expect(f).toBe(cheminClaudeTelecharge(travail, "darwin"));
-    expect(statSync(f).mode & 0o111).not.toBe(0);
+    // Droit d'exécution Unix : Windows n'en a pas (le flux Windows joue aussi ce test).
+    if (process.platform !== "win32") expect(statSync(f).mode & 0o111).not.toBe(0);
     expect(readFileSync(join(f, "../LICENSE.md"), "utf8")).toBe("licence d'Anthropic");
     expect(readdirSync(dossierClaudeCode(travail))).toHaveLength(1);
     expect(progres.at(-1)).toBe(1);
