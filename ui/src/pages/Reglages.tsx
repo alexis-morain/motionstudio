@@ -46,12 +46,12 @@ export function Reglages({ section: demandee = "general" }: { section?: string }
     voix: estWeb() ? <p>{t.reglages.voixWeb}</p> : <>
       {navigator.userAgent.includes("Mac") ? <p>{t.reglages.voixMac}</p> : null}
       {r?.elevenlabs || !versionPublique() ? <p>{t.reglages.elevenlabs(!!r?.elevenlabs)}</p> : null}</>,
-    generation: estWeb() ? <p>{t.reglages.generationWeb}</p> : <><ul className="liste-simple">{["claude", "treg", "whisper", "ffmpeg", "ytdlp", "clics"].filter((k) => k !== "treg" || r?.outils.treg).map(outil)}</ul>
+    generation: estWeb() ? <p>{t.reglages.generationWeb}</p> : <>{r ? <><p role="status" data-testid="modele-actif">{t.reglages.modeleActif(r.claude.branche, r.claude.fournisseur ?? "", r.claude.modeles?.standard ?? "", r.claude.modeles?.fort ?? "", r.claude.pret)}</p><p className="aide">{t.reglages.modeleChanger}</p></> : null}<ul className="liste-simple">{["claude", "treg", "whisper", "ffmpeg", "ytdlp", "clics"].filter((k) => k !== "treg" || r?.outils.treg).map(outil)}</ul>
       {Object.keys(r?.plafonds ?? {}).length ? <p>{t.reglages.plafonds(Object.entries(r?.plafonds ?? {}).map(([k, p]) => `${t.reglages.postes[k] ?? k} ${montant(p.max, p.devise === "EUR" ? "EUR" : "USD")}`).join(", "))}</p> : null}</>,
     integrations: <><p>{t.reglages.mcp}<code>bun {r?.mcp}</code>{t.reglages.mcpSuite}</p></>,
     couts: <>{c ? <>
-      <h3>{t.reglages.parMois}</h3><ul className="liste-simple">{c.mois.map((m) => <li key={m.mois}><span>{m.mois}</span><span>{somme(m.total)}</span></li>)}</ul>
-      <h3>{t.reglages.parFilm}</h3><ul className="liste-simple">{c.films.map((f) => <li key={f.film}><a href={`#/${f.film}`} translate="no">{f.film}</a><span>{somme(f.total)}{f.claude ? <span className="aide">{t.reglages.claudeIndicatif(somme(f.claude))}</span> : null}</span></li>)}</ul>
+      <h3>{t.reglages.parMois}</h3><ul className="liste-simple">{c.mois.map((m) => <li key={m.mois}><span>{m.mois}</span><span>{somme(m.total)}{m.coutInconnu ? <span className="aide">{t.reglages.coutInconnu}</span> : null}</span></li>)}</ul>
+      <h3>{t.reglages.parFilm}</h3><ul className="liste-simple">{c.films.map((f) => <li key={f.film}><a href={`#/${f.film}`} translate="no">{f.film}</a><span>{somme(f.total)}{f.coutInconnu ? <span className="aide">{t.reglages.coutInconnu}</span> : null}{f.claude ? <span className="aide">{t.reglages.claudeIndicatif(somme(f.claude))}</span> : null}</span></li>)}</ul>
       {c.films.some((f) => f.claude) ? <p className="aide">{t.reglages.claudeAide}</p> : null}
       {!c.films.length ? <p className="aide">{t.reglages.aucuneDepense}</p> : null}</> : <p>{t.commun.chargement}</p>}</>,
     stockage: <><ul className="liste-simple">{Object.entries(r?.dossiers ?? {}).map(([k, d]) => <li key={k}><span>{t.reglages.dossiers[k] ?? k}</span><code>{message(d)}</code></li>)}</ul></>,

@@ -1,0 +1,61 @@
+---
+// Exemples (23/12) : les six films du catalogue (src/exemples/catalogue.json), chacun avec le temps, les essais, le
+// coût et les retouches relevés pendant la fabrication. Vidéos muettes, chargées à l'approche (data-demo, main.ts),
+// son à la demande (data-son). Médias copiés de ui/public/exemples par scripts/exemples.ts avant le build.
+import type { Textes } from "../i18n/fr";
+import liste from "../../../src/exemples/catalogue.json";
+import { dureeLisible, type FormatFilm } from "../../../src/exemples/preuve";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const x = t.exemples;
+const lg = t.lang;
+type Ex = { slug: string; titre: string; fictive: boolean; montre: { fr: string; en: string }; retouches: { fr: string; en: string }[];
+  preuve: { modele: string; format: FormatFilm; source: { type: string; url?: string }; totalSecondes: number; dureeFilm: number;
+    essais: { storyboard: number; libre: number }; coutEquivalentApi: number; retouches: string[] } };
+const exemples = liste as Ex[];
+const dims: Record<FormatFilm, [number, number]> = { "16:9": [1280, 720], "9:16": [720, 1280], "4:5": [720, 900], "1:1": [720, 720] };
+const hote = (u?: string) => (u ? new URL(u).hostname.replace(/^www\./, "") : "");
+const nombre = (n: number, d = 1) => n.toLocaleString(lg === "en" ? "en-US" : "fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+---
+<section class="exemples" id="exemples" data-chapitre="papier" aria-labelledby="titre-exemples">
+  <div class="cadre">
+    <div class="entete">
+      <h2 id="titre-exemples" class="entre">{x.h2}</h2>
+      <p class="intro entre">{x.intro}</p>
+    </div>
+    <ul class="ex-liste">
+      {exemples.map((e) => {
+        const p = e.preuve;
+        const [w, h] = dims[p.format];
+        const essais = Math.max(1, p.essais.storyboard);
+        return (
+          <li class={`ex ex-${p.format.replace(":", "x")}`}>
+            <div class="panneau entre">
+              <video data-demo muted playsinline loop preload="none" poster={`/medias/exemples/${e.slug}.jpg`} width={w} height={h} aria-label={x.aria(e.titre)}>
+                <source src={`/medias/exemples/${e.slug}.mp4`} type="video/mp4">
+              </video>
+              <button class="son" type="button" data-son aria-pressed="false">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2z" fill="currentColor"/><path data-onde d="M11 5.5c1 .8 1 4.2 0 5M12.8 4c1.8 1.6 1.8 6.4 0 8" stroke="currentColor" stroke-width="1.4" fill="none" opacity="0.35"/></svg>
+                <span>{t.demos.son.allumer}</span>
+              </button>
+            </div>
+            <div class="texte">
+              <h3 class="entre" translate="no">{e.titre}</h3>
+              <p class="meta">{x.modeles[p.modele] ?? p.modele} · {p.format} · {nombre(p.dureeFilm)} s · {p.source.type === "site" ? x.depuisSite(hote(p.source.url)) : x.depuisBrief}</p>
+              <p>{e.montre[lg]}</p>
+              <p class="preuve">{x.fait(dureeLisible(p.totalSecondes, lg), essais, p.retouches.length)}</p>
+              <p class="source">{x.cout(nombre(p.coutEquivalentApi, 2))}{e.fictive ? ` ${x.fictive}` : ""}</p>
+              {e.retouches.length ? (
+                <details class="retouches">
+                  <summary>{x.retouches(e.retouches.length)}</summary>
+                  <ul>{e.retouches.map((r) => <li>{r[lg]}</li>)}</ul>
+                </details>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+    <p class="ex-pied entre">{x.pied}</p>
+  </div>
+</section>

@@ -15,7 +15,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
-import { constantesApp, dependancesDuMoteur, fichiersDeLaComposition, liensRelatifs, type ConstantesApp } from "./empaquetage";
+import { constantesApp, dependancesDuMoteur, fichiersDeLaComposition, liensRelatifs, RETIRES_APRES_INSTALLATION, type ConstantesApp } from "./empaquetage";
 import { controlerStudioConstruit } from "../scripts/constantes-publiques";
 
 const APP = import.meta.dir;
@@ -173,6 +173,11 @@ async function moteur() {
   cpSync(join(DEPOT, "patches"), join(sortie, "patches"), { recursive: true });
   const [os, cpu] = PLATEFORME.split("-");
   lancer([process.execPath, "install", "--production", `--os=${os}`, `--cpu=${cpu}`], sortie);
+  const anthropic = join(sortie, "node_modules/@anthropic-ai");
+  for (const n of readdirSync(anthropic)) if (RETIRES_APRES_INSTALLATION.test(`@anthropic-ai/${n}`)) rmSync(join(anthropic, n), { recursive: true, force: true });
+  // Et la commande de @anthropic-ai/sdk, dont le lien pointerait dans le vide.
+  const commandes = join(sortie, "node_modules/.bin");
+  for (const n of readdirSync(commandes)) if (n.startsWith("anthropic-ai-sdk")) rmSync(join(commandes, n), { force: true });
 
   // Outil des clics (Mac) : compilé ici, signé avec l'app.
   if (os === "darwin" && Bun.which("swiftc")) {

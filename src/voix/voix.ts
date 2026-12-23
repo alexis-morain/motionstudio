@@ -10,7 +10,7 @@ import { storyboardMarkdown } from "../storyboard/generer";
 import { ecrireSiChange } from "../fichiers";
 import { programme, RACINE } from "../chemins";
 import { modePublic } from "../forfait/cle";
-import { ajouterPoste, ecrireCouts, lireCouts } from "../couts";
+import { noterCouts } from "../couts";
 import { coutVoixUsd, MODELE_ELEVENLABS } from "./elevenlabs";
 import { voixParDefaut } from "./gratuite";
 import { langueDuFilm } from "./langue-film";
@@ -118,10 +118,10 @@ async function synthetiserParService(texte: string, voix: string, sortie: string
 
 /** Coût d'une voix ElevenLabs dans couts.json (prix au caractère, le même que celui que compte le service). */
 export function noterCoutVoix(dossier: string, texte: string): void {
-  ecrireCouts(dossier, ajouterPoste(lireCouts(dossier), {
+  noterCouts(dossier, {
     quoi: `voix ${texte.length} caractères`, poste: "voix", fournisseur: modePublic() ? `service:${MODELE_ELEVENLABS}` : `elevenlabs:${MODELE_ELEVENLABS}`,
     cout: coutVoixUsd(texte), devise: "USD",
-  }));
+  });
 }
 
 /** Clé du fichier d'une voix : empreinte de « moteur|voix|texte dit ». Commune au Mac, au studio web et aux dépôts de la fenêtre. */

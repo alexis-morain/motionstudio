@@ -16,8 +16,8 @@ const RACINE = join(import.meta.dir, "..");
  * CLAUDE.md, PRODUCT.md, opencode.json (consignes et réglages de l'assistant d'Alexis).
  */
 export const PUBLIES = [
-  ".github/", "app/", "bibliotheque/", "bruitages/", "musiques/", "outils/", "patches/", "polices/", "scripts/", "service/", "site/", "src/", "tests/", "ui/",
-  ".gitignore", "CONTRIBUTING.md", "DESIGN.md", "LICENCES-TIERCES.md", "LICENSE", "NOTICE.md", "README.md", "bun.lock", "bunfig.toml", "package.json",
+  ".github/", "app/", "bibliotheque/", "bruitages/", "exemples/", "musiques/", "outils/", "patches/", "polices/", "scripts/", "service/", "site/", "src/", "tests/", "ui/",
+  ".gitignore", "CONTRIBUTING.md", "DESIGN.md", "LICENCES-TIERCES.md", "LICENSE", "NOTICE.md", "README.md", "bun.lock", "bunfig.toml", "package.json", "docs/exemples.md",
 ];
 /** Dans ce qui part, ce qui reste quand même dehors. */
 export const EXCLUS = ["site/captures/"];
@@ -46,7 +46,8 @@ const INTERDITS: [string, RegExp][] = [
   ["clé privée", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ["chemin du Mac d'Alexis", /\/Users\/alex-pack\//],
   ["chemin d'une machine", /\/Users\/(?!<|vous\/|toi\/|moi\/|\$|\*|Shared\/)[A-Za-z0-9._-]+\//],
-  ["adresse Tailscale", /\b100\.66\.20\.32\b(?!["' ]*,?\s*"http)/],
+  ["adresse Tailscale", /\b100\.66\.20\.32\b/],
+  ["adresse locale du NAS", /\b192\.168\.1\.80\b/],
 ];
 
 export type Defaut = { chemin: string; quoi: string; extrait: string };
@@ -63,9 +64,8 @@ export function scruter(chemin: string, texte: string): Defaut[] {
     d.push({ chemin, quoi: "adresse mail hors liste", extrait: m });
   }
   for (const [quoi, motif] of INTERDITS) {
-    // Les tests des gardes d'adresses citent des adresses privées exprès.
-    // Les tests citent exprès des adresses privées (gardes d'adresses) et de fausses clés (refus d'une clé par le service).
-    if (test && (quoi === "adresse Tailscale" || quoi === "clé Anthropic" || quoi === "chemin d'une machine")) continue;
+    // Les tests citent exprès de fausses clés (refus d'une clé par le service).
+    if (test && (quoi === "clé Anthropic" || quoi === "chemin d'une machine")) continue;
     const m = motif.exec(texte);
     if (m) d.push({ chemin, quoi, extrait: m[0].slice(0, 24) });
   }

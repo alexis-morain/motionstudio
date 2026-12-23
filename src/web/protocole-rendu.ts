@@ -62,14 +62,13 @@ export type DemandeIsolee = {
   catalogue: CatalogueBruitages | null;
   qualite: "720p" | "1080p" | "4k";
   captureHtml?: boolean;
-  durcir?: boolean; // compte gratuit (lot 1.3) : intrinsèques gelés avant les scènes ; le filigrane est posé par le studio
 };
 // Aperçu d'une scène libre (lot W7) : images fixes du film d'aperçu (la scène seule), en PNG, et erreurs de la scène.
 export type DemandeImages = { jeton: string; textes: Record<string, string>; fichiers: Record<string, ArrayBuffer>; images: number[] };
 export const IMAGES_MAX = 12;
 // Contrôle de mise en page (finitions web) : les images de contrôle de chaque scène (controlesParScene), mesurées par
-// la sonde ; `filigrane` : forfait gratuit, la sonde vérifie qu'aucun texte ne passe sous le filigrane posé ensuite.
-export type DemandeControle = { jeton: string; textes: Record<string, string>; fichiers: Record<string, ArrayBuffer>; filigrane: boolean };
+// la sonde.
+export type DemandeControle = { jeton: string; textes: Record<string, string>; fichiers: Record<string, ArrayBuffer> };
 export type VersRendu = { ms: "rendre"; demande: DemandeIsolee } | { ms: "images"; demande: DemandeImages } | { ms: "controle"; demande: DemandeControle };
 // `lint` / `mesures` : ce que la sonde a mesuré (une ligne par image contrôlée), relu par lireLigneLint.
 export type DuRendu =
@@ -91,7 +90,7 @@ export function lireVersRendu(x: unknown): VersRendu | null {
   if (objet(x) && x.ms === "controle" && objet(x.demande)) {
     const d = x.demande;
     if (!textesSeulement(d.textes) || !tamponsSeulement(d.fichiers) || typeof d.jeton !== "string" || !/^[0-9a-f]{48}$/.test(d.jeton)) return null;
-    return { ms: "controle", demande: { jeton: d.jeton, textes: d.textes as Record<string, string>, fichiers: d.fichiers as Record<string, ArrayBuffer>, filigrane: d.filigrane === true } };
+    return { ms: "controle", demande: { jeton: d.jeton, textes: d.textes as Record<string, string>, fichiers: d.fichiers as Record<string, ArrayBuffer> } };
   }
   if (objet(x) && x.ms === "images" && objet(x.demande)) {
     const d = x.demande;
@@ -104,7 +103,7 @@ export function lireVersRendu(x: unknown): VersRendu | null {
   if (!textesSeulement(d.textes) || !tamponsSeulement(d.fichiers) || !tamponsSeulement(d.bruitages)) return null;
   if (!["720p", "1080p", "4k"].includes(String(d.qualite)) || typeof d.jeton !== "string" || !/^[0-9a-f]{48}$/.test(d.jeton)) return null;
   return { ms: "rendre", demande: { jeton: d.jeton, textes: d.textes as Record<string, string>, fichiers: d.fichiers as Record<string, ArrayBuffer>, bruitages: d.bruitages as Record<string, ArrayBuffer>,
-    catalogue: objet(d.catalogue) ? (d.catalogue as CatalogueBruitages) : null, qualite: d.qualite as DemandeIsolee["qualite"], captureHtml: d.captureHtml === true, durcir: d.durcir === true } };
+    catalogue: objet(d.catalogue) ? (d.catalogue as CatalogueBruitages) : null, qualite: d.qualite as DemandeIsolee["qualite"], captureHtml: d.captureHtml === true } };
 }
 
 // Message reçu du cadre : le code d'une scène peut poster ce qu'il veut ; seuls ces messages passent, réduits.

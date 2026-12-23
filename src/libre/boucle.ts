@@ -7,22 +7,23 @@
 //   → relecture visuelle par Claude sur ces images, en deux listes : défauts bloquants (refusent l'essai) et remarques
 //     (rendues, n'empêchent rien) → fichier écrit.
 // Toute erreur repart au modèle. À partir du 3e essai, le modèle peut simplifier une intention trop chargée (bloc
-// ```intention, avec la raison) : la relecture juge alors la nouvelle intention. 4 essais : Sonnet, Sonnet, Opus, Opus
+// ```intention, avec la raison) : la relecture juge alors la nouvelle intention. 4 essais : standard, standard, fort, fort
 // (décision 1). Échec : repli sur le gabarit posé par le storyboard, s'il y en a un.
+import { parQui } from "../claude/designation";
 import { z } from "zod";
 import { scene as schemaScene, type Film, type Format, type Scene } from "../film/schema";
 import { chiffresNonSources, motsBannis } from "../storyboard/controles";
 import { verifier } from "./compilateur";
 import { promptLibre, type DonneesLibre, type EtudeLibre as Etude } from "../prompts/libre";
-import type { Jetons } from "../claude/types";
+import type { Jetons, Niveau, ReponseClaude } from "../claude/types";
 import { couperPhrase } from "../progres";
 import { extraireJson } from "../storyboard/assembler";
 import { etiquettesDeRemplissage, partDesSources } from "./sources";
 
-export type Modele = "sonnet" | "opus";
+export type Modele = Niveau;
 export type ImageVue = { format: Format; part: number; chemin: string };
 // Ce qu'un appel à Claude rend à la boucle : le texte, et de quoi noter le coût (modèle et jetons quand ils sont connus).
-export type RetourClaude = { texte: string; cout: number; modele?: string; jetons?: Jetons; fournisseur?: string };
+export type RetourClaude = { texte: string; cout: number; coutConnu?: boolean; modele?: string; jetons?: Jetons; fournisseur?: string; appelPaye?: string };
 export type Outils = {
   // `donnees` : les données structurées de la route « libre », celles que reçoit la branche Claude (prompt compris).
   appel: (prompt: string, modele: Modele, donnees: DonneesLibre) => RetourClaude | Promise<RetourClaude>;
@@ -30,11 +31,18 @@ export type Outils = {
   // Absente en mode MCP : la relecture visuelle revient au Claude du client, qui reçoit les images de l'aperçu.
   // `defauts` : les défauts bloquants ; `remarques` : le reste, qui ne refuse pas l'essai.
   relecture?: (images: ImageVue[], intention: string, modele: Modele) => Promise<{ ok: boolean; defauts: string[]; remarques?: string[] } & Omit<RetourClaude, "texte">>;
+  // Branche « fournisseur » : le nom du modèle quand il ne lit pas les images (verifierCapacites dit « sauter »). La
+  // relecture n'est alors pas faite, une ligne au journal le dit ; le contrôle de mise en page et le compilateur restent.
+  relectureSautee?: () => Promise<string | null>;
+  // Qui écrit (« Claude », « le modèle X (Ollama) ») pour nommer le bon modèle au journal ; absent : Claude.
+  qui?: (modele: Modele) => Promise<string>;
+  // Avertissement à écrire au journal avant la première écriture (modèle local, capacité code inconnue) ; jamais un refus.
+  avertissement?: () => Promise<string | null>;
 };
 type Libre = Extract<Scene, { type: "libre" }>;
 
 export const ESSAIS = 4;
-export const modeleDeLEssai = (essai: number): Modele => (essai <= 2 ? "sonnet" : "opus");
+export const modeleDeLEssai = (essai: number): Modele => (essai <= 2 ? "standard" : "fort");
 const FORMATS: Format[] = ["16:9", "4:5", "1:1", "9:16"];
 
 const MOTS_VIDES = new Set(["un", "une", "des", "le", "la", "les", "de", "du", "d", "l", "et", "a", "à", "en", "pour", "sur", "avec", "qui", "que", "son", "sa", "ses", "au", "aux", "the", "of"]);
@@ -67,8 +75,9 @@ export function extraireCodeEtProps(texte: string): { code: string; props: Recor
   return { code: code.trim() + "\n", props: props as Record<string, unknown> };
 }
 
+// arret : l'erreur définitive (quota, plafond du film) qui a arrêté la boucle ; l'appelant la relance telle quelle.
 // aRelire : images de l'aperçu à regarder par le Claude du client quand la relecture lui revient (mode MCP).
-export type ResultatLibre = { film: Film; reussi: boolean; essais: number; fichier?: string; texteEnDur?: string[]; erreur?: string; aRelire?: string[]; remarques?: string[];
+export type ResultatLibre = { film: Film; reussi: boolean; essais: number; fichier?: string; texteEnDur?: string[]; erreur?: string; arret?: Error; aRelire?: string[]; remarques?: string[];
   intentionSimplifiee?: { avant: string; apres: string; raison: string } };
 
 // Essai à partir duquel le modèle peut simplifier l'intention (après deux refus).
@@ -79,7 +88,7 @@ export type OptionsBoucle = {
   outils: Outils; contexte: { etude: Etude; brief: string };
   // Écrit le code accepté par les contrôles, avant l'aperçu (qui le lit) ; noter : une ligne de coût par appel.
   ecrireCode: (fichier: string, code: string) => void | Promise<void>;
-  noter: (l: { quoi: string; route: string; fournisseur: string; modele?: string; jetons?: Jetons; cout: number }) => void | Promise<void>;
+  noter: (l: { quoi: string; route: string; fournisseur: string; modele?: string; jetons?: Jetons; cout: number; coutConnu?: boolean; appelPaye?: string }) => void | Promise<void>;
   // `dossier` : passé tel quel à l'aperçu (dossier du film sur le disque, nom du projet dans le studio web).
   dossier: string;
   formats?: Format[]; journal?: (m: string) => void; modification?: { demande: string; code: string };
@@ -99,7 +108,7 @@ export async function boucleSceneLibre(f: Film, index: number, o: OptionsBoucle)
   const m = options.modification;
   const donnees: DonneesLibre = { film: f, index, etude: ctx.etude, brief: ctx.brief, ...(m ? { modification: m } : {}) };
   const noter = (quoi: string, route: string, r: Omit<RetourClaude, "texte">) =>
-    o.noter({ quoi, route, fournisseur: r.fournisseur ?? "claude -p (Max)", ...(r.modele ? { modele: r.modele } : {}), ...(r.jetons ? { jetons: r.jetons } : {}), cout: r.cout });
+    o.noter({ quoi, route, fournisseur: r.fournisseur ?? "appel fourni", ...(r.modele ? { modele: r.modele } : {}), ...(r.jetons ? { jetons: r.jetons } : {}), cout: r.cout, ...(r.coutConnu === false ? { coutConnu: false } : {}), ...(r.appelPaye ? { appelPaye: r.appelPaye } : {}) });
   let relance: DonneesLibre["relance"];
   let derniere = "";
   const refus: string[] = []; // toutes les raisons, pour qu'un essai ne refasse pas une faute déjà signalée
@@ -109,12 +118,15 @@ export async function boucleSceneLibre(f: Film, index: number, o: OptionsBoucle)
   let remarques: string[] = [];
   let sc: Libre = s; // la scène, avec l'intention simplifiée s'il y en a une
   let simplification: ResultatLibre["intentionSimplifiee"];
+  let sautee: string | null | undefined; // modèle sans vision (relecture sautée) ; undefined : pas encore demandé
+  const avertissement = await outils.avertissement?.();
+  if (avertissement) journal(`  scène libre ${index + 1} : avertissement : ${avertissement}`);
   for (let essai = 1; essai <= ESSAIS; essai++) {
     const modele = modeleDeLEssai(essai);
     const etape = (quoi: string) => journal(`  scène libre ${index + 1}, essai ${essai}/${ESSAIS} (${modele}) : ${quoi}…`);
     let code = "";
     try {
-      etape("écriture par Claude");
+      etape(`écriture ${parQui(await outils.qui?.(modele) ?? "Claude")}`);
       const filmCourant = { ...f, scenes: f.scenes.map((x, i) => (i === index ? sc : x)) } as Film;
       const d: DonneesLibre = { ...donnees, film: filmCourant, ...(relance ? { relance: { ...relance, ...(essai >= ESSAI_SIMPLIFICATION && !simplification ? { simplifier: true } : {}) } } : {}) };
       const r = await outils.appel(promptLibre(d), modele, d);
@@ -144,14 +156,18 @@ export async function boucleSceneLibre(f: Film, index: number, o: OptionsBoucle)
       const a = await outils.apercu(dossier, essaiFilm, index, essai, formats);
       if (a.erreurs.length) throw new Error(`erreur à l'exécution : ${a.erreurs.join(" ; ")}`);
       if (a.defauts.length) throw new Error(`mise en page : ${a.defauts.join(" ; ")}`);
-      if (outils.relecture) {
+      if (outils.relecture && sautee === undefined) {
+        sautee = (await outils.relectureSautee?.()) ?? null;
+        if (sautee) journal(`  relecture visuelle sautée : le modèle ${sautee} ne lit pas les images ; le contrôle de mise en page reste`);
+      }
+      if (outils.relecture && !sautee) {
         etape("relecture visuelle");
-        const rel = await outils.relecture(a.images, sc.intention, "sonnet");
+        const rel = await outils.relecture(a.images, sc.intention, "standard");
         await noter(`scène libre ${index + 1}, relecture (essai ${essai})`, "relecture", rel);
         if (!rel.ok) throw new Error(`relecture visuelle : ${rel.defauts.join(" ; ") || "refusée sans raison donnée"}`);
         remarques = rel.remarques ?? [];
         for (const x of remarques) journal(`  remarque de la relecture (non bloquante) : ${x}`);
-      } else {
+      } else if (!outils.relecture) {
         aRelire = a.images.map((x) => x.chemin);
         journal(`  relecture visuelle laissée au Claude du client : ${a.images.map((x) => x.chemin).join(", ")}`);
       }
@@ -161,7 +177,7 @@ export async function boucleSceneLibre(f: Film, index: number, o: OptionsBoucle)
       return { film: { ...f, scenes: f.scenes.map((x, i) => (i === index ? sansCode : x)) } as Film, reussi: true, essais: essai, fichier, texteEnDur: v.texteEnDur, ...(aRelire.length ? { aRelire } : {}), ...(remarques.length ? { remarques } : {}), ...(simplification ? { intentionSimplifiee: simplification } : {}) };
     } catch (e) {
       // Quota atteint : les essais suivants échoueraient pareil ; la scène n'est pas jugée, rien n'est replié.
-      if ((e as { quota?: boolean })?.quota) return { film: f, reussi: false, essais: essai, erreur: String((e as Error).message) };
+      if ((e as { quota?: boolean })?.quota) return { film: f, reussi: false, essais: essai, erreur: String((e as Error).message), arret: e as Error };
       derniere = e instanceof z.ZodError ? z.prettifyError(e) : String((e as Error)?.message ?? e);
       journal(`  scène libre ${index + 1}, essai ${essai}/${ESSAIS} (${modele}) refusé : ${couperPhrase(derniere, 400)}`);
       refus.push(`essai ${essai} : ${derniere.slice(0, 600)}`);
@@ -192,4 +208,11 @@ export function lireRelecture(texte: string): { ok: boolean; defauts: string[]; 
     return { ok: bloquants.length === 0, defauts: bloquants, remarques: liste(avis.remarques) };
   }
   return { ok: avis.ok === true, defauts: liste(avis.defauts), remarques: liste(avis.remarques) };
+}
+
+/** Relecture vue par la boucle : une réponse illisible refuse l'essai, et son coût est noté comme les autres. */
+export function retourRelecture(r: ReponseClaude) {
+  let avis: ReturnType<typeof lireRelecture>;
+  try { avis = lireRelecture(r.texte); } catch (e) { avis = { ok: false, defauts: [`réponse illisible (${String((e as Error)?.message ?? e).slice(0, 200)})`], remarques: [] }; }
+  return { ...avis, cout: r.cout, coutConnu: r.coutConnu, modele: r.modele, jetons: r.jetons, fournisseur: r.fournisseur, appelPaye: r.appelPaye };
 }

@@ -2,8 +2,7 @@
 // transparent, à poser sur une autre vidéo), et le film dans les quatre formats. Tout sort dans exports/ du film.
 // Un seul rendu à la fois sur la machine : les exports se suivent.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
-import { basename, join } from "node:path";
-import { espaceBrut } from "./brut";
+import { join } from "node:path";
 import { controlerRendu } from "../controle";
 import { dimensions, FPS, TRANSITION_IMAGES, type Film, type Format } from "../film/schema";
 import { aDesSousTitres } from "../film/sous-titres-texte";
@@ -25,17 +24,13 @@ export function imagesDeScene(f: Pick<Film, "scenes">, index: number, fps = FPS)
 }
 
 /**
- * Fin d'un export (retour du checker) : en public, le filigrane est incrusté et contrôlé TOUJOURS, scène libre en
- * erreur ou non ; sur tout échec (problème, exception), le fichier de sortie est supprimé : rien n'est livré.
+ * Fin d'un export (retour du checker) : scène libre en erreur, sinon contrôle du fichier ; sur tout échec (problème,
+ * exception), le fichier de sortie est supprimé : rien n'est livré.
  */
-export async function finaliserExport(sortie: string, o: { filigrane: boolean; problemes: string[]; poser: () => Promise<string | null>; controler: () => string[] }): Promise<string[]> {
+export function finaliserExport(sortie: string, o: { problemes: string[]; controler: () => string[] }): string[] {
   let problemes = [...o.problemes];
   let livre = false;
   try {
-    if (o.filigrane) {
-      const defaut = await o.poser().catch((e) => `filigrane impossible : ${String((e as Error)?.message ?? e).slice(0, 300)}`);
-      if (defaut) problemes.push(defaut);
-    }
     if (!problemes.length) problemes = o.controler();
     livre = problemes.length === 0;
     return problemes;
@@ -47,38 +42,26 @@ export async function finaliserExport(sortie: string, o: { filigrane: boolean; p
 async function rendreVers(dossier: string, f: Film, sortie: string, options: { webm?: boolean; frameRange?: [number, number]; props?: Record<string, unknown> }) {
   const { rendreMediaAuBac } = await import("./bac-a-sable");
   const { avecAssemblage } = await import("./assemblage");
-  // Forfait (lot 1.3) : un export livre un fichier, il porte le filigrane du gratuit comme le film ; format et durée
-  // refusés hors forfait (ErreurForfait), qualité ramenée à celle du forfait.
-  const { regleDuRendu } = await import("../forfait/moteur");
-  const regle = await regleDuRendu(f, "1080p");
-  // Forfait gratuit : l'export brut s'écrit hors du dossier du film, livré sous son nom après incrustation et contrôle.
-  const brut = regle.filigrane ? espaceBrut() : null;
-  const cible = brut ? brut.chemin(basename(sortie)) : sortie;
+  const qualite = "1080p";
   try {
     // Bac à sable du lot 0.4 : page durcie, Chrome sans réseau, délai par image ; assemblage supprimé ensuite.
     const inputProps = { ...propsDeRendu(avecCodes(f, dossier)), lint: false, ...options.props };
     const { composition, erreurs } = await avecAssemblage(dossier, (serveUrl) => rendreMediaAuBac({
       serveUrl, inputProps, film: f,
       options: () => ({
-        outputLocation: cible, frameRange: options.frameRange, muted: !!options.webm, scale: echelleQualite(regle.qualite),
+        outputLocation: sortie, frameRange: options.frameRange, muted: !!options.webm, scale: echelleQualite(qualite),
         ...(options.webm ? { codec: "vp9" as const, imageFormat: "png" as const, pixelFormat: "yuva420p" as const } : { codec: "h264" as const, crf: 18 }),
       }),
     }));
     const attendu = options.frameRange ? options.frameRange[1] - options.frameRange[0] + 1 : composition.durationInFrames;
-    const { poserEtControler } = await import("./filigrane");
-    const problemes = await finaliserExport(cible, {
-      filigrane: regle.filigrane, problemes: erreurs.map((e) => `scène libre : ${e}`),
-      poser: () => avecAssemblage(dossier, (serveUrl) => poserEtControler(serveUrl, f.da, f.format, regle.qualite, cible, brut!.chemin("filigrane.png"))),
-      controler: () => (options.webm ? [] : controlerRendu(sonder(cible), { images: attendu, ...dimensionsRendues(f.format, regle.qualite) })),
+    return finaliserExport(sortie, {
+      problemes: erreurs.map((e) => `scène libre : ${e}`),
+      controler: () => (options.webm ? [] : controlerRendu(sonder(sortie), { images: attendu, ...dimensionsRendues(f.format, qualite) })),
     });
-    if (!problemes.length && brut) brut.livrer(cible, sortie);
-    return problemes;
   } catch (e) {
     // Rendu arrêté (bac à sable, panne) : un fichier partiel n'est jamais laissé.
-    if (existsSync(cible)) unlinkSync(cible);
+    if (existsSync(sortie)) unlinkSync(sortie);
     throw e;
-  } finally {
-    brut?.nettoyer();
   }
 }
 

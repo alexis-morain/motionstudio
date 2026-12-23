@@ -38,7 +38,8 @@ describe.skipIf(!pret)("app en lecture seule", () => {
     const sortie = r.stdout.toString() + r.stderr.toString();
     const rendu = existsSync(join(film, "rendu.json")) ? JSON.parse(readFileSync(join(film, "rendu.json"), "utf8")) : null;
     expect(rendu?.problemes, sortie.slice(-1500)).toEqual([]);
-    expect(rendu.forfait).toMatchObject({ filigrane: true });
+    // Projet libre : jamais de filigrane (l'app 0.2.0 note encore `forfait: { filigrane: false }`, les suivantes plus rien).
+    expect(rendu.forfait?.filigrane ?? false).toBe(false);
     // Rien d'écrit dans le paquet : pas de cache webpack, signature valide.
     expect(existsSync(join(moteur, "node_modules/.cache"))).toBe(false);
     const v = Bun.spawnSync(["codesign", "--verify", "--deep", "--strict", APP], { stderr: "pipe" });

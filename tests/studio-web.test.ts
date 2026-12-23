@@ -218,7 +218,7 @@ describe("studio web dans Chrome", () => {
       await page.waitForSelector(".bandeau", { timeout: 120_000 });
       expect(await page.locator(".bandeau").innerText()).toContain("Film rendu dans la page et enregistré.");
       const fiche = await page.evaluate(async () => (await (await fetch("/media/film-court/rendu.json")).json()));
-      expect(fiche).toMatchObject({ forfait: { filigrane: false } });
+      expect(fiche.forfait).toBeUndefined(); // plus de forfait noté (phase 2 du projet libre)
       const mp4 = join(mkdtempSync(join(tmpdir(), "ms-studio-web-")), "libre.mp4");
       await Bun.write(mp4, await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch("/media/film-court/film.mp4")).arrayBuffer()))).then((o) => new Uint8Array(o)));
       const p = JSON.parse(Bun.spawnSync(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", mp4]).stdout.toString()).streams[0];

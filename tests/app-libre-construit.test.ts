@@ -52,7 +52,8 @@ describe.skipIf(!construit || process.platform !== "darwin")("moteur livré dans
     const sortie = r.stdout.toString() + r.stderr.toString();
     const rendu = JSON.parse(readFileSync(join(dossier, "rendu.json"), "utf8"));
     expect(rendu.problemes, sortie.slice(-1500)).toEqual([]);
-    expect(rendu.forfait).toMatchObject({ filigrane: false });
+    // Jamais de filigrane (MS_MOTEUR_APP peut viser l'app 0.2.0, qui note encore `forfait: { filigrane: false }`).
+    expect(rendu.forfait?.filigrane ?? false).toBe(false);
     expect(rendu.qualite).toBe("1080p");
   }, 300_000);
 });

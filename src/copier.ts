@@ -5,7 +5,8 @@
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { format as schemaFormat } from "./film/schema";
-import { lireCouts } from "./couts";
+import { estTravailDesCouts, lireCouts } from "./couts";
+import { coutsDeCopie } from "./couts-commun";
 
 const EXCLUS = new Set(["film.mp4", "rendus", "exports", "rendu.json", "planche.png", "vignette.jpg", "images-controle", "lint.json", "film.srt", "film.vtt", "couts.json", "node_modules"]);
 
@@ -20,7 +21,7 @@ export function copierFilm(source: string, cible: string, o: { format?: string }
       const rel = relative(source, f);
       if (!rel) return true;
       const [tete] = rel.split(/[\\/]/);
-      return !EXCLUS.has(tete) && !/^log-.*\.txt$/.test(tete) && rel !== join("libres", ".essais") && !rel.startsWith(join("libres", ".essais") + "/");
+      return !EXCLUS.has(tete) && !estTravailDesCouts(tete) && !/^log-.*\.txt$/.test(tete) && rel !== join("libres", ".essais") && !rel.startsWith(join("libres", ".essais") + "/");
     },
   });
   const poser = (n: string) => {
@@ -30,14 +31,5 @@ export function copierFilm(source: string, cible: string, o: { format?: string }
   };
   poser("storyboard.json");
   poser("projet.json");
-  const origine = lireCouts(source);
-  const avant = origine.postes;
-  const somme = (devise: string) => avant.filter((p) => p.devise === devise).reduce((s, p) => s + p.cout, 0);
-  const depenses = [...new Set(avant.map((p) => p.devise))].map((d) => `${somme(d).toFixed(2).replace(".", ",")} ${d}`).join(" et ") || "aucune";
-  // Copie d'une copie : la provenance de la source (son original et ses dépenses) reste au bout de la chaîne.
-  const chaine = origine.provenance ? ` ; la source était elle-même une ${origine.provenance}` : "";
-  writeFileSync(join(cible, "couts.json"), JSON.stringify({
-    provenance: `copie de ${basename(source)} le ${new Date().toISOString().slice(0, 10)} ; dépenses de l'original (${depenses}) non recomptées ici${chaine}`,
-    postes: [],
-  }, null, 2));
+  writeFileSync(join(cible, "couts.json"), JSON.stringify(coutsDeCopie(lireCouts(source), basename(source)), null, 2));
 }

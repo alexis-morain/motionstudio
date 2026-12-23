@@ -1,4 +1,4 @@
-// Garde « jamais de clé Anthropic vers le service » (plan 11.5, retour du checker W7). Une seule détection, partagée par
+// Garde « jamais de clé vers le service » (plan 11.5, retour du checker W7 ; étendue aux clés des autres fournisseurs au lot F1). Une seule détection, partagée par
 // le client Claude du service (worker-commun.ts), le client de sauvegarde (src/stockage/sauvegarde.ts), la garde de
 // toutes les requêtes de la page vers le service (ui/src/web.ts) et le service lui-même (refus d'un fichier sauvegardé
 // qui en contient une). Pur.
@@ -8,10 +8,28 @@
 const INVISIBLES = /[­​-‍⁠﻿]/g;
 // Une vraie clé (sk-ant-api03-…, sk-ant-admin01-…) dépasse 90 caractères : préfixe, puis au moins 80 caractères de
 // clé. Casse ignorée. Moins long : une mention de la forme d'une clé, pas une clé.
-const CLE = /sk-ant-[a-z0-9_-]{80,}/i;
+const CLE_ANTHROPIC = /sk-ant-[a-z0-9_-]{80,}/i;
+// Clés des autres fournisseurs (lot F1) : préfixe puis une longue suite, comme les vraies (sk-proj-… 150 caractères et
+// plus, sk-… de 48, sk-or-v1-… de 64, gsk_… de 52, AIza… de 39, DeepSeek sk-… de 35). Une mention courte (« sk-proj-… »,
+// « le préfixe gsk_ ») ne suffit pas. Le préfixe ne doit pas faire partie d'un mot (task-, disk-) ; la clé Google est
+// bornée des deux côtés pour ne pas sortir d'une image en base64.
+// Jeton de l'abonnement ChatGPT (lot F7) : un JWT (access ou ID token), trois morceaux base64url dont les deux premiers
+// commencent par « eyJ » ({"…), de 200 caractères au moins en tout. Un exemple court de documentation ne suffit pas.
+const JWT_LONG = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])/;
+const CLES_FOURNISSEURS = [
+  /(?<![a-z0-9])sk-(?:proj|svcacct|admin)-[a-z0-9_-]{40,}/i,
+  /(?<![a-z0-9])sk-or-v1-[a-z0-9]{40,}/i,
+  /(?<![a-z0-9])sk-(?!ant-|or-|proj-|svcacct-|admin-)[a-z0-9]{40,}/i,
+  /(?<![a-z0-9])sk-[a-f0-9]{32}(?![a-z0-9])/,
+  /(?<![a-z0-9])gsk_[a-z0-9]{40,}/i,
+  /(?<![A-Za-z0-9_-])AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/,
+];
 
 export const sansInvisibles = (t: string) => t.replace(INVISIBLES, "");
-export const contientCle = (texte: string) => CLE.test(sansInvisibles(texte));
+export const contientCle = (texte: string) => {
+  const t = sansInvisibles(texte);
+  return CLE_ANTHROPIC.test(t) || CLES_FOURNISSEURS.some((r) => r.test(t)) || (t.length >= 200 && JWT_LONG.test(t));
+};
 
 export class ErreurCleVersService extends Error {
   readonly code = "cle-vers-service";

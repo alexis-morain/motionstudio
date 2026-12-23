@@ -1,0 +1,55 @@
+{
+  "slug": "social-booklibre",
+  "titre": "Booklibre",
+  "modele": "social",
+  "format": "9:16",
+  "source": {
+    "type": "site",
+    "url": "https://booklibre.app"
+  },
+  "date": "2026-12-22",
+  "commandes": [
+    "bun scripts/ms.ts film https://booklibre.app films/ex-social-booklibre --modele social --format 9:16 --duree 15 --brief \"Post vertical pour faire connaître Booklibre, une seule idée.\"",
+    "bun scripts/ms.ts rendre films/ex-social-booklibre --musique wallpaper --bruitages"
+  ],
+  "etapes": [
+    {
+      "etape": "étude et storyboard",
+      "commande": "bun scripts/ms.ts film https://booklibre.app films/ex-social-booklibre --modele social --format 9:16 --duree 15 --brief \"Post vertical pour faire connaître Booklibre, une seule idée.\"",
+      "debut": "2026-12-22T23:37:07.577Z",
+      "secondes": 28.2,
+      "code": 0
+    },
+    {
+      "etape": "rendu",
+      "commande": "bun scripts/ms.ts rendre films/ex-social-booklibre --musique wallpaper --bruitages",
+      "debut": "2026-12-22T23:37:35.839Z",
+      "secondes": 21.1,
+      "code": 0
+    }
+  ],
+  "totalSecondes": 49.3,
+  "essais": {
+    "storyboard": 1,
+    "libre": 0,
+    "retouches": 0,
+    "appels": 1
+  },
+  "coutReel": 0,
+  "coutEquivalentApi": 0.1709,
+  "fournisseurs": [
+    "Claude Code de l'utilisateur (facturé à l'utilisateur)"
+  ],
+  "dureeFilm": 18.4,
+  "secondesDeCalcul": null,
+  "retouches": [],
+  "statut": "brut",
+  "fonctions": [
+    "format vertical",
+    "accroche dès la première seconde",
+    "musique du catalogue",
+    "film en anglais, langue du site",
+    "film de 18,4 s pour 15 s demandées, signalé par le moteur"
+  ],
+  "lint": []
+}

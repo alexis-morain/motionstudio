@@ -9,27 +9,62 @@
 <body>
   <main>
     <h1>Réglages</h1>
-    <p class="second">Qui écrit tes films : choisis comment MotionStudio parle à Claude. Aucun compte MotionStudio n'est nécessaire. Le changement relance le studio en une seconde.</p>
+    <p class="second">Qui écrit tes films : choisis comment MotionStudio parle à un modèle d'IA. Aucun compte MotionStudio n'est nécessaire. Le changement relance le studio en une seconde.</p>
 
     <form id="modes" class="modes">
       <label class="mode"><input type="radio" name="mode" value="cli-client">
-        <span><strong>Mon Claude Code</strong><span class="second" id="detection-claude-code">MotionStudio lance le Claude Code installé et connecté sur cet ordinateur, facturé sur ton abonnement.</span></span></label>
+        <span><strong>Abonnement Claude (Pro, Max) par Claude Code</strong><span class="second">MotionStudio lance Claude Code sur cet ordinateur : l'usage est compté sur ton abonnement Claude, ou facturé à ton compte Console.</span></span></label>
+      <label class="mode"><input type="radio" name="mode" value="chatgpt">
+        <span><strong>Abonnement ChatGPT (Plus, Pro)</strong><span class="second">Connexion officielle à ton compte ChatGPT : les demandes d'IA utilisent ton abonnement. Rien n'est facturé en plus par MotionStudio. Expérimental, non vérifié sur un vrai compte.</span></span></label>
       <label class="mode"><input type="radio" name="mode" value="cle">
-        <span><strong>Ma clé API Anthropic</strong><span class="second">Facturé sur ton compte Anthropic. La clé reste chiffrée sur cet ordinateur et ne part vers aucun service.</span></span></label>
+        <span><strong>Clé API</strong><span class="second">La clé de ton compte chez Anthropic, OpenAI, OpenRouter, Google, Mistral, Groq et d'autres, ou un modèle sur cet ordinateur (Ollama, LM Studio). Facturé par le fournisseur. La clé reste chiffrée ici et ne part qu'à lui.</span></span></label>
       <label class="mode"><input type="radio" name="mode" value="mcp">
-        <span><strong>Piloter depuis Claude (MCP)</strong><span class="second">Ton Claude Code ou Claude Desktop pilote MotionStudio par ses outils MCP.</span></span></label>
+        <span><strong>Piloter depuis mon assistant (MCP)</strong><span class="second">Ton Claude Code, Claude Desktop ou autre assistant compatible MCP pilote MotionStudio par ses outils.</span></span></label>
     </form>
 
-    <div class="panneau cache" id="bloc-cle">
-      <h2>Clé API Anthropic</h2>
-      <p class="second" id="cle-etat">Aucune clé enregistrée. Conseil : crée une clé dédiée avec un plafond de dépense dans la console Anthropic.</p>
-      <div class="ligne"><input type="password" id="cle" placeholder="sk-ant-…" autocomplete="off"><button type="button" class="principal" id="poser-cle">Enregistrer</button></div>
-      <div class="ligne"><button type="button" id="oublier-cle">Oublier la clé</button></div>
+    <div class="panneau cache" id="bloc-cli-client"></div>
+
+    <div class="panneau cache" id="bloc-chatgpt">
+      <h2>Abonnement ChatGPT</h2>
+      <div class="panneau cache" id="accueil-chatgpt" role="status">
+        <strong>Tu utilises ton abonnement ChatGPT</strong>
+        <p class="second">Les demandes d'IA de MotionStudio utilisent ton abonnement ChatGPT. Tu peux suivre et limiter l'usage dans les réglages de ChatGPT.</p>
+        <div class="ligne"><button type="button" class="principal" id="accueil-compris">Compris</button></div>
+      </div>
+      <p class="second" id="chatgpt-etat">Pas connecté.</p>
+      <div class="ligne"><button type="button" class="chatgpt" id="chatgpt-connecter">Continuer avec ChatGPT</button><button type="button" id="chatgpt-deconnecter" class="cache">Se déconnecter</button></div>
+      <p class="second cache" id="chatgpt-usage"><strong>Abonnement ChatGPT utilisé.</strong> <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Gérer l'usage</a></p>
+      <div class="cache" id="chatgpt-modeles">
+        <label for="chatgpt-standard">Modèle standard</label>
+        <div class="ligne"><select id="chatgpt-standard"></select></div>
+        <label for="chatgpt-fort">Modèle fort (scènes difficiles)</label>
+        <div class="ligne"><select id="chatgpt-fort"></select></div>
+        <p class="second">Les modèles proposés sont ceux de ton compte. Sans choix, le premier de la liste sert pour les deux.</p>
+        <div class="ligne"><button type="button" id="chatgpt-tester">Tester la connexion</button></div>
+        <p class="second" id="chatgpt-test"></p>
+      </div>
     </div>
 
-    <div class="panneau cache" id="bloc-cli-client">
-      <h2>Fonctionne avec Claude Code</h2>
-      <p class="second">Installe Claude Code (claude.com/claude-code) et connecte-toi une fois dans un terminal. MotionStudio l'appelle tel quel : il ne lit ni ne garde tes identifiants.</p>
+    <div class="panneau cache" id="bloc-cle">
+      <h2>Clé API</h2>
+      <label for="fournisseur">Fournisseur</label>
+      <div class="ligne"><select id="fournisseur"></select></div>
+      <div id="bloc-adresse" class="cache">
+        <label for="adresse" id="adresse-libelle">Adresse du serveur</label>
+        <div class="ligne"><input type="url" id="adresse" autocomplete="off"></div>
+      </div>
+      <div id="bloc-cle-saisie">
+        <p class="second" id="cle-etat">Aucune clé enregistrée. Conseil : crée une clé dédiée avec un plafond de dépense chez le fournisseur.</p>
+        <div class="ligne"><input type="password" id="cle" placeholder="clé API" autocomplete="off"><button type="button" class="principal" id="poser-cle">Enregistrer</button></div>
+        <div class="ligne"><button type="button" id="oublier-cle">Oublier la clé</button></div>
+      </div>
+      <label for="modele-standard">Modèle standard</label>
+      <div class="ligne"><input type="text" id="modele-standard" autocomplete="off"></div>
+      <label for="modele-fort">Modèle fort (scènes difficiles)</label>
+      <div class="ligne"><input type="text" id="modele-fort" autocomplete="off"></div>
+      <p class="second" id="modeles-aide"></p>
+      <div class="ligne"><button type="button" id="tester">Tester la connexion</button></div>
+      <p class="second" id="test"></p>
     </div>
 
     <div class="panneau cache" id="bloc-mcp">
@@ -65,6 +100,7 @@
 
     <p class="second"><span id="version"></span> · <button type="button" id="journaux">Ouvrir les journaux</button></p>
   </main>
+  <script src="claude-code.js"></script>
   <script src="reglages.js"></script>
 </body>
 </html>

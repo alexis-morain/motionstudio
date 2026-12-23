@@ -6,7 +6,7 @@
 //   bun scripts/ms.ts visite <url> <dossier> [--secondes 12]   (film la page qui défile -> videos/visite.mp4)
 //   bun scripts/ms.ts ecran <dossier> [--secondes 15]          (enregistre l'écran du Mac -> videos/ecran-….mp4)
 //   bun scripts/ms.ts ui [--port 4317] [--sans-navigateur]     (studio local dans le navigateur ; port 0 : choisi par le système)
-//   bun scripts/ms.ts installer chrome|whisper                 (app de bureau : Chrome de Remotion, modèle whisper)
+//   bun scripts/ms.ts installer chrome|whisper|claude          (app de bureau : Chrome de Remotion, modèle whisper, Claude Code)
 //   bun scripts/ms.ts web [--port 4320]                        (studio web : projets dans le navigateur, rendu dans la page, sans serveur)
 //   bun scripts/ms.ts film <url> <dossier> [--brief "texte"] [--modele lancement] [--voix mac:Thomas] [--maquettes 3d] [--format 9:16] [--duree 45|auto] [--histoire "…"] [--rythme "…"] [--look "…"] [--fin "…"] [--exemple <url2>] [--auto]
 //   bun scripts/ms.ts film --sans-site <dossier> --brief "texte"   (images apportées dans <dossier>/images/)
@@ -27,6 +27,11 @@
 //   bun scripts/ms.ts facecam <dossier> <prise.mp4|mov> [--insert captures/desktop.png]   (prise montée sans silences, avant la fin)
 //   bun scripts/ms.ts doubler <dossier> <langue> [--voix mac:Nom]   (copie traduite <dossier>-<langue>, voix et contrôle)
 //   bun scripts/ms.ts bibliotheque liste | ajouter <dossier> <n> [--nom slug] | valider <slug>   (scènes réemployables)
+//   bun scripts/ms.ts verifier   (Bun, ffmpeg, Chrome, modèle branché, bruitages, musiques, disque : une ligne par point, code 1 si un point bloquant manque)
+//   bun scripts/ms.ts modeles   (fournisseurs de modèles du catalogue, clés trouvées, modèles par niveau ; MS_CLAUDE=fournisseur MS_FOURNISSEUR=<id>)
+//   bun scripts/ms.ts modeles tester   (un appel minuscule au fournisseur choisi : clé, modèle, coût)
+//   bun scripts/ms.ts connecter chatgpt [--nouveau]   (abonnement ChatGPT : ouvre le navigateur, compte rangé dans ~/.config/motionstudio/chatgpt/ ; MS_CLAUDE=chatgpt pour s'en servir)
+//   bun scripts/ms.ts deconnecter chatgpt   (révoque la session ChatGPT puis efface les jetons)
 //   bun scripts/ms.ts aide   (cette liste ; aussi --help)
 //   bun scripts/ms.ts lot <fichier> <dossier-racine> [--brief "commun"] [--musique nom]   (une ligne « url ; nom ; brief »)
 //   bun scripts/ms.ts partager <dossier> [--titre "…"] [--dossier]   (envoi volontaire : lien de partage 90 jours ; --dossier : dossier de travail en zip, 30 jours)
@@ -89,14 +94,28 @@ async function cmdVoix(dossier: string) {
 }
 
 // Durée réelle contre la durée visée du projet (modèle ou --duree) : après la voix et après le rendu.
+// Après le rendu (`dossier` : on connaît le storyboard), la ligne dit aussi pourquoi le film dépasse la durée demandée.
 async function avertirDuree(dossier: string, secondes: number) {
   const { readFileSync, existsSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { cibleDuree, ecartDuree, lireDuree } = await import("../src/modeles");
   const fp = join(resolve(dossier), "projet.json");
   const projet = existsSync(fp) ? JSON.parse(readFileSync(fp, "utf8")) : {};
-  const ecart = ecartDuree(secondes, cibleDuree(projet.modele ?? "lancement", lireDuree(projet.duree)));
-  if (ecart) console.log(`  attention : ${ecart}`);
+  const cible = cibleDuree(projet.modele ?? "lancement", lireDuree(projet.duree));
+  const ecart = ecartDuree(secondes, cible);
+  let cause: string | null = null;
+  const fs = join(resolve(dossier), "storyboard.json");
+  if (existsSync(fs)) {
+    try {
+      const { film: schemaFilm } = await import("../src/film/schema");
+      const { expliquerDuree, controlesDuMarkdown } = await import("../src/film/ecart-duree");
+      const md = join(resolve(dossier), "STORYBOARD.md");
+      const demandee = typeof lireDuree(projet.duree) === "number" ? (lireDuree(projet.duree) as number) : cible[1];
+      cause = expliquerDuree(secondes, demandee, schemaFilm.parse(JSON.parse(readFileSync(fs, "utf8"))), existsSync(md) ? controlesDuMarkdown(readFileSync(md, "utf8")) : []);
+    } catch { /* storyboard illisible : le rendu a déjà échoué ou réussi sans lui */ }
+  }
+  if (ecart && cause) console.log(`  attention : ${cause} ; raccourcir une voix ou une scène`);
+  else if (ecart || cause) console.log(`  attention : ${ecart ?? cause}`);
 }
 
 async function cmdStoryboard(dossier: string) {
@@ -252,10 +271,6 @@ async function main() {
     case "marque": {
       const m = await import("../src/marques/marque");
       const [sous, ...reste] = positionnels;
-      // Une marque de plus (aucune limite dans le projet libre).
-      if ((sous === "site" || sous === "enregistrer") && !m.listerMarques().some((x) => x.slug === reste[1])) {
-        await (await import("../src/forfait/moteur")).verifierTravail({ marques: m.listerMarques().length + 1 });
-      }
       if (sous === "site") {
         // Nouvelle marque depuis un site : étude dans marques/.etudes/<slug>, puis kit.
         const { join } = await import("node:path");
@@ -434,7 +449,10 @@ async function main() {
         const { modeleWhisper } = await import("../src/chemins");
         await inst.telechargerVerifie({ ...inst.MODELE_WHISPER, sortie: modeleWhisper(process.env), progres });
         console.log(`WHISPER=${modeleWhisper(process.env)}`);
-      } else throw new Error("installer : chrome ou whisper");
+      } else if (quoi === "claude") {
+        const { TRAVAIL } = await import("../src/chemins");
+        console.log(`CLAUDE=${await inst.installerClaudeCode(progres, TRAVAIL)}`);
+      } else throw new Error("installer : chrome, whisper ou claude");
       break;
     }
     case "ui": {
@@ -449,6 +467,26 @@ async function main() {
       await servirStudioWeb(port).exited;
       return;
     }
+    case "verifier": {
+      const { verifierInstallation, formaterPoints, sondesReelles } = await import("../src/verifier");
+      const { texte, code } = formaterPoints(verifierInstallation(await sondesReelles()));
+      console.log(texte);
+      process.exit(code);
+    }
+    case "connecter":
+    case "deconnecter": {
+      if (positionnels[0] !== "chatgpt") throw new Error(`usage : ms ${commande} chatgpt`);
+      const cli = await import("../src/claude/chatgpt-cli");
+      process.exit(commande === "connecter" ? await cli.cmdConnecter(process.env, { nouveau: drapeau("nouveau") }) : await cli.cmdDeconnecter(process.env));
+    }
+    case "modeles": {
+      const { listerModeles, testerConnexion } = await import("../src/claude/modeles-cli");
+      if (positionnels[0] === "tester") process.exit(await testerConnexion(process.env));
+      console.log(listerModeles(process.env).join("\n"));
+      const { modelesDuCompte } = await import("../src/claude/chatgpt-cli");
+      console.log(`\nAbonnement ChatGPT :\n${(await modelesDuCompte(process.env)).join("\n")}`);
+      break;
+    }
     case "musiques": {
       const { lireMusiques } = await import("../src/musiques");
       for (const [nom, m] of Object.entries(lireMusiques())) console.log(`${nom.padEnd(14)} ${m.titre} · ${m.caractere}\n${"".padEnd(15)}${m.credit}`);
@@ -456,7 +494,6 @@ async function main() {
     }
     case "lot": {
       const [fichier, racine] = positionnels;
-      await (await import("../src/forfait/moteur")).verifierTravail({ lot: true });
       const { readFileSync, writeFileSync } = await import("node:fs");
       const { join } = await import("node:path");
       const { lireLot, rapportCsv } = await import("../src/lot");

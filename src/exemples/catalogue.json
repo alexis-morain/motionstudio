@@ -1,0 +1,433 @@
+[
+  {
+    "slug": "lancement-motionstudio",
+    "titre": "MotionStudio",
+    "fictive": false,
+    "montre": {
+      "fr": "Le film de lancement de MotionStudio, tiré de son propre site : captures réelles, couleurs et police relevées sur la page, accroche et fin sur fond orange, musique et bruitages.",
+      "en": "MotionStudio’s own launch film, made from its website: real screenshots, colours and typeface picked up from the page, opening and ending on an orange background, music and sound effects."
+    },
+    "gabarit": {
+      "modele": "lancement",
+      "format": "16:9",
+      "duree": "auto",
+      "source": "site",
+      "brief": "Lancement de mon produit : ce qu’il fait, pour qui, où le trouver.",
+      "briefGuide": {
+        "histoire": "Le problème en une phrase, le produit à l’écran, deux faits concrets, l’adresse.",
+        "rythme": "Nerveux, 25 à 30 s.",
+        "look": "Les couleurs du site, captures réelles.",
+        "fin": "L’adresse du site et une phrase d’appel."
+      }
+    },
+    "retouches": [
+      {
+        "fr": "Scène 6 : « Avec ton Claude » remplacé par « Avec ton modèle d’IA », demandé en une phrase (ms demande), parce que le site étudié ne parlait encore que de Claude.",
+        "en": "Scene 6: “Avec ton Claude” (with your Claude) replaced by “with your AI model”, asked in one sentence (ms demande), because the website still only mentioned Claude."
+      },
+      {
+        "fr": "Scène 3 : « Storyboard par Claude » remplacé par « Storyboard par ton IA », même raison (ms demande).",
+        "en": "Scene 3: “Storyboard by Claude” replaced by “Storyboard by your AI”, same reason (ms demande)."
+      },
+      {
+        "fr": "Une apostrophe droite remplacée par une apostrophe courbe dans storyboard.json, à la main.",
+        "en": "One straight apostrophe replaced by a curly one in storyboard.json, by hand."
+      }
+    ],
+    "preuve": {
+      "modele": "lancement",
+      "format": "16:9",
+      "source": {
+        "type": "site",
+        "url": "https://motionstudio.morain.fr"
+      },
+      "totalSecondes": 100.7,
+      "essais": {
+        "storyboard": 1,
+        "libre": 0,
+        "retouches": 2,
+        "appels": 3
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.3767,
+      "dureeFilm": 28.5,
+      "secondesDeCalcul": null,
+      "retouches": [
+        "Scène 6 : « Avec ton Claude » remplacé par « Avec ton modèle d’IA », demandé en une phrase (ms demande), parce que le site étudié ne parlait encore que de Claude.",
+        "Scène 3 : « Storyboard par Claude » remplacé par « Storyboard par ton IA », même raison (ms demande).",
+        "Une apostrophe droite remplacée par une apostrophe courbe dans storyboard.json, à la main."
+      ],
+      "statut": "retouche",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "étude et storyboard",
+          "secondes": 26.1,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 27.5,
+          "code": 0
+        },
+        {
+          "etape": "retouche",
+          "secondes": 11.6,
+          "code": 0
+        },
+        {
+          "etape": "retouche",
+          "secondes": 10.5,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 25,
+          "code": 0
+        }
+      ]
+    }
+  },
+  {
+    "slug": "social-booklibre",
+    "titre": "Booklibre",
+    "fictive": false,
+    "montre": {
+      "fr": "Un post vertical de 18 s tiré de booklibre.app, en anglais comme le site : une accroche chiffrée, les vraies photos de l’app, le chiffre de la page qui monte, puis l’adresse.",
+      "en": "An 18-second vertical post made from booklibre.app, in English like the site: a hook with a number, the app’s real photos, the page’s figure counting up, then the address."
+    },
+    "gabarit": {
+      "modele": "social",
+      "format": "9:16",
+      "duree": "15",
+      "source": "site",
+      "brief": "Un post vertical pour faire connaître mon produit.",
+      "briefGuide": {
+        "histoire": "Une seule idée : le problème, la réponse, l’adresse.",
+        "rythme": "Très court, accroche dès la première seconde.",
+        "look": "",
+        "fin": "L’adresse et une phrase d’appel."
+      }
+    },
+    "retouches": [],
+    "preuve": {
+      "modele": "social",
+      "format": "9:16",
+      "source": {
+        "type": "site",
+        "url": "https://booklibre.app"
+      },
+      "totalSecondes": 49.3,
+      "essais": {
+        "storyboard": 1,
+        "libre": 0,
+        "retouches": 0,
+        "appels": 1
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.1709,
+      "dureeFilm": 18.4,
+      "secondesDeCalcul": null,
+      "retouches": [],
+      "statut": "brut",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "étude et storyboard",
+          "secondes": 28.2,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 21.1,
+          "code": 0
+        }
+      ]
+    }
+  },
+  {
+    "slug": "explainer-saasradar",
+    "titre": "SaaS Radar",
+    "fictive": false,
+    "montre": {
+      "fr": "Un explainer de 50 s tiré de saasradar.fr : voix off du Mac, sous-titres calés au mot, un graphique dont les trois chiffres sont ceux de la page, le parcours en quatre étapes et la fin sur le logo.",
+      "en": "A 50-second explainer made from saasradar.fr: Mac voice-over, word-timed subtitles, a chart whose three numbers come from the page, the four-step journey and an ending on the logo."
+    },
+    "gabarit": {
+      "modele": "explainer",
+      "format": "16:9",
+      "duree": "45",
+      "source": "site",
+      "voix": "mac:Thomas",
+      "brief": "Expliquer comment on se sert de mon service, étape par étape.",
+      "briefGuide": {
+        "histoire": "Un cas concret : quelqu’un cherche quelque chose, le trouve grâce au service, repart avec le résultat.",
+        "rythme": "Posé, la voix off porte l’explication.",
+        "look": "Sobre, le site à l’écran.",
+        "fin": "L’adresse du site."
+      }
+    },
+    "retouches": [],
+    "preuve": {
+      "modele": "explainer",
+      "format": "16:9",
+      "source": {
+        "type": "site",
+        "url": "https://saasradar.fr"
+      },
+      "totalSecondes": 111.3,
+      "essais": {
+        "storyboard": 1,
+        "libre": 0,
+        "retouches": 0,
+        "appels": 1
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.2013,
+      "dureeFilm": 49.6,
+      "secondesDeCalcul": null,
+      "retouches": [],
+      "statut": "brut",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "étude et storyboard",
+          "secondes": 61,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 50.3,
+          "code": 0
+        }
+      ]
+    }
+  },
+  {
+    "slug": "entreprise-morain",
+    "titre": "morain.fr",
+    "fictive": false,
+    "montre": {
+      "fr": "La présentation d’un freelance tirée de morain.fr : ses deux services, un chiffre et un avis client repris de la page, la photo et les couleurs du site, l’appel à réserver.",
+      "en": "A freelancer’s presentation made from morain.fr: two services, a figure and a client review taken from the page, the site’s photo and colours, and the call to book."
+    },
+    "gabarit": {
+      "modele": "entreprise",
+      "format": "16:9",
+      "duree": "30",
+      "source": "site",
+      "brief": "Présenter mon activité : le métier, pour qui, une preuve, le contact.",
+      "briefGuide": {
+        "histoire": "Le métier et la zone, ce que les clients obtiennent, une preuve, le contact.",
+        "rythme": "Posé.",
+        "look": "Les couleurs du site.",
+        "fin": "Le contact : site, mail ou téléphone."
+      }
+    },
+    "retouches": [
+      {
+        "fr": "Scène 6 : le nom de l’auteur de l’avis, présent sur le site mais oublié par le storyboard, ajouté en une phrase (ms demande).",
+        "en": "Scene 6: the name of the review’s author, on the site but left out of the storyboard, added in one sentence (ms demande)."
+      }
+    ],
+    "preuve": {
+      "modele": "entreprise",
+      "format": "16:9",
+      "source": {
+        "type": "site",
+        "url": "https://morain.fr"
+      },
+      "totalSecondes": 112.8,
+      "essais": {
+        "storyboard": 1,
+        "libre": 0,
+        "retouches": 1,
+        "appels": 2
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.2782,
+      "dureeFilm": 38.1,
+      "secondesDeCalcul": null,
+      "retouches": [
+        "Scène 6 : le nom de l’auteur de l’avis, présent sur le site mais oublié par le storyboard, ajouté en une phrase (ms demande)."
+      ],
+      "statut": "retouche",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "étude et storyboard",
+          "secondes": 31.3,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 34.4,
+          "code": 0
+        },
+        {
+          "etape": "retouche",
+          "secondes": 12.1,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 35,
+          "code": 0
+        }
+      ]
+    }
+  },
+  {
+    "slug": "temoignage-atelier",
+    "titre": "Atelier Vasseur",
+    "fictive": true,
+    "montre": {
+      "fr": "Un témoignage en 4:5 parti d’un brief de quelques lignes, sans site : la charte bois et la police choisies d’après le sujet, la citation de la cliente mot pour mot, une scène libre où une bibliothèque se monte au trait, écrite en code par le modèle.",
+      "en": "A 4:5 testimonial from a few-line brief, no website: wood colours and typeface chosen from the subject, the customer’s quote word for word, and a custom scene where a bookcase is drawn shelf by shelf, written in code by the model."
+    },
+    "gabarit": {
+      "modele": "temoignage",
+      "format": "4:5",
+      "duree": "auto",
+      "source": "brief",
+      "brief": "Mettre en avant l’avis d’un client : qui il est, ce qu’il dit, le contact.",
+      "briefGuide": {
+        "histoire": "Le contexte en une phrase, la citation du client mot pour mot, une preuve, le contact.",
+        "rythme": "Posé, la citation reste assez longtemps pour être lue.",
+        "look": "Chaleureux et sobre.",
+        "fin": "Le site ou le téléphone."
+      }
+    },
+    "retouches": [
+      {
+        "fr": "Scène libre ajoutée en une phrase (ms libre --inserer) : c’est une demande, pas une correction.",
+        "en": "Custom scene added in one sentence (ms libre --inserer): a request, not a fix."
+      },
+      {
+        "fr": "Rendu refait après une correction du moteur : le grand guillemet de la citation mordait la première ligne avec la police Fraunces ; il est désormais dessiné.",
+        "en": "Rendered again after an engine fix: the large quotation mark overlapped the first line with the Fraunces typeface; it is now drawn."
+      }
+    ],
+    "preuve": {
+      "modele": "temoignage",
+      "format": "4:5",
+      "source": {
+        "type": "brief",
+        "fictive": true
+      },
+      "totalSecondes": 105.7,
+      "essais": {
+        "storyboard": 1,
+        "libre": 1,
+        "retouches": 0,
+        "appels": 4
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.5768,
+      "dureeFilm": 28.3,
+      "secondesDeCalcul": null,
+      "retouches": [
+        "Scène libre ajoutée en une phrase (ms libre --inserer) : c’est une demande, pas une correction.",
+        "Rendu refait après une correction du moteur : le grand guillemet de la citation mordait la première ligne avec la police Fraunces ; il est désormais dessiné."
+      ],
+      "statut": "retouche",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "storyboard depuis le brief",
+          "secondes": 27.9,
+          "code": 0
+        },
+        {
+          "etape": "scène libre",
+          "secondes": 36.1,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 19.4,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 22.3,
+          "code": 0
+        }
+      ]
+    }
+  },
+  {
+    "slug": "annonce-portes-ouvertes",
+    "titre": "Brasserie de la Fermette",
+    "fictive": true,
+    "montre": {
+      "fr": "Une annonce carrée partie d’un brief de quatre lignes : la date sur une page de calendrier écrite en code par le modèle, le programme de la journée, puis l’entrée libre et l’inscription. Toutes les données viennent du brief.",
+      "en": "A square announcement from a four-line brief: the date on a calendar page written in code by the model, the day’s programme, then free entry and sign-up. Every detail comes from the brief."
+    },
+    "gabarit": {
+      "modele": "annonce",
+      "format": "1:1",
+      "duree": "15",
+      "source": "brief",
+      "brief": "Annoncer un événement : ce qui se passe, quand, où, comment s’inscrire.",
+      "briefGuide": {
+        "histoire": "Ce qui se passe, la date, le lieu, l’inscription.",
+        "rythme": "Court et clair.",
+        "look": "",
+        "fin": "Comment s’inscrire ou réserver."
+      }
+    },
+    "retouches": [
+      {
+        "fr": "Accroche remplacée par une scène libre en une phrase (ms libre) : le premier jet ne montrait que du texte, petit dans le format carré, et coupait « 13 / mars ».",
+        "en": "Opening replaced by a custom scene in one sentence (ms libre): the first draft was only text, small in the square format, and split “13 / mars”."
+      }
+    ],
+    "preuve": {
+      "modele": "annonce",
+      "format": "1:1",
+      "source": {
+        "type": "brief",
+        "fictive": true
+      },
+      "totalSecondes": 99,
+      "essais": {
+        "storyboard": 2,
+        "libre": 1,
+        "retouches": 0,
+        "appels": 5
+      },
+      "coutReel": 0,
+      "coutEquivalentApi": 0.7375,
+      "dureeFilm": 18.6,
+      "secondesDeCalcul": null,
+      "retouches": [
+        "Accroche remplacée par une scène libre en une phrase (ms libre) : le premier jet ne montrait que du texte, petit dans le format carré, et coupait « 13 / mars »."
+      ],
+      "statut": "retouche",
+      "date": "2026-12-22",
+      "etapes": [
+        {
+          "etape": "storyboard depuis le brief",
+          "secondes": 32.4,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 12.9,
+          "code": 0
+        },
+        {
+          "etape": "scène libre",
+          "secondes": 40.1,
+          "code": 0
+        },
+        {
+          "etape": "rendu",
+          "secondes": 13.6,
+          "code": 0
+        }
+      ]
+    }
+  }
+]

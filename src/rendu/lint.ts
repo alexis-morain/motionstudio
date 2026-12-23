@@ -90,10 +90,7 @@ async function controler(serveUrl: string, f: Film, avecDelaiImage: typeof impor
   const { navigateur, chromiumOptions } = session;
   const lignes: string[] = [];
   try {
-    // Forfait gratuit (lot 1.3) : le contrôle voit le filigrane que le rendu posera (textes dessous, pastille lisible).
-    const { contexteDuMoteur } = await import("../forfait/moteur");
-    const { decisionForfait } = await import("../forfait/decision");
-    const inputProps = { ...propsDeRendu(f), filigrane: (await decisionForfait(contexteDuMoteur())).filigrane };
+    const inputProps = propsDeRendu(f);
     const composition = await session.avecPort((port) => selectComposition({ serveUrl, id: "film", inputProps, puppeteerInstance: navigateur, chromiumOptions, port }));
     for (const frame of images.flat()) {
       await avecDelaiImage(session.avecPort((port) => renderStill({

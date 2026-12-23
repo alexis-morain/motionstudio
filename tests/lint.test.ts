@@ -231,7 +231,7 @@ describe("intégration : rendu réel d'un film fixture", () => {
     expect(r.map((s) => s.erreur)).toEqual([undefined, undefined]);
     expect(r[0].defauts).toEqual([expect.objectContaining({ regle: "hors-cadre", cote: "droite" })]);
     expect(r[1].defauts).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 
   test("un premier point trop long est vu, même quand le dernier tient", async () => {
     const dossier = mkdtempSync(join(tmpdir(), "ms-lint-int-"));
@@ -244,7 +244,7 @@ describe("intégration : rendu réel d'un film fixture", () => {
     });
     const r = await lintFilm(dossier, f);
     expect(r[0].defauts).toEqual([expect.objectContaining({ regle: "hors-cadre", cote: "droite" })]);
-  }, 120_000);
+  }, 900_000);
 
   // Les barres passent en lignes quand les colonnes rendraient les étiquettes illisibles ; la courbe garde ses colonnes.
   test("une étiquette de graphique coupée au milieu d'un mot est vue ; des étiquettes longues passent en lignes", async () => {
@@ -261,7 +261,7 @@ describe("intégration : rendu réel d'un film fixture", () => {
     const r = await lintFilm(dossier, f);
     expect(r[0].defauts).toEqual([expect.objectContaining({ regle: "mot-coupe", mot: "Électroencéphalographies" })]);
     expect(r[1].defauts).toEqual([]);
-  }, 180_000);
+  }, 900_000);
 });
 
 describe("mot composé coupé à son trait d'union (suite du premier usage)", () => {
@@ -277,7 +277,7 @@ describe("mot composé coupé à son trait d'union (suite du premier usage)", ()
     const r = await lintFilm(dossier, f);
     expect(r[0].defauts).toEqual([expect.objectContaining({ regle: "mot-coupe", mot: expect.stringContaining("Prendre-rendez-vous") })]);
     expect(r[1].defauts.filter((d) => d.regle === "mot-coupe")).toEqual([]);
-  }, 180_000);
+  }, 900_000);
 });
 
 describe("pastille des sous-titres sur une boîte de contenu (retour du checker, 9:16)", () => {
@@ -316,7 +316,7 @@ export default function Scene({ duree, props }: { duree: number; props: { titre:
     });
     const r = await lintFilm(dossier, f);
     expect(r[0].defauts).toContainEqual(expect.objectContaining({ regle: "sous-titres", texte: expect.stringContaining("Avis indépendant") }));
-  }, 180_000);
+  }, 900_000);
 });
 
 describe("message renvoyé au modèle", () => {

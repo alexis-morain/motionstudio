@@ -4,6 +4,7 @@
 //   rendu.studio.motionstudio.morain.fr   le cadre de rendu isolé (/rendu/), seul endroit où une scène s'exécute 'unsafe-eval'
 // La page du studio n'a JAMAIS 'unsafe-eval' ni script d'un autre site : onnxruntime (voix Piper, whisper) et son WASM
 // viennent de la page ('wasm-unsafe-eval' pour les compiler), les modèles de voix du service (même origine, /v1).
+import { CATALOGUE } from "../../../src/claude/fournisseurs";
 import { CHEMIN_CADRE, PAGE_CADRE, politiqueCadre } from "../../../src/libre/protocole-cadre";
 import { CHEMIN_RENDU_ISOLE, politiqueRenduIsole } from "../../../src/web/protocole-rendu";
 
@@ -12,6 +13,11 @@ export const HOTE_RENDU = `rendu.${HOTE_STUDIO}`;
 /** Fichiers de modèles de whisper (poids, pas du code) : hébergés par Remotion, lus par @remotion/whisper-webgpu. */
 export const HOTE_MODELES_WHISPER = "https://remotion.media";
 export const API_ANTHROPIC = "https://api.anthropic.com";
+// Fournisseurs appelables depuis la page (lot F3) : les origines du catalogue marquées `navigateur` (CORS vérifié), dont
+// Anthropic, et les deux serveurs locaux d'usage courant (Ollama, LM Studio) sur leurs ports habituels. Pas de « serveur
+// compatible » : adresse libre, donc dans l'app de bureau seulement. Le reste de la politique ne change pas.
+export const ORIGINES_LOCALES = ["http://localhost:11434", "http://127.0.0.1:11434", "http://localhost:1234", "http://127.0.0.1:1234"];
+export const ORIGINES_FOURNISSEURS: string[] = [...new Set(CATALOGUE.filter((f) => f.navigateur && !f.local && f.urlBase).map((f) => new URL(f.urlBase!).origin))];
 
 export function politiqueStudio(hoteRendu = HOTE_RENDU): string {
   return [
@@ -21,8 +27,9 @@ export function politiqueStudio(hoteRendu = HOTE_RENDU): string {
     "img-src 'self' blob: data:",
     "media-src 'self' blob: data:",
     "font-src 'self' data:",
-    // Le service (/v1, même origine par le relais), Anthropic pour la clé du client (jamais ailleurs), les poids de whisper.
-    `connect-src 'self' ${API_ANTHROPIC} ${HOTE_MODELES_WHISPER} blob: data:`,
+    // Le service (/v1, même origine par le relais), les fournisseurs du catalogue pour la clé du client (chaque clé liée à
+    // son origine par le coffre), les modèles locaux, les poids de whisper.
+    `connect-src 'self' ${[...new Set([API_ANTHROPIC, ...ORIGINES_FOURNISSEURS])].join(" ")} ${ORIGINES_LOCALES.join(" ")} ${HOTE_MODELES_WHISPER} blob: data:`,
     "worker-src 'self' blob:",
     // Cadre de rendu (autre origine), cadre d'aperçu des scènes libres (/bac-a-sable/), et « Montrer la page » : une page
     // https d'un autre site, dans une iframe sandbox sans accès au studio (src/web/enregistreur.ts).

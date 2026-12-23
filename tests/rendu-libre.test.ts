@@ -41,7 +41,8 @@ describe("rendu libre (mode public, sans compte)", () => {
     const r = rendre(d, ["--qualite", "1080p"], { MS_JETON_FORFAIT: "ms1.faux.faux", MS_FORFAIT_CLE_PUBLIQUE: "A".repeat(43) });
     expect(r.ok, r.sortie.slice(-1500)).toBe(true);
     expect(r.sortie).not.toMatch(/filigrane incrusté/);
-    expect(r.fiche).toMatchObject({ qualite: "1080p", forfait: { filigrane: false }, problemes: [] });
+    expect(r.fiche).toMatchObject({ qualite: "1080p", problemes: [] });
+    expect(r.fiche.forfait).toBeUndefined();
     const c = encreDuCoin(join(d, "film.mp4"), 1.2);
     expect([c.largeur, c.hauteur]).toEqual([1920, 1080]);
     expect(c.encre).toBeLessThan(0.01);
@@ -53,7 +54,8 @@ describe("rendu libre (mode public, sans compte)", () => {
     writeFileSync(join(d, "storyboard.json"), JSON.stringify({ ...sb, format: "1:1" }));
     const r = rendre(d, ["--moteur", "web", "--qualite", "1080p"]);
     expect(r.ok, r.sortie.slice(-1500)).toBe(true);
-    expect(r.fiche).toMatchObject({ moteur: "web", qualite: "1080p", forfait: { filigrane: false }, problemes: [] });
+    expect(r.fiche).toMatchObject({ moteur: "web", qualite: "1080p", problemes: [] });
+    expect(r.fiche.forfait).toBeUndefined();
     const c = encreDuCoin(join(d, "film.mp4"), 1.2);
     expect([c.largeur, c.hauteur]).toEqual([1080, 1080]);
     expect(c.encre).toBeLessThan(0.01);

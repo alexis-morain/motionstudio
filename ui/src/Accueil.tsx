@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { api, type Modele, type Resume } from "./api";
 import { IconeCopie, IconeCorbeille, IconePlus } from "./icones";
 import { ilYa, message, travail, tx } from "./i18n";
+import { Bienvenue } from "./Bienvenue";
+import { ExempleVedette } from "./exemples/ExempleVedette";
+import { noterPremierLancement } from "./Visite";
 
 // Lot W3 : un projet arrive par un zip exporté (app de bureau, studio web, autre machine).
 function Importer({ agir }: { agir: (f: () => Promise<unknown>) => Promise<void> }) {
@@ -37,7 +40,8 @@ function Lanceur() {
   );
 }
 
-export function Accueil({ films, rafraichir, lanceur, sansEntete }: { films: Resume[]; rafraichir: () => void; lanceur?: boolean; sansEntete?: boolean }) {
+// `charge` : la liste des films est arrivée (l'accueil sans film ne s'affiche pas pendant le chargement).
+export function Accueil({ films, rafraichir, lanceur, sansEntete, charge = true }: { films: Resume[]; rafraichir: () => void; lanceur?: boolean; sansEntete?: boolean; charge?: boolean }) {
   const t = tx();
   const [onglet, setOnglet] = useState<"recents" | "modeles">("recents");
   const [erreur, setErreur] = useState("");
@@ -45,11 +49,15 @@ export function Accueil({ films, rafraichir, lanceur, sansEntete }: { films: Res
     setErreur("");
     try { await f(); rafraichir(); } catch (e) { setErreur(message((e as Error).message)); }
   };
+  // Premier lancement (prise en main) : l'accueil explique d'abord le studio, le lanceur vient ensuite.
+  const premier = !!lanceur && charge && films.length === 0;
+  useEffect(() => { if (premier) noterPremierLancement(); }, [premier]);
   return (
     <div className={sansEntete ? undefined : "accueil"}>
+      {premier ? <Bienvenue vedette={<ExempleVedette />} /> : null}
       {sansEntete ? null : lanceur ? (
         <>
-          <h1 className="titre-accueil">{t.accueil.titre}</h1>
+          {premier ? <h2 className="titre-accueil second">{t.accueil.titre}</h2> : <h1 className="titre-accueil">{t.accueil.titre}</h1>}
           <Lanceur />
           <nav className="onglets-accueil" role="tablist">
             <button role="tab" aria-selected={onglet === "recents"} className={onglet === "recents" ? "actif" : ""} onClick={() => setOnglet("recents")}>{t.accueil.recents}</button>
@@ -66,7 +74,7 @@ export function Accueil({ films, rafraichir, lanceur, sansEntete }: { films: Res
       {onglet === "modeles" ? <Modeles /> : null}
       <div className="rangee"><Importer agir={agir} /></div>
       {erreur ? <p className="erreur">{erreur}</p> : null}
-      {onglet === "modeles" ? null : films.length === 0 ? (
+      {onglet === "modeles" || premier || !charge ? null : films.length === 0 ? (
         <div className="vide-accueil">
           <h2>{t.accueil.premierTitre}</h2>
           <p>{t.accueil.premierTexte}</p>

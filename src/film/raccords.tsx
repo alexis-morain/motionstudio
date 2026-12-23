@@ -7,7 +7,9 @@ import { evaluer, pentesAuxBords, type Bezier } from "./raccord";
 import type { Transition } from "./schema";
 
 export type DirectionRaccord = Exclude<Transition, "rideau" | "glissement">;
-type Props = { direction: DirectionRaccord; fond: string };
+// `fondSortant` : ce qui se voit derrière la scène qui part, `fondEntrant` derrière celle qui arrive (temps-fort.ts : le
+// fond de l'autre scène, pour qu'une coupe d'un fond clair à un fond fort ne change la couleur de nulle part où rien ne bouge).
+type Props = { direction: DirectionRaccord; fondSortant: string; fondEntrant: string };
 
 // Part du cadre parcourue par chaque scène ; zooms en échelle (sortie, entrée).
 const COURSE = 0.5;
@@ -26,8 +28,9 @@ function courbes(direction: DirectionRaccord): { sortie: Bezier; entree: Bezier;
 
 const Raccord = ({ children, presentationDirection, presentationProgress: p, passedProps }: TransitionPresentationComponentProps<Props>) => {
   const { width, height } = useVideoConfig();
-  const { direction, fond } = passedProps;
+  const { direction } = passedProps;
   const sortante = presentationDirection === "exiting";
+  const fond = sortante ? passedProps.fondSortant : passedProps.fondEntrant;
   // Hors de sa transition (une scène est enveloppée par sa transition d'entrée et par celle de sortie), la scène
   // s'affiche telle quelle : aucun fond peint qui cacherait la scène voisine.
   if (p <= 0 && sortante) return <AbsoluteFill>{children}</AbsoluteFill>;

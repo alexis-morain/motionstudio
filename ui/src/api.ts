@@ -1,4 +1,5 @@
 import type { Film } from "../../src/film/schema";
+import type { EtatPlafond } from "../../src/claude/plafond";
 import { estWeb } from "./web";
 import { langue } from "./i18n";
 
@@ -22,6 +23,7 @@ export type Detail = Resume & {
   generes: Record<string, { type: "image" | "plan"; fichiers: string[]; prompt: string; date: string }>;
   coutImages: number;
   coutTotal: Record<string, number>;
+  plafondModele: EtatPlafond;
   versions: { n: number; date: string; format?: string; qualite?: string; secondesDeCalcul?: string; images?: number }[];
   dateStoryboard: number;
   reference: null | { video: string; fiche: string };
@@ -42,8 +44,9 @@ export type MarqueResume = { slug: string; nom: string; accent: string; fond: st
 export type EntreeBiblio = { slug: string; resume: string; valide: boolean; duree: [number, number]; formats: string[]; emplacements: { chemin: string; type: string; max?: number }[]; origine?: string };
 export type MarqueComplete = { nom: string; charte: { fond: string; texte: string; accent: string; palette?: string[] }; logo?: string | null; ton?: string; faits: { texte: string; source: string; date: string }[]; voix?: { moteur: string; voix: string } | null };
 export type Media = { film: string; type: string; chemin: string; date: number };
-export type Couts = { films: { film: string; total: Record<string, number>; claude?: Record<string, number> }[]; mois: { mois: string; total: Record<string, number> }[] };
-export type Reglages = { version: string; outils: Record<string, boolean>; elevenlabs: boolean; service: boolean; claude: { pret: boolean; branche: string }; plafonds: Record<string, { max: number; devise: string }>; mcp: string; dossiers: Record<string, string> };
+// coutInconnu : un prix manque pour un modèle utilisé ; le total est alors un minimum.
+export type Couts = { films: { film: string; total: Record<string, number>; claude?: Record<string, number>; coutInconnu?: boolean }[]; mois: { mois: string; total: Record<string, number>; coutInconnu?: boolean }[] };
+export type Reglages = { version: string; outils: Record<string, boolean>; elevenlabs: boolean; service: boolean; claude: { pret: boolean; branche: string; fournisseur?: string; modeles?: { standard?: string; fort?: string }; avertissementLibre?: "local" | "inconnu" }; plafonds: Record<string, { max: number; devise: string }>; mcp: string; dossiers: Record<string, string> };
 export type Voix = { mac: { nom: string; langue: string }[]; elevenlabs: { id: string; nom: string }[]; gratuite?: boolean; service?: boolean; defaut?: { moteur: string; voix: string } };
 
 // Jeton de l'API, posé par le serveur dans la page à chaque lancement (lot 0.4) : exigé sur /api.
@@ -132,6 +135,8 @@ export const api = {
   garderBibliotheque: (nom: string, position: number) => appel(`/api/films/${nom}/scenes/${position}/bibliotheque`, json("POST", {})),
   demander: (nom: string, position: number, texte: string) => (estWeb() ? import("./claude-web").then((m) => m.demandeWeb(nom, position, texte))
     : appel(`/api/films/${nom}/scenes/${position}/demande`, json("POST", { texte }))),
+  // Plafond de dépense du modèle pour ce film, en dollars ; null : celui par défaut.
+  reglerPlafond: (nom: string, plafond: number | null) => appel(`/api/films/${nom}/plafond`, json("PUT", { plafond })),
   annuler: (nom: string) => appel<{ message: string }>(`/api/films/${nom}/annuler`, json("POST", {})),
   doubler: (nom: string, langue: string) => (estWeb() ? import("./claude-web").then((m) => m.doublerWeb(nom, langue))
     : appel<{ nom: string }>(`/api/films/${nom}/doubler`, json("POST", { langue }))),

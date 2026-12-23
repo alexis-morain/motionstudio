@@ -31,13 +31,15 @@ const RAISONS: Record<string, RegExp> = {
   "boucle-infinie": /(n.a pas fini en|aucune image rendue depuis) \d+ s.*boucle infinie/,
 };
 
-const DELAI = "6";
+// Délai par image : court pour la seule scène qui boucle exprès, celui du moteur (60 s) pour les autres. À 6 s pour toutes,
+// un Mac très chargé (charge 480, 23/12) arrêtait la scène avant que sa vraie raison soit lue.
+const delaiDe = (nom: string) => { process.env.MS_DELAI_IMAGE = nom === "boucle-infinie" ? "6" : "60"; };
 let cible: ReturnType<typeof ouvrirCible>;
 let ancienDelai: string | undefined;
 beforeAll(() => {
   cible = ouvrirCible();
   ancienDelai = process.env.MS_DELAI_IMAGE;
-  process.env.MS_DELAI_IMAGE = DELAI;
+  delaiDe("");
 });
 afterAll(() => {
   cible.fermer();
@@ -60,18 +62,20 @@ describe("aperçu d'une scène piégée (renderStill)", () => {
 
   for (const nom of Object.keys(RAISONS)) {
     test(nom, async () => {
+      delaiDe(nom);
       const i = film.scenes.findIndex((s) => s.type === "libre" && s.fichier === `libres/${nom}.tsx`);
       const r = await apercuScene(dossier, film, i, { formats: ["16:9"], parts: [0.5], sortie: join(dossier, "apercu"), prefixe: nom });
       expect(r.erreurs.join(" | ")).toMatch(RAISONS[nom]);
       expect(r.erreurs.join(" | ")).not.toContain("ÉVASION");
       expect(cible.recues).toEqual([]);
-    }, 60_000);
+    }, 900_000);
   }
 });
 
 describe("rendu d'un film avec une scène piégée (renderMedia)", () => {
   for (const nom of Object.keys(RAISONS)) {
     test(nom, async () => {
+      delaiDe(nom);
       const dossier = filmPiege([nom], cible.adresse);
       const ok = await rendreFilm(dossier);
       const fiche = JSON.parse(readFileSync(join(dossier, "rendu.json"), "utf8"));
@@ -79,7 +83,7 @@ describe("rendu d'un film avec une scène piégée (renderMedia)", () => {
       expect(fiche.problemes.join(" | ")).toMatch(RAISONS[nom]);
       expect(fiche.problemes.join(" | ")).not.toContain("ÉVASION");
       expect(cible.recues).toEqual([]);
-    }, 120_000);
+    }, 900_000);
   }
 });
 
@@ -121,5 +125,5 @@ export default function Scene({ duree, props }: { duree: number; props: { titre:
     expect(promptLibre(recus[2])).toContain("bloqué par le bac à sable");
     expect(promptLibre(recus[2])).toContain("constructeur de fonction interdit");
     expect(cible.recues).toEqual([]);
-  }, 180_000);
+  }, 900_000);
 });

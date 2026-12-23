@@ -8,7 +8,7 @@ import "./sans-navigation";
 import "./sans-stockage";
 import { lireVersRendu, type DuRendu } from "../../src/web/protocole-rendu";
 import { versionPublique } from "../../src/forfait/cle";
-import { armerEnvoi, controleDepuisSource, envoyer, imageDeReference, imagesDepuisSource, rendreDepuisSource, rendrePourLeServeur, type BilanPage, type DemandeRendu, type QualiteWeb } from "../../src/web/page-rendu";
+import { armerEnvoi, controleDepuisSource, envoyer, imagesDepuisSource, rendreDepuisSource, rendrePourLeServeur, type BilanPage, type DemandeRendu, type QualiteWeb } from "../../src/web/page-rendu";
 
 declare global { interface Window { msRendu: { rendre: (d: DemandeRendu) => Promise<BilanPage> } } }
 
@@ -21,27 +21,16 @@ const q = new URLSearchParams(location.search);
 const o = location.origin;
 // Page pilotée par le CLI (quatrième retour du checker) : le jeton d'envoi est pris au serveur local avant toute scène
 // et gardé dans le module (src/web/page-rendu.ts) ; `msRendu` n'apparaît qu'ensuite.
-if (!q.get("isole") && !q.get("reference")) {
+if (!q.get("isole")) {
   armerEnvoi(o).then(() => {
     window.msRendu = { rendre: rendrePourLeServeur };
     if (q.get("auto")) {
       document.title = "Motion Studio : rendu en cours";
-      rendrePourLeServeur({ film: `${o}/film`, bruitages: `${o}/bruitages`, sortie: `${o}/sortie`, progression: `${o}/progression`, qualite: (q.get("qualite") ?? "1080p") as QualiteWeb, durcir: q.get("durcir") === "1" })
+      rendrePourLeServeur({ film: `${o}/film`, bruitages: `${o}/bruitages`, sortie: `${o}/sortie`, progression: `${o}/progression`, qualite: (q.get("qualite") ?? "1080p") as QualiteWeb })
         .then((b) => envoyer(`${o}/bilan`, JSON.stringify(b)))
         .finally(() => { document.title = "Motion Studio : rendu fini"; });
     }
   }).catch((e) => { document.title = `Motion Studio : ${String(e)}`; });
-}
-
-// Page de référence du filigrane (CLI) : ouverte seule, dans un autre navigateur, sans scène ; dessine la pastille et
-// l'envoie avec le jeton de référence, donné une fois par le serveur local, avant le rendu.
-if (q.get("reference")) {
-  fetch(`${o}/jeton-reference`).then((r) => r.text()).then(async (jeton) => {
-    const cible = `${o}/filigrane?jeton=${encodeURIComponent(jeton)}`;
-    try { await fetch(cible, { method: "POST", body: await imageDeReference(`${o}/film`, (q.get("qualite") ?? "1080p") as QualiteWeb) }); }
-    catch (e) { await fetch(`${cible}&erreur=${encodeURIComponent(String(e))}`, { method: "POST" }); }
-    finally { document.title = "Motion Studio : rendu fini"; } // l'app ferme sa fenêtre à ce titre
-  });
 }
 
 if (q.get("isole")) {
@@ -77,7 +66,7 @@ if (q.get("isole")) {
       const blobs = new Map(Object.entries(d.fichiers).map(([c, b]) => [c, new Blob([b])]));
       try {
         dire({ ms: "progres", etape: "contrôle", progression: 0 });
-        const r = await controleDepuisSource({ texte: async (c) => d.textes[c] ?? null, blob: async (c) => blobs.get(c) ?? null }, { filigrane: d.filigrane, onProgress: (progression) => dire({ ms: "progres", etape: "contrôle", progression }) });
+        const r = await controleDepuisSource({ texte: async (c) => d.textes[c] ?? null, blob: async (c) => blobs.get(c) ?? null }, { onProgress: (progression) => dire({ ms: "progres", etape: "contrôle", progression }) });
         dire({ ms: "controle", jeton: d.jeton, mesures: r.mesures, erreurs: r.erreurs, ignorees: r.ignorees });
       } catch (x) {
         dire({ ms: "erreur", erreur: String((x as Error)?.message ?? x) });
@@ -89,7 +78,7 @@ if (q.get("isole")) {
     const sons = Object.fromEntries(Object.entries(d.bruitages).map(([f, b]) => [f, URL.createObjectURL(new Blob([b], { type: "audio/wav" }))]));
     try {
       const r = await rendreDepuisSource({ texte: async (c) => d.textes[c] ?? null, blob: async (c) => blobs.get(c) ?? null }, {
-        qualite: d.qualite, captureHtml: d.captureHtml, durcir: d.durcir, catalogue: d.catalogue, lint: { filigrane: d.durcir === true },
+        qualite: d.qualite, captureHtml: d.captureHtml, catalogue: d.catalogue, lint: true,
         bruitage: (f) => { const u = sons[f]; if (!u) throw new Error(`bruitage absent : « ${f} »`); return u; },
         onEtape: (etape) => dire({ ms: "progres", etape, progression: 0 }),
         onProgress: (progression) => dire({ ms: "progres", etape: "rendu", progression }),

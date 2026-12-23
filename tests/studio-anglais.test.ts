@@ -92,7 +92,7 @@ async function parcourir(page: Page, base: string, local: boolean) {
   await page.goto(`${base}#/nouveau`);
   await page.waitForSelector("text=Starting point");
   await page.click("text=Guided brief");
-  await page.click("text=Claude writes a spoken line for each scene");
+  await page.click("text=The AI model writes a spoken line for each scene");
   await voir("nouveau film");
 
   for (const r of ["films", "bibliotheque", "marques", "medias", "reglages/general", "reglages/voix", "reglages/generation", "reglages/integrations", "reglages/couts", "reglages/stockage", "reglages/a-propos", ...(local ? [] : ["reglages/claude"])]) {
@@ -110,7 +110,7 @@ async function parcourir(page: Page, base: string, local: boolean) {
   await voir("studio, scène 2");
   await page.click(".bloc-scene:nth-child(4) .bloc-corps");
   await voir("studio, scène étapes");
-  await page.click("button:has-text('Rewrite with Claude')");
+  await page.click("button:has-text('Rewrite with AI')");
   await voir("studio, réécrire");
   for (const onglet of ["Style", "Audio", "Media", "Export"]) {
     await page.click(`.onglets button:has-text('${onglet}')`);

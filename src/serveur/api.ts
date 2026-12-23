@@ -13,6 +13,9 @@ import { fichiersManquants, preparerFilm, sansCodes } from "../rendu/preparer";
 import { storyboardMarkdown } from "../storyboard/generer";
 import { annulerDerniere, demandeGlobale } from "../storyboard/demande";
 import { formeDOnde } from "../rendu/forme";
+import { etatPlafond, reglerPlafond } from "../claude/plafond";
+import { lireCouts } from "../couts";
+import { coutsDeCopie } from "../couts-commun";
 import { listerVersions, revenirAVersion } from "../rendu/versions";
 import { coutsDesFilms, mediasDesFilms, reglages as reglagesStudio } from "./listes";
 import { empreinteFilm, messagesLint } from "../rendu/lint";
@@ -141,6 +144,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
     return r;
   }
 
+  const lireTexte = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : null);
   function detail(nom: string) {
     const d = dossier(nom);
     const etude = lireJson(join(d, "etude.json"));
@@ -159,6 +163,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       dateStoryboard: existsSync(join(d, "storyboard.json")) ? statSync(join(d, "storyboard.json")).mtimeMs : 0,
       coutTotal: (lireJson(join(d, "couts.json"))?.postes ?? []).reduce((t: Record<string, number>, p: { cout: number; devise: string }) => ({ ...t, [p.devise]: Math.round(((t[p.devise] ?? 0) + p.cout) * 1000) / 1000 }), {}),
       coutImages: (lireJson(join(d, "couts.json"))?.postes ?? []).filter((p: { poste: string }) => p.poste === "images").reduce((t: number, p: { cout: number }) => t + p.cout, 0),
+      plafondModele: etatPlafond(lireTexte(join(d, "projet.json")), lireCouts(d), process.env.MS_PLAFOND_FILM),
       historique: existsSync(join(d, "historique")) ? readdirSync(join(d, "historique")).filter((f) => f.endsWith(".json")).length : 0,
       storyboardMd: existsSync(join(d, "STORYBOARD.md")) ? readFileSync(join(d, "STORYBOARD.md"), "utf8") : "",
       rendu: lireFicheRendu(join(d, "rendu.json")),
@@ -239,7 +244,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
           return repondre({ fichiers: mediasDesFilms(racine), musiques: lireMusiques(), bruitages });
         }
         if (morceaux[1] === "couts" && methode === "GET") return repondre(coutsDesFilms(racine));
-        if (morceaux[1] === "reglages" && methode === "GET") return repondre(reglagesStudio(RACINE));
+        if (morceaux[1] === "reglages" && methode === "GET") return repondre(await reglagesStudio(RACINE));
         if (morceaux[1] === "marques" && morceaux[2] && morceaux.length === 3) {
           const m = await import("../marques/marque");
           try {
@@ -362,8 +367,22 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
           if (action === "dupliquer" && methode === "POST") {
             let copie = `${nom}-copie`.slice(0, 80);
             for (let i = 2; existsSync(dossier(copie)); i++) copie = `${nom}-copie-${i}`.slice(0, 80);
-            cpSync(d, dossier(copie), { recursive: true, filter: (f) => !/travail\.log$|rendu\.(debut|log)$/.test(f) });
+            cpSync(d, dossier(copie), { recursive: true, filter: (f) => !/travail\.log$|rendu\.(debut|log)$|[\\/]\.couts[.-]/.test(f) });
+            // Même règle que `ms copier` : les dépenses de l'original ne sont pas recomptées, le plafond réglé reste.
+            if (existsSync(join(d, "couts.json"))) writeFileSync(join(dossier(copie), "couts.json"), JSON.stringify(coutsDeCopie(lireCouts(d), nom), null, 2));
             return repondre({ nom: copie }, 201);
+          }
+
+          // Plafond de dépense du modèle, pour ce film (null : celui par défaut) ; relu par le moteur avant chaque appel,
+          // donc aussi pendant un travail : écrit à côté puis renommé, jamais lu à moitié.
+          if (action === "plafond" && methode === "PUT") {
+            const { plafond } = await requete.json() as { plafond?: unknown };
+            const f = join(d, "projet.json");
+            let texte: string;
+            try { texte = reglerPlafond(lireTexte(f), plafond); } catch (e) { return erreur((e as Error).message); }
+            writeFileSync(`${f}.tmp`, texte);
+            renameSync(`${f}.tmp`, f);
+            return repondre({ ok: true });
           }
 
           if (action === "fichiers" && methode === "POST") {

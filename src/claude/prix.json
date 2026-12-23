@@ -5,6 +5,8 @@
   "unite": "dollars par million de jetons",
   "note": "API Messages d'Anthropic, routage global (sans inference_geo), sans traitement par lot. Cache : écriture 5 minutes. À relire chez Anthropic avant chaque changement de modèle ; un modèle absent fait échouer le calcul plutôt que de compter 0. Paliers : la page de prix n'en donne que pour Haiku 5.5 (prompt de plus de 100 000 jetons, cache compris : toute la requête au prix du palier) ; les modèles 4.6 et suivants (sauf Haiku 5.5) gardent le prix standard jusqu'à 1 million de jetons.",
   "alias": {
+    "standard": "claude-sonnet-5-5",
+    "fort": "claude-opus-5-5",
     "sonnet": "claude-sonnet-5-5",
     "opus": "claude-opus-5-5"
   },

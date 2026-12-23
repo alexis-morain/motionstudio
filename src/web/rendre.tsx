@@ -11,14 +11,12 @@ import { filmAvecSon } from "../film/preparation";
 import { dimensions, dureeFilmImages, FPS, type Film as TFilm } from "../film/schema";
 import { corrigerPlageCouleur, type Correction } from "./couleur";
 import { mettreAuNiveauMp4, type BilanSon } from "./son";
-import { gelerIntrinseques } from "../film/filigrane-dessin";
-import { verrouillerConstructeurs } from "../libre/compilateur";
 import { controlesParScene } from "../film/mise-en-page";
 
 // Sonde de mise en page (src/film/lint.tsx, finitions web) : montée dans le film quand `lint` est donné ; elle écrit ses
 // mesures dans la console (« MS_LINT: »), que l'appelant relève (src/web/page-rendu.ts). `images` : celles à mesurer
-// (par défaut les images de contrôle de chaque scène) ; `filigrane` : zone du filigrane du forfait gratuit à garder libre.
-export type SondeWeb = { images?: number[]; filigrane?: boolean };
+// (par défaut les images de contrôle de chaque scène).
+export type SondeWeb = { images?: number[] };
 
 export type OptionsRenduWeb = {
   film: TFilm;
@@ -33,8 +31,6 @@ export type OptionsRenduWeb = {
   transparent?: boolean;
   echelle?: number;
   lint?: SondeWeb;
-  // Compte gratuit (lot 1.3) : intrinsèques gelés avant les scènes ; le filigrane, lui, est posé après coup ailleurs.
-  durcir?: boolean;
   sansNiveau?: boolean;
   onProgress?: (progression: number) => void;
   onEtape?: (etape: "rendu" | "son" | "couleur" | "fini") => void;
@@ -46,7 +42,7 @@ export type RenduWeb = { blob: Blob; son: BilanSon | null; couleur: Correction |
 function composition(o: Pick<OptionsRenduWeb, "film" | "resoudre" | "bruitage" | "pistesBruitages" | "captureHtml" | "transparent" | "lint">) {
   const { largeur, hauteur } = dimensions(o.film.format);
   const props = { ...o.film, moteur: "web" as const, lint: !!o.lint, pistesBruitages: o.pistesBruitages, captureHtml: o.captureHtml === true, transparent: o.transparent === true,
-    ...(o.lint?.images ? { imagesLint: o.lint.images } : {}), filigrane: o.lint?.filigrane === true };
+    ...(o.lint?.images ? { imagesLint: o.lint.images } : {}) };
   const Composant: FC<Record<string, unknown>> = (p) => (
     <MediaContexte.Provider value={o.resoudre}>
       <BruitagesContexte.Provider value={o.bruitage ?? ((f) => `bruitages/${f}`)}>
@@ -78,10 +74,10 @@ export async function imagesFixesWeb(o: { film: TFilm; resoudre: (chemin: string
  * Contrôle de mise en page (finitions web) : chaque image de contrôle (controlesParScene) montée et mesurée par la sonde,
  * sans encodage. Les mesures partent dans la console ; l'appelant les relève. Rend les images contrôlées, par scène.
  */
-export async function controleWeb(o: { film: TFilm; resoudre: (chemin: string) => string; filigrane?: boolean; signal?: AbortSignal; onProgress?: (p: number) => void }): Promise<number[][]> {
+export async function controleWeb(o: { film: TFilm; resoudre: (chemin: string) => string; signal?: AbortSignal; onProgress?: (p: number) => void }): Promise<number[][]> {
   const parScene = controlesParScene(o.film);
   const images = parScene.flat();
-  const { props, largeur, hauteur, Composant } = composition({ ...o, lint: { images, filigrane: o.filigrane } });
+  const { props, largeur, hauteur, Composant } = composition({ ...o, lint: { images } });
   for (const [k, frame] of images.entries()) {
     o.onProgress?.(k / images.length);
     await renderStillOnWeb({
@@ -95,10 +91,6 @@ export async function controleWeb(o: { film: TFilm; resoudre: (chemin: string) =
 export async function rendreFilmWeb(o: OptionsRenduWeb): Promise<RenduWeb> {
   const { props, largeur, hauteur, Composant } = composition(o);
   const conteneur = o.conteneur ?? "mp4";
-  // Page d'un compte gratuit (quatrième retour du checker) : le filigrane n'est plus posé ici (il l'est après coup, hors
-  // de la page des scènes : ffmpeg côté Bun, ou la page du studio) ; la page est seulement durcie, intrinsèques gelés
-  // avant que les scènes ne se compilent (elles le font au montage du film, pendant le rendu).
-  if (o.durcir) gelerIntrinseques(verrouillerConstructeurs);
   const t0 = performance.now();
   o.onEtape?.("rendu");
   const { getBlob } = await renderMediaOnWeb({

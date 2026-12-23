@@ -31,7 +31,7 @@ export function extraireJson(texte: string): unknown {
 // Longueur maximale d'une étiquette de graphique (schéma : ligne(24)).
 const ETIQUETTE_MAX = 24;
 
-export type EtudeDA = Pick<Etude, "palette" | "police" | "logo" | "captures" | "exemple"> & { sections?: Etude["sections"]; images?: Etude["images"]; logoFond?: string | null; charte?: Etude["charte"] };
+export type EtudeDA = Pick<Etude, "palette" | "police" | "logo" | "captures" | "exemple"> & { sections?: Etude["sections"]; images?: Etude["images"]; logoFond?: string | null; charte?: Etude["charte"]; sombre?: Etude["sombre"] };
 export type Reglages = { format?: Film["format"]; maquettes?: Film["maquettes"]; voixOff?: Film["voixOff"] };
 
 // `notes` : reçoit ce que l'assemblage a changé de lui-même (étiquettes de graphique abrégées).
@@ -81,7 +81,7 @@ export function assembler(etude: EtudeDA, sortie: unknown, reglages: Reglages = 
     }
     return s;
   });
-  return film.parse({ da: { ...etude.palette, ...(etude.charte ?? {}), police: etude.police, logo: etude.logo, logoFond: etude.logoFond ?? null }, scenes, ...reglages });
+  return film.parse({ da: { ...etude.palette, ...(etude.charte ?? {}), police: etude.police, logo: etude.logo, logoFond: etude.logoFond ?? null, ...(etude.sombre?.fond ? { sombre: etude.sombre } : {}) }, scenes, ...reglages });
 }
 
 export const MAX_LIBRES = 2;

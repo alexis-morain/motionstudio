@@ -4,6 +4,7 @@
 // clé dans le corps, par exemple collée dans un brief) est refusée avant de partir (plan 11.5, garde-cle.ts).
 import type { DonneesRoutes, Route } from "../prompts";
 import type { ImageJointe } from "./messages";
+import { niveauPourService } from "./niveaux";
 import { modeleDeLaRoute } from "./routes";
 import { ErreurClaude, type Claude, type ReponseClaude } from "./types";
 import { verifierSansCle } from "./garde-cle";
@@ -42,7 +43,7 @@ export function creerClaudeWorker(o: { url: string; jeton: string | (() => strin
       const jeton = typeof o.jeton === "function" ? o.jeton() : o.jeton;
       if (!jeton) throw new ErreurClaude("pas connecté à un service : le régler dans Réglages › Service", { definitive: true, code: "session" });
       const corps = JSON.stringify({
-        donnees: sansChemins(route, donnees), modele: modeleDeLaRoute(route, opt.modele),
+        donnees: sansChemins(route, donnees), modele: niveauPourService(modeleDeLaRoute(route, opt.modele)), // le service garde « sonnet » et « opus »
         images: o.images ? await o.images(route, donnees) : [], idempotence: opt.idempotence ?? (o.uuid ?? (() => crypto.randomUUID()))(),
       });
       const entetes = { "content-type": "application/json", authorization: `Bearer ${jeton}` };

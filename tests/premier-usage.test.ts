@@ -9,6 +9,8 @@ import { DEPOT_SOURCE, LICENCE } from "../src/libre";
 import * as claudeWeb from "../ui/src/claude-web";
 import { fr } from "../ui/src/i18n/fr";
 import { en } from "../ui/src/i18n/en";
+import siteFr from "../site/src/i18n/fr";
+import siteEn from "../site/src/i18n/en";
 
 describe("Claude utilisable ? (app et moteur)", () => {
   test("clé API : prêt seulement avec la clé saisie", () => {
@@ -55,7 +57,19 @@ const plat = (o: unknown, chemin = ""): [string, string][] => {
 describe("textes du studio : plus de forfait, abonnement, crédit monnaie, filigrane, invitation, bêta", () => {
   const MOTS = /forfait|abonnement|filigrane|invit|bêta|beta|gratuit : 720p|crédits? (offert|du service|motion)|subscription|watermark|invited|credits?\b/i;
   test.each([["fr", fr], ["en", en]] as const)("%s", (_l, t) => {
-    const trouves = plat(t).filter(([, v]) => MOTS.test(v)).map(([c, v]) => `${c} : ${v}`);
+    // Les abonnements du modèle d'IA (ChatGPT Plus ou Pro, Claude Pro ou Max) sont permis depuis le lot F3 : ils ne sont pas une offre MotionStudio.
+    const sansAbonnementIA = (v: string) => v.replace(/abonnement (ChatGPT|Claude)|(ChatGPT|Claude) subscription/gi, "");
+    const trouves = plat(t).filter(([, v]) => MOTS.test(sansAbonnementIA(v))).map(([c, v]) => `${c} : ${v}`);
+    expect(trouves).toEqual([]);
+  });
+});
+
+// F4 (23/12) : le studio et le site parlent du modèle de l'utilisateur, pas de Claude seul. « Claude » reste quand
+// c'est bien Claude (Claude Code, abonnement Claude, Anthropic dans une liste de fournisseurs).
+const CLAUDE_SEUL = /\b(ton|ta|your) Claude\b(?! (Code|or ChatGPT|subscription))|Claude utilisable|usable Claude|avec Claude\b(?! Code)|with Claude\b(?! Code)|par Claude\b(?! Code)|by Claude\b(?! Code)|Claude (écrit|writes|réécrit|rewrites|studies|étudie)/i;
+describe("textes : le modèle d'IA de l'utilisateur, pas « ton Claude »", () => {
+  test.each([["studio fr", fr], ["studio en", en], ["site fr", siteFr], ["site en", siteEn]] as const)("%s", (_l, t) => {
+    const trouves = plat(t).filter(([, v]) => CLAUDE_SEUL.test(v)).map(([c, v]) => `${c} : ${v}`);
     expect(trouves).toEqual([]);
   });
 });

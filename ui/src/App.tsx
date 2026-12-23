@@ -5,11 +5,14 @@ import { Bibliotheque } from "./pages/Bibliotheque";
 import { Marques } from "./pages/Marques";
 import { Medias } from "./pages/Medias";
 import { Reglages } from "./pages/Reglages";
+import { Exemples } from "./pages/Exemples";
 import { Accueil } from "./Accueil";
 import { api, type Musique, type Resume } from "./api";
 import { Nouveau } from "./Nouveau";
 import { Studio } from "./Studio";
 import { useLangue } from "./i18n";
+import { Aide } from "./pages/Aide";
+import { Visite } from "./Visite";
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -31,7 +34,8 @@ function Routes() {
   const route = useHash();
   const [films, setFilms] = useState<Resume[]>([]);
   const [musiques, setMusiques] = useState<Record<string, Musique>>({});
-  const rafraichir = useCallback(() => { api.films().then(setFilms).catch(() => {}); }, []);
+  const [charge, setCharge] = useState(false);
+  const rafraichir = useCallback(() => { api.films().then((f) => { setFilms(f); setCharge(true); }).catch(() => {}); }, []);
   useEffect(() => {
     rafraichir();
     api.musiques().then(setMusiques).catch(() => {});
@@ -43,13 +47,16 @@ function Routes() {
   const [chemin, requete = ""] = route.split("?");
   const [page, sous] = chemin.split("/");
   const params = new URLSearchParams(requete);
-  const dans = (x: ReactNode) => <Coque route={chemin}>{x}</Coque>;
+  // Guide du premier film (prise en main) : monté sur toutes les pages, il se montre là où son étape se joue.
+  const dans = (x: ReactNode) => <><Coque route={chemin}>{x}</Coque><Visite page={page} /></>;
+  if (page === "exemples") return dans(<Exemples />);
   if (page === "nouveau") return dans(<Nouveau cree={(n) => { rafraichir(); location.hash = `#/${n}`; }} depart={params} />);
   if (page === "films") return dans(<Films films={films} rafraichir={rafraichir} />);
   if (page === "bibliotheque") return dans(<Bibliotheque />);
   if (page === "marques") return dans(<Marques slug={sous} />);
   if (page === "medias") return dans(<Medias />);
   if (page === "reglages") return dans(<Reglages section={sous} />);
-  if (page) return <Studio key={page} nom={page} musiques={musiques} rafraichirListe={rafraichir} />;
-  return dans(<Accueil films={films} rafraichir={rafraichir} lanceur />);
+  if (page === "aide") return dans(<Aide />);
+  if (page) return <><Studio key={page} nom={page} musiques={musiques} rafraichirListe={rafraichir} /><Visite page={page} /></>;
+  return dans(<Accueil films={films} rafraichir={rafraichir} lanceur charge={charge} />);
 }

@@ -2,9 +2,11 @@
 // tout l'écran ; il a son propre retour vers les projets.
 import { useState, type ReactNode } from "react";
 import { tx } from "./i18n";
-import { IconeEtiquette, IconeFilm, IconeImage, IconeLivres, IconeMaison, IconeReglages } from "./icones";
+import { IconeEtiquette, IconeExemples, IconeFilm, IconeImage, IconeLivres, IconeMaison, IconeReglages } from "./icones";
+import { IconeAide } from "./AideBulle";
+import { ta } from "./i18n/aide";
 
-const ENTREES: [string, () => ReactNode][] = [["", IconeMaison], ["films", IconeFilm], ["bibliotheque", IconeLivres],
+const ENTREES: [string, () => ReactNode][] = [["", IconeMaison], ["exemples", IconeExemples], ["films", IconeFilm], ["bibliotheque", IconeLivres],
   ["marques", IconeEtiquette], ["medias", IconeImage], ["reglages", IconeReglages]];
 
 export function Coque({ route, children }: { route: string; children: ReactNode }) {
@@ -25,6 +27,10 @@ export function Coque({ route, children }: { route: string; children: ReactNode 
             </li>
           ); })}
         </ul>
+        {/* Prise en main : « Comment ça marche », en bas, au-dessus de Replier. */}
+        <a className="lien-aide" href="#/aide" aria-current={page === "aide" ? "page" : undefined} title={replie ? ta().page.lien : undefined}>
+          <span className="initiale" aria-hidden="true"><IconeAide /></span>{replie ? <span className="visuellement-cache">{ta().page.lien}</span> : <span>{ta().page.lien}</span>}
+        </a>
         <button type="button" className="lien replier" onClick={basculer} aria-expanded={!replie}>{replie ? "»" : t.coque.replier}</button>
       </nav>
       <main className="contenu-coque">{children}</main>

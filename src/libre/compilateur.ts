@@ -26,8 +26,8 @@ export const IDENTIFIANTS_REFUSES = [
   // proxy), WebAssembly, internes de Remotion (ils rendent des éléments du DOM), balise d'envoi.
   "ownerDocument", "defaultView", "getRootNode", "contentWindow", "contentDocument", "dangerouslySetInnerHTML", "innerHTML",
   "outerHTML", "insertAdjacentHTML", "srcdoc", "RTCPeerConnection", "WebAssembly", "Internals", "sendBeacon",
-  // Lot 1.3 (retour du checker) : feuilles de style globales, et l'image du rendu web (canevas, VideoFrame) où le
-  // filigrane du forfait gratuit est posé.
+  // Lot 1.3 (retour du checker) : feuilles de style globales, et l'image du rendu web (canevas, VideoFrame), gardées
+  // hors d'atteinte des scènes.
   "CSSStyleSheet", "adoptedStyleSheets", "styleSheets", "insertRule", "OffscreenCanvas", "OffscreenCanvasRenderingContext2D",
   "CanvasRenderingContext2D", "VideoFrame", "transferControlToOffscreen",
   // Retour du checker (8/12, scène « prototype-call ») : pas d'accès aux prototypes ni de redéfinition de propriétés.
@@ -108,7 +108,7 @@ export function verifier(code: string): Verification {
   if (/\[\s*(["'`])[^\]]*?\1\s*\+/.test(net) || /\[\s*`[^`\]]*\$\{/.test(net)) {
     erreurs.push("accès calculé par une chaîne assemblée interdit (écris la propriété en clair)");
   }
-  // Éléments du moteur (filigrane, pastille des sous-titres) : une scène ne les vise pas, ni par sélecteur ni par attribut.
+  // Éléments du moteur (pastille des sous-titres, sonde) : une scène ne les vise pas, ni par sélecteur ni par attribut.
   if (/data-ms/i.test(net)) erreurs.push("éléments du moteur (data-ms) hors d'atteinte des scènes");
   // Feuille de style globale (balise style) : elle viserait tout le film ; une scène se met en forme par style en ligne.
   if (/<\s*style[\s>]/i.test(net) || /createElement\s*\(\s*["'`]style["'`]/i.test(net)) erreurs.push("feuille de style globale interdite (balise style) : style en ligne seulement");

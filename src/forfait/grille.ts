@@ -5,8 +5,7 @@
 // PROVISOIRE : la grille est revue après la bêta (décision 9 du 8/12). Tout chiffre ci-dessous peut changer ; rien
 // d'autre dans le code ne doit recopier un prix, un nombre de crédits ou une limite : lire ce fichier.
 // Prix en euros HORS TAXES (Managed Payments ajoute la TVA du pays du client). Pas de frais cachés : prix affiché = prix HT.
-import { LIMITES_DECOUVERTE } from "./decision";
-import type { Limites } from "./limites";
+import { LIMITES_DECOUVERTE, type Limites } from "./limites";
 
 export const GRILLE_PROVISOIRE = true;
 export const GRILLE_DATE = "2026-12-15"; // dernière écriture de cette grille

@@ -4,3 +4,4 @@ captures/*.png
 node_modules/
 dist/
 .astro/
+public/medias/exemples/

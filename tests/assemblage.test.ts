@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { avecAssemblage, estDossierAssemblage, expliquerBlocage, libererAssemblages, pourLesTests } from "../src/rendu/assemblage";
+import { assemblageBloque, avecAssemblage, estDossierAssemblage, expliquerBlocage, libererAssemblages, pourLesTests } from "../src/rendu/assemblage";
 import { filmCourt } from "./aides/film-court";
 
 const RACINE = join(import.meta.dir, "..");
@@ -124,7 +124,7 @@ describe("de bout en bout (processus fils, dossier temporaire à lui)", () => {
     const restes = readdirSync(tmp).filter((n) => /^remotion-webpack-bundle-|^remotion-v\d/.test(n));
     expect(restes).toEqual([]);
     mkdirSync(tmp, { recursive: true });
-  }, 300_000);
+  }, 1_200_000);
 });
 
 // Suite complète du 9 au 13/12 : des assemblages bloqués 180 s sans rien dire de la cause. Le message nomme désormais
@@ -148,5 +148,17 @@ describe("assemblage bloqué : message qui dit pourquoi", () => {
     const m = expliquerBlocage(ps.split("\n").filter((l) => !/esbuild|ms\.ts/.test(l)).join("\n"), 100);
     expect(m).toContain("Aucun autre rendu ni série de tests sur la machine.");
     expect(m).toContain("Service esbuild de ce processus absent");
+  });
+});
+
+// 23/12 : sans cache, sur un Mac chargé, webpack calcule plus de 180 s à 91 % ; il était déclaré bloqué.
+describe("assemblage lent ou bloqué", () => {
+  test("après 180 s, un processus qui calcule encore continue ; un processus à l'arrêt est abandonné", () => {
+    expect(assemblageBloque(180_000, 40_000)).toBe(false);
+    expect(assemblageBloque(360_000, 10_000)).toBe(false);
+    expect(assemblageBloque(180_000, 500)).toBe(true);
+  });
+  test("au bout de 10 min, abandonné même s'il calcule", () => {
+    expect(assemblageBloque(600_000, 170_000)).toBe(true);
   });
 });

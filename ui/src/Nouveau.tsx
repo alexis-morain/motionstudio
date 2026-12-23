@@ -3,6 +3,7 @@ import { api, type MarqueResume, type Modele, type Musique, type Voix } from "./
 import { IconeRetour } from "./icones";
 import { message, tx } from "./i18n";
 import { useCapacites } from "./capacites";
+import { departNouveau, reglagesDepart, type Source } from "./depart-nouveau";
 import { estWeb, lireReglageSauvegarde } from "./web";
 import { versionPublique } from "../../src/forfait/cle";
 import { LIEN_REGLAGES_APP, SANS_SERVICE_ETUDE } from "../../src/libre";
@@ -30,30 +31,37 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
   const t = tt.nouveau;
   // Studio web sans service : l'étude d'une adresse n'existe pas (elle se fait dans l'app de bureau), on part d'un brief.
   const etudePossible = !estWeb() || !!lireReglageSauvegarde();
-  const sourceDepart = depart?.get("source") ?? (depart?.get("marque") ? "marque" : etudePossible ? "site" : "brief");
-  const [source, setSource] = useState<"site" | "brief" | "marque">(["site", "brief", "marque"].includes(sourceDepart) ? sourceDepart as "site" : "site");
-  const [url, setUrl] = useState(depart?.get("url") ?? "");
+  const d0 = departNouveau(depart, etudePossible);
+  const r0 = reglagesDepart(depart); // galerie d'exemples : format, durée, voix, brief guidé
+  const [source, setSource] = useState<Source>(d0.source);
+  const [url, setUrl] = useState(d0.url);
   const [titre, setTitre] = useState("");
-  const [brief, setBrief] = useState(depart?.get("brief") ?? "");
+  const [brief, setBrief] = useState(d0.brief);
   const [modeles, setModeles] = useState<Record<string, Modele>>({});
   const [modele, setModele] = useState(depart?.get("modele") ?? "lancement");
-  const [format, setFormat] = useState("16:9");
-  const [formatTouche, setFormatTouche] = useState(false);
+  const [format, setFormat] = useState(r0.format ?? "16:9");
+  const [formatTouche, setFormatTouche] = useState(!!r0.format);
   const [maquettes, setMaquettes] = useState<"plat" | "3d">("plat");
-  const [duree, setDuree] = useState("auto");
+  const [duree, setDuree] = useState(r0.duree ?? "auto");
   const [marques, setMarques] = useState<MarqueResume[]>([]);
   const [marque, setMarque] = useState("");
-  const [guide, setGuide] = useState(false);
-  const [champs, setChamps] = useState({ histoire: "", rythme: "", look: "", fin: "" });
+  const [guide, setGuide] = useState(!!r0.guide);
+  const [champs, setChamps] = useState(r0.guide ?? { histoire: "", rythme: "", look: "", fin: "" });
   const [voix, setVoix] = useState<Voix | null>(null);
-  const [avecVoix, setAvecVoix] = useState(false);
-  const [voixChoisie, setVoixChoisie] = useState("mac:Thomas");
+  const [avecVoix, setAvecVoix] = useState(!!r0.voix);
+  const [voixChoisie, setVoixChoisie] = useState(r0.voix ?? "mac:Thomas");
   const [erreur, setErreur] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const capacites = useCapacites();
 
   useEffect(() => {
-    api.modeles().then(setModeles).catch(() => {});
+    api.modeles().then((m) => {
+      setModeles(m);
+      // Modèle posé par l'adresse (accueil, galerie) : son format et sa voix off, sauf réglage explicite.
+      const voulu = m[depart?.get("modele") ?? ""];
+      if (voulu && !r0.format) setFormat(voulu.format);
+      if (voulu && !r0.voix) setAvecVoix(voulu.voix);
+    }).catch(() => {});
     // Voix par défaut de la plateforme (Windows : la voix gratuite, `say` n'y existe pas), tant que rien n'est choisi.
     api.listeVoix().then((v) => { setVoix(v); if (v.defaut) setVoixChoisie((c) => (c === "mac:Thomas" ? `${v.defaut!.moteur}:${v.defaut!.voix}` : c)); }).catch(() => {});
     api.marques().then((m) => { setMarques(m); const voulue = depart?.get("marque"); setMarque(voulue && m.some((x) => x.slug === voulue) ? voulue : m[0]?.slug ?? ""); }).catch(() => {});
@@ -98,11 +106,11 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
         <h1>{t.titre}</h1>
         {capacites && !capacites.claudePret ? <SansClaude /> : null}
 
-        <section className="etape">
+        <section className="etape" data-visite="depart">
           <h2>{t.depart}</h2>
           <div className="choix-source">
             <button type="button" className={source === "site" ? "actif" : ""} aria-pressed={source === "site"} onClick={() => setSource("site")}>
-              <span><strong>{t.unSite}</strong><small>{t.unSiteAide}</small></span>
+              <span><strong>{t.unSite}</strong><small>{etudePossible ? t.unSiteAide : t.unSiteSansService}</small></span>
             </button>
             <button type="button" className={source === "brief" ? "actif" : ""} aria-pressed={source === "brief"} onClick={() => setSource("brief")}>
               <span><strong>{t.unBrief}</strong><small>{t.unBriefAide}</small></span>
@@ -148,7 +156,7 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
           ) : null}
         </section>
 
-        <section className="etape">
+        <section className="etape" data-visite="modele">
           <h2>{t.modele}</h2>
           <div className="modeles" role="radiogroup" aria-label={t.modele}>
             {Object.entries(modeles).map(([k, m]) => (
@@ -161,7 +169,7 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
           </div>
         </section>
 
-        <section className="etape">
+        <section className="etape" data-visite="duree">
           <h2>{tt.commun.duree}</h2>
           <Segmente nom={tt.commun.duree} valeur={duree} maj={setDuree}
             options={[{ v: "auto", l: t.auto }, ...["15", "30", "45", "60", "90", "120"].map((v) => ({ v, l: t.dureeLibelle(v) }))]} />
@@ -210,7 +218,7 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
 
         <footer className="pied-formulaire">
           {erreur ? <p className="erreur">{erreur}</p> : null}
-          <button className="principal grand" disabled={envoi || (source === "marque" && !marque) || (source === "site" && !etudePossible)}>{envoi ? t.creation : source === "site" ? t.etudierEtEcrire : t.creer}</button>
+          <button className="principal grand" data-visite="creer" disabled={envoi || (source === "marque" && !marque) || (source === "site" && !etudePossible)}>{envoi ? t.creation : source === "site" ? t.etudierEtEcrire : t.creer}</button>
         </footer>
       </form>
     </div>

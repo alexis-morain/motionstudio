@@ -2,6 +2,7 @@
 // validée par le schéma, les contrôles de chiffres et de mots, et le contrôle de mise en page (bloquant). Ses fichiers
 // (captures, images, vidéo) restent ceux du film ; sa voix n'est refaite que si son texte change. Une scène libre
 // repasse par la boucle d'écriture de 1.3. Chaque modification garde la version d'avant dans historique/.
+import { appelA, quiRepond } from "../claude/designation";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -83,7 +84,7 @@ export async function modifierScene(dossier: string, i: number, demande: string,
     const claude = options.appel ? commeClaude(options.appel) : undefined;
     const ecrireLibre = options.ecrireLibre ?? (async (d, g, k, m) => (await import("../libre/generer")).ecrireSceneLibre(d, g, k, { modification: m, claude }));
     const r = await ecrireLibre(dossier, f, i, { demande, code });
-    if (!r.reussi) throw new Error(r.erreur ?? "scène libre : modification impossible");
+    if (!r.reussi) throw r.arret ?? new Error(r.erreur ?? "scène libre : modification impossible");
     garderVersion(dossier, i);
     const { film: g, ajustements } = preparerFilm(sansCodes(r.film));
     ecrire(dossier, g, ajustements);
@@ -95,9 +96,10 @@ export async function modifierScene(dossier: string, i: number, demande: string,
   const sources = `${etude.texteSource ?? ""} ${etude.titre ?? ""} ${etude.description ?? ""} ${projet.brief ?? ""}`;
   const claude = commeClaude(options.appel ?? choisirClaude(dossier));
   let derniere = "";
+  const qui = await quiRepond(claude, "retouche");
   for (let essai = 1; essai <= 3; essai++) {
     try {
-      console.log(`retouche de la scène ${i + 1} : essai ${essai}/3, appel à Claude…`);
+      console.log(`retouche de la scène ${i + 1} : essai ${essai}/3, appel ${appelA(qui)}…`);
       const texte = await appelerEtNoter(claude, "retouche", { film: f, index: i, demande, sources, ...(derniere ? { refus: derniere } : {}) },
         { dossier, quoi: `retouche de la scène ${i + 1} (essai ${essai})` });
       const brut = extraireJson(texte) as Record<string, unknown>;

@@ -1,0 +1,74 @@
+{
+  "slug": "temoignage-atelier",
+  "titre": "Atelier Vasseur",
+  "modele": "temoignage",
+  "format": "4:5",
+  "source": {
+    "type": "brief",
+    "fictive": true
+  },
+  "date": "2026-12-22",
+  "commandes": [
+    "bun scripts/ms.ts film --sans-site films/ex-temoignage-atelier --modele temoignage --format 4:5 --titre \"Atelier Vasseur\" --brief \"Atelier Vasseur, ébéniste à Angers : bibliothèques, cuisines et escaliers sur mesure en chêne et en noyer (marque inventée pour l'exemple). Témoignage de Claire Martin, cliente à Angers, à citer mot pour mot : « Il a refait toute notre bibliothèque en chêne en trois semaines. Tout tombe juste, au millimètre. On l'a déjà recommandé deux fois. » Preuves : devis sous 48 h, 120 chantiers depuis 2015. Fin : Atelier Vasseur, Angers, devis sous 48 h.\"",
+    "bun scripts/ms.ts libre films/ex-temoignage-atelier 3 \"Une bibliothèque en chêne se monte au trait, sans texte : les montants puis les étagères se posent une à une, de bas en haut, dans les couleurs de la charte, comme un plan d'ébéniste qui prend forme.\" --inserer",
+    "bun scripts/ms.ts rendre films/ex-temoignage-atelier --musique inspired --bruitages",
+    "bun scripts/ms.ts rendre films/ex-temoignage-atelier --musique inspired --bruitages"
+  ],
+  "etapes": [
+    {
+      "etape": "storyboard depuis le brief",
+      "commande": "bun scripts/ms.ts film --sans-site films/ex-temoignage-atelier --modele temoignage --format 4:5 --titre \"Atelier Vasseur\" --brief \"Atelier Vasseur, ébéniste à Angers : bibliothèques, cuisines et escaliers sur mesure en chêne et en noyer (marque inventée pour l'exemple). Témoignage de Claire Martin, cliente à Angers, à citer mot pour mot : « Il a refait toute notre bibliothèque en chêne en trois semaines. Tout tombe juste, au millimètre. On l'a déjà recommandé deux fois. » Preuves : devis sous 48 h, 120 chantiers depuis 2015. Fin : Atelier Vasseur, Angers, devis sous 48 h.\"",
+      "debut": "2026-12-22T23:38:09.332Z",
+      "secondes": 27.9,
+      "code": 0
+    },
+    {
+      "etape": "scène libre",
+      "commande": "bun scripts/ms.ts libre films/ex-temoignage-atelier 3 \"Une bibliothèque en chêne se monte au trait, sans texte : les montants puis les étagères se posent une à une, de bas en haut, dans les couleurs de la charte, comme un plan d'ébéniste qui prend forme.\" --inserer",
+      "debut": "2026-12-22T23:38:43.482Z",
+      "secondes": 36.1,
+      "code": 0
+    },
+    {
+      "etape": "rendu",
+      "commande": "bun scripts/ms.ts rendre films/ex-temoignage-atelier --musique inspired --bruitages",
+      "debut": "2026-12-22T23:39:23.254Z",
+      "secondes": 19.4,
+      "code": 0
+    },
+    {
+      "etape": "rendu",
+      "commande": "bun scripts/ms.ts rendre films/ex-temoignage-atelier --musique inspired --bruitages",
+      "debut": "2026-12-22T23:40:14.969Z",
+      "secondes": 22.3,
+      "code": 0
+    }
+  ],
+  "totalSecondes": 105.7,
+  "essais": {
+    "storyboard": 1,
+    "libre": 1,
+    "retouches": 0,
+    "appels": 4
+  },
+  "coutReel": 0,
+  "coutEquivalentApi": 0.5768,
+  "fournisseurs": [
+    "Claude Code de l'utilisateur (facturé à l'utilisateur)"
+  ],
+  "dureeFilm": 28.3,
+  "secondesDeCalcul": null,
+  "retouches": [
+    "Scène libre ajoutée en une phrase (ms libre --inserer) : c’est une demande, pas une correction.",
+    "Rendu refait après une correction du moteur : le grand guillemet de la citation mordait la première ligne avec la police Fraunces ; il est désormais dessiné."
+  ],
+  "statut": "retouche",
+  "fonctions": [
+    "sans site, depuis un brief",
+    "charte d’après le sujet",
+    "citation mot pour mot",
+    "scène libre",
+    "film de 28,3 s pour une cible de 15 à 25 s, signalé par le moteur"
+  ],
+  "lint": []
+}

@@ -5,7 +5,8 @@
 // - Rend les films dans une fenêtre cachée de l'app (Chromium d'Electron) quand le moteur le demande (pont.ts) ;
 //   le moteur serveur reste en secours (décision W-9).
 // - Premier lancement : Chrome de Remotion (moteur serveur, contrôle de mise en page, étude) téléchargé avec sa
-//   progression. Réglages : mode Claude, clé API dans safeStorage, modèle whisper.
+//   progression ; Claude Code installé et connecté si l'utilisateur le demande.
+// - Réglages : mode Claude, clé API dans safeStorage, modèle whisper.
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -14,8 +15,15 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { avantPret, brancherSecurite, origineStudio, PREFERENCES_FENETRE } from "../securite";
+import { claudeCodeApp } from "./claude-code";
 import { envMoteur, lireLigneMoteur, type LancementMoteur } from "./moteur";
-import { navigationRenduAutorisee, requeteDuRendu, requeteEcran } from "./pont";
+import { navigationRenduAutorisee, requeteChatgpt, requeteDuRendu, requeteEcran } from "./pont";
+import { stockageApp, MESSAGE_CHATGPT_ILLISIBLE } from "./chatgpt-app";
+import { accueilVu, connecter as connecterChatgpt, deconnecter as deconnecterChatgpt, jetonActuel as jetonChatgpt } from "../../src/claude/chatgpt-flux";
+import { LIEN_USAGE, listerModeles as modelesChatgpt } from "../../src/claude/chatgpt-commun";
+import { testerChatgpt } from "../../src/claude/chatgpt";
+import { testerFournisseur } from "../../src/claude/fournisseur-commun";
+import { CATALOGUE, fournisseurDe, variablesCle } from "../../src/claude/fournisseurs";
 import { enregistrerEcranApp } from "./ecran";
 import { envClaude, envService, lireReglages, lireSecretChiffre, MESSAGE_CLE_ILLISIBLE, messageConnexionRefusee, type Reglages } from "./reglages";
 import { cheminDeConnexion, commandeCheminDeConnexion } from "./systeme";
@@ -42,6 +50,7 @@ if (!seule) { journal("une autre instance tourne déjà sur ces données : ferme
 
 let fenetre: BrowserWindow | null = null;
 let fenetreReglages: BrowserWindow | null = null;
+let fenetrePremier: BrowserWindow | null = null;
 let moteur: ChildProcess | null = null;
 // Port du studio gardé d'un redémarrage du moteur à l'autre : la sécurité de la fenêtre est liée à son origine.
 let portStudio = 0;
@@ -51,24 +60,43 @@ let chemin = process.env.PATH ?? "";
 // ---------- réglages et secrets (safeStorage) ----------
 
 const FICHIER_REGLAGES = join(DONNEES, "reglages.json");
-const fichierSecret = (nom: "cle" | "session") => join(DONNEES, `${nom}.chiffre`);
-// Claude Code installé sur la machine (dans le PATH de l'utilisateur) : le mode par défaut en dépend.
-function claudeCodeDetecte(): boolean {
-  const r = spawnSync(process.platform === "win32" ? "where" : "which", ["claude"], { env: { ...process.env, PATH: chemin }, timeout: 3000 });
-  return r.status === 0;
-}
-const lireReglagesApp = (): Reglages => lireReglages(existsSync(FICHIER_REGLAGES) ? JSON.parse(readFileSync(FICHIER_REGLAGES, "utf8")) : null, { claudeCode: claudeCodeDetecte() });
-function etatSecret(nom: "cle" | "session") {
+// Secrets chiffrés : « cle » (Anthropic, fichier historique), « session » (service), « cle-<fournisseur> », une clé par fournisseur.
+type NomSecret = "cle" | "session" | `cle-${string}`;
+const fichierSecret = (nom: NomSecret) => join(DONNEES, `${nom}.chiffre`);
+const nomCleFournisseur = (id: string): NomSecret => (id === "anthropic" ? "cle" : `cle-${id}`);
+// Claude Code, celui de la machine (PATH de l'utilisateur) ou celui que l'app a téléchargé : le mode par défaut en dépend.
+const claudeCode = claudeCodeApp({
+  env: () => ({ ...process.env, PATH: chemin, MS_TRAVAIL: lancement().travail }), racine: () => lancement().env.MS_RACINE,
+  installer: () => executerMoteur(["installer", "claude"], relayerProgres),
+  change: async () => { if (!enDemarrage) await relancerStudio(); },
+});
+const lireReglagesApp = (): Reglages => lireReglages(existsSync(FICHIER_REGLAGES) ? JSON.parse(readFileSync(FICHIER_REGLAGES, "utf8")) : null, { claudeCode: claudeCode.present() });
+function etatSecret(nom: NomSecret) {
   const f = fichierSecret(nom);
   const e = lireSecretChiffre(existsSync(f) ? readFileSync(f) : null, (b) => safeStorage.decryptString(b), safeStorage.isEncryptionAvailable());
   if (e.illisible) journal(`secret « ${nom} » illisible (app reconstruite ou Trousseau refusé) : à ressaisir`);
   return e;
 }
-const lireSecret = (nom: "cle" | "session") => etatSecret(nom).valeur;
-function ecrireSecret(nom: "cle" | "session", valeur: string | null) {
+const lireSecret = (nom: NomSecret) => etatSecret(nom).valeur;
+function ecrireSecret(nom: NomSecret, valeur: string | null) {
   if (valeur === null) { rmSync(fichierSecret(nom), { force: true }); return; }
   if (!safeStorage.isEncryptionAvailable()) throw new Error("chiffrement du système indisponible : la clé ne peut pas être gardée");
   writeFileSync(fichierSecret(nom), safeStorage.encryptString(valeur), { mode: 0o600 });
+}
+
+// Abonnement ChatGPT : un enregistrement chiffré (comptes, hôte), jetons tenus par ce processus seul.
+const FICHIER_CHATGPT = join(DONNEES, "chatgpt.chiffre");
+const stockageChatgpt = stockageApp({
+  lire: () => (existsSync(FICHIER_CHATGPT) ? readFileSync(FICHIER_CHATGPT) : null),
+  ecrire: (b) => { if (b === null) rmSync(FICHIER_CHATGPT, { force: true }); else writeFileSync(FICHIER_CHATGPT, b, { mode: 0o600 }); },
+  chiffrer: (t) => safeStorage.encryptString(t), dechiffrer: (b) => safeStorage.decryptString(b), disponible: () => safeStorage.isEncryptionAvailable(),
+});
+const chatgptConnecteApp = async () => !!(await stockageChatgpt.actif())?.jetons;
+// Clés des fournisseurs et connexion ChatGPT, tels que le moteur les reçoit (seul le fournisseur choisi les reçoit, envClaude).
+async function secretsClaude() {
+  const cles: Record<string, string> = {};
+  for (const f of CATALOGUE) { const v = lireSecret(nomCleFournisseur(f.id)); if (v) cles[f.id] = v; }
+  return { cle: lireSecret("cle"), cles, session: lireSecret("session"), chatgptConnecte: await chatgptConnecteApp() };
 }
 
 // ---------- moteur ----------
@@ -83,9 +111,11 @@ function lancement(): LancementMoteur {
 // Moteur regroupé : sans auto-installation de paquets par Bun.
 const argsRuntime = (l: LancementMoteur) => (l.script.endsWith(".js") ? ["--no-install", l.script] : [l.script]);
 
+// Secrets du moteur lus d'avance (envProcessus est synchrone) : rafraîchis à chaque lancement du moteur.
+let secretsMoteur: Awaited<ReturnType<typeof secretsClaude>> = { cles: {} };
 function envProcessus(l: LancementMoteur): NodeJS.ProcessEnv {
   const chrome = existsSync(join(DONNEES, "chrome.txt")) ? readFileSync(join(DONNEES, "chrome.txt"), "utf8").trim() : "";
-  return { ...process.env, PATH: chemin, ...l.env, ...envService(lireReglagesApp(), { session: lireSecret("session") }), ...envClaude(lireReglagesApp(), { cle: lireSecret("cle"), session: lireSecret("session") }), ...(etatSecret("cle").illisible ? { MS_CLE_ILLISIBLE: "1" } : {}), ...(chrome ? { MS_CHROME: chrome } : {}) };
+  return { ...process.env, PATH: chemin, ...l.env, ...envService(lireReglagesApp(), { session: lireSecret("session") }), ...envClaude(lireReglagesApp(), { ...secretsMoteur, session: lireSecret("session") }), ...(etatSecret("cle").illisible ? { MS_CLE_ILLISIBLE: "1" } : {}), ...(chrome && !process.env.MS_CHROME ? { MS_CHROME: chrome, MS_CHROME_AUTO: "1" } : {}) };
 }
 
 // Commande du moteur à part (installations) : lignes de progression relayées.
@@ -99,7 +129,14 @@ function executerMoteur(args: string[], surLigne: (l: string) => void, envEnPlus
   return new Promise((r) => p.on("close", (code) => r(code ?? 1)));
 }
 
-function demarrerMoteur(): Promise<string> {
+// Progression d'une installation, vers les pages de l'app ouvertes (réglages, premier lancement).
+function relayerProgres(ligne: string) {
+  const { progres } = lireLigneMoteur(ligne.trim());
+  if (progres) for (const w of [fenetreReglages, fenetrePremier]) if (w && !w.isDestroyed()) w.webContents.send("progres", progres);
+}
+
+async function demarrerMoteur(): Promise<string> {
+  secretsMoteur = await secretsClaude();
   const l = lancement();
   mkdirSync(l.travail, { recursive: true });
   journal(`moteur : ${l.runtime} ${l.script} ui (travail ${l.travail})`);
@@ -187,6 +224,19 @@ function demarrerPont(): Promise<{ url: string; jeton: string }> {
       }
       return;
     }
+    // Jeton d'accès ChatGPT pour le moteur : à jour (renouvelé ici), jamais le refresh token.
+    if (req.url?.startsWith("/chatgpt/jeton")) {
+      const c = requeteChatgpt(demande(), jeton);
+      if ("erreur" in c) { res.writeHead(c.erreur).end(); return; }
+      try {
+        const access = await jetonChatgpt(stockageChatgpt, { rejete: c.rejete });
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ access_token: access }));
+      } catch (err) {
+        journal(`jeton ChatGPT : ${(err as { code?: string })?.code ?? "erreur"}`);
+        res.writeHead(409, { "content-type": "application/json" }).end(JSON.stringify({ erreur: String((err as Error)?.message ?? err).slice(0, 300) }));
+      }
+      return;
+    }
     const r = await requeteDuRendu(demande(), jeton);
     if ("erreur" in r) { res.writeHead(r.erreur).end(); return; }
     journal(`rendu dans une fenêtre de l'app : ${r.page}`);
@@ -252,7 +302,8 @@ async function relancerStudio() {
 
 async function premierLancement(): Promise<void> {
   if (existsSync(join(DONNEES, "chrome.txt"))) return;
-  const w = fenetreDePage("premier-lancement.html", { largeur: 560, hauteur: 420, titre: "MotionStudio" });
+  const w = fenetreDePage("premier-lancement.html", { largeur: 620, hauteur: 640, titre: "MotionStudio" });
+  fenetrePremier = w;
   await new Promise<void>((fini) => {
     const installer = async () => {
       // Deux essais avant d'afficher l'échec : le serveur de Remotion coupe parfois la connexion (ECONNRESET, vu le 8/12).
@@ -261,7 +312,7 @@ async function premierLancement(): Promise<void> {
         if (essai > 1) journal("premier lancement : nouvel essai du téléchargement de Chrome");
         code = await executerMoteur(["installer", "chrome"], (ligne) => {
           const lu = lireLigneMoteur(ligne.trim());
-          if (lu.progres && !w.isDestroyed()) w.webContents.send("progres", lu.progres);
+          relayerProgres(ligne);
           if (lu.chrome) writeFileSync(join(DONNEES, "chrome.txt"), lu.chrome);
         });
       }
@@ -275,6 +326,7 @@ async function premierLancement(): Promise<void> {
   });
   ipcMain.removeHandler("premier:reessayer");
   ipcMain.removeHandler("premier:continuer");
+  fenetrePremier = null;
 }
 
 function ouvrirReglages() {
@@ -288,28 +340,68 @@ function brancherReglages() {
     if (!depuisPageApp(e)) throw new Error("refusé : seules les pages de l'app lisent les réglages");
     return f(...a);
   };
-  ipcMain.handle("reglages:lire", garde(() => {
+  ipcMain.handle("reglages:lire", garde(async () => {
     const l = lancement();
+    const compte = await stockageChatgpt.actif();
     return {
+      // Le catalogue des fournisseurs (sans clé, sans rien de secret) : la page n'importe aucun module du moteur.
+      catalogue: CATALOGUE.map((f) => ({ id: f.id, nom: f.nom, local: f.local, adresseLibre: f.local || !f.urlBase, adresseObligatoire: !f.urlBase, adresse: f.urlBase ?? "", standard: f.modeles.standard ?? "", fort: f.modeles.fort ?? "", variables: variablesCle(f) })),
+      cles: Object.fromEntries(CATALOGUE.filter((f) => !f.local).map((f) => [f.id, !!lireSecret(nomCleFournisseur(f.id))])),
+      chatgpt: { connecte: !!compte?.jetons, email: compte?.email ?? "", accueil: !!compte?.jetons && !compte.accueil_vu, illisible: stockageChatgpt.illisible() ? MESSAGE_CHATGPT_ILLISIBLE : null, lien: LIEN_USAGE },
       reglages: lireReglagesApp(), cle: !!lireSecret("cle"), session: !!lireSecret("session"), chiffrement: safeStorage.isEncryptionAvailable(),
       cleIllisible: etatSecret("cle").illisible ? MESSAGE_CLE_ILLISIBLE : null, sessionIllisible: !!etatSecret("session").illisible,
       mcp: `claude mcp add --scope user motionstudio -- "${l.runtime}" ${l.env.MS_MCP.endsWith(".js") ? "--no-install " : ""}"${l.env.MS_MCP}"`,
-      claudeCode: claudeCodeDetecte(),
+      claudeCode: await claudeCode.etat(),
       whisper: existsSync(join(l.env.MS_MODELES, "ggml-small.bin")), version: app.getVersion(),
     };
   }));
   ipcMain.handle("reglages:enregistrer", garde(async (r: unknown) => {
-    writeFileSync(FICHIER_REGLAGES, JSON.stringify(lireReglages(r, { claudeCode: claudeCodeDetecte() }), null, 2));
+    writeFileSync(FICHIER_REGLAGES, JSON.stringify(lireReglages(r, { claudeCode: claudeCode.present() }), null, 2));
     await relancerStudio();
     return lireReglagesApp();
   }));
-  ipcMain.handle("reglages:cle", garde(async (cle: unknown) => {
+  // Une clé par fournisseur du catalogue (hors local), chiffrée à part ; Anthropic garde son fichier d'avant.
+  ipcMain.handle("reglages:cle", garde(async (id: unknown, cle: unknown) => {
+    const f = fournisseurDe(String(id));
+    if (!f || f.local) throw new Error("fournisseur inconnu, ou local (sans clé)");
     const v = cle === null ? null : String(cle).trim();
-    if (v !== null && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(v)) throw new Error("clé Anthropic attendue (sk-ant-…)");
-    ecrireSecret("cle", v);
+    if (v !== null && (v.length < 8 || v.length > 400 || /\s/.test(v))) throw new Error("clé invalide : une seule ligne, sans espace");
+    if (v !== null && f.id === "anthropic" && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(v)) throw new Error("clé Anthropic attendue (sk-ant-…)");
+    ecrireSecret(nomCleFournisseur(f.id), v);
     await relancerStudio();
-    return !!lireSecret("cle");
+    return !!lireSecret(nomCleFournisseur(f.id));
   }));
+  // « Tester la connexion » : un appel minuscule du processus principal, avec la clé enregistrée (la page ne la voit pas).
+  ipcMain.handle("reglages:tester", garde(async (c: unknown) => {
+    const o = (c ?? {}) as { mode?: string; id?: string; url?: string; standard?: string; fort?: string };
+    if (o.mode === "chatgpt") {
+      const r = await testerChatgpt({ standard: o.standard || undefined, fort: o.fort || undefined }, (rejete) => jetonChatgpt(stockageChatgpt, { rejete }));
+      return { fournisseur: r.fournisseur, modele: r.modele, reponse: r.texte.trim().slice(0, 80), cout: 0, connu: true, abonnement: true };
+    }
+    const f = fournisseurDe(String(o.id));
+    if (!f) throw new Error("fournisseur inconnu");
+    const reglage = lireReglages({ mode: "cle", fournisseur: { id: f.id, url: o.url, standard: o.standard, fort: o.fort } }).fournisseur!;
+    const r = await testerFournisseur({ id: f.id, url: reglage.url, standard: reglage.standard, fort: reglage.fort }, { cle: f.local ? null : lireSecret(nomCleFournisseur(f.id)) ?? null });
+    return { fournisseur: r.fournisseur, modele: r.modele, reponse: r.texte.trim().slice(0, 80), cout: r.cout, connu: r.connu };
+  }));
+  // Abonnement ChatGPT : navigateur du système (jamais une fenêtre de l'app), jetons chiffrés ici.
+  ipcMain.handle("chatgpt:connecter", garde(async (nouveau: unknown) => {
+    const r = await connecterChatgpt({ stockage: stockageChatgpt, nouveau: nouveau === true, ouvrir: (url) => shell.openExternal(url) });
+    await relancerStudio();
+    return { email: r.compte.email ?? "", premiere: r.premiere, lien: LIEN_USAGE };
+  }));
+  ipcMain.handle("chatgpt:accueil-vu", garde(async () => { await accueilVu(stockageChatgpt); return true; }));
+  ipcMain.handle("chatgpt:deconnecter", garde(async () => {
+    const r = await deconnecterChatgpt({ stockage: stockageChatgpt });
+    await relancerStudio();
+    return r;
+  }));
+  ipcMain.handle("chatgpt:modeles", garde(async () => modelesChatgpt(await jetonChatgpt(stockageChatgpt))));
+  // Claude Code : installé sur un clic, connecté par sa propre commande ; l'app ne reçoit que son état.
+  ipcMain.handle("claude:etat", garde(() => claudeCode.etat()));
+  ipcMain.handle("claude:installer", garde(() => claudeCode.installer()));
+  ipcMain.handle("claude:connecter", garde((methode: unknown) => claudeCode.connecter(methode)));
+  ipcMain.handle("claude:annuler", garde(() => claudeCode.annuler()));
   // Service facultatif (celui qu'on héberge soi-même) : lien de connexion par mail, puis code du lien collé ici.
   ipcMain.handle("reglages:connexion", garde(async (email: unknown) => {
     const { service } = lireReglagesApp();
@@ -330,10 +422,7 @@ function brancherReglages() {
   }));
   ipcMain.handle("reglages:deconnexion", garde(async () => { ecrireSecret("session", null); await relancerStudio(); return true; }));
   ipcMain.handle("reglages:whisper", garde(async () => {
-    const code = await executerMoteur(["installer", "whisper"], (ligne) => {
-      const lu = lireLigneMoteur(ligne.trim());
-      if (lu.progres && fenetreReglages && !fenetreReglages.isDestroyed()) fenetreReglages.webContents.send("progres", lu.progres);
-    });
+    const code = await executerMoteur(["installer", "whisper"], relayerProgres);
     if (code !== 0) throw new Error("téléchargement du modèle impossible : voir le journal de l'app");
     return true;
   }));
@@ -361,7 +450,7 @@ app.on("second-instance", () => { if (fenetre) { if (fenetre.isMinimized()) fene
 // Entre la fenêtre du premier lancement et celle du studio, aucune fenêtre n'est ouverte : l'app ne se ferme pas là.
 let enDemarrage = true;
 app.on("window-all-closed", () => { if (!enDemarrage) app.quit(); });
-app.on("before-quit", () => { void arreterMoteur(); });
+app.on("before-quit", () => { claudeCode.annuler(); void arreterMoteur(); });
 app.on("activate", () => { if (!fenetre && app.isReady()) ouvrirStudio().catch(erreurFatale); });
 
 function erreurFatale(e: unknown) {

@@ -1,5 +1,6 @@
 // Storyboard par Claude : l'étude du site entre, un film validé sort (storyboard.json + STORYBOARD.md).
 // Claude ne choisit que les scènes et les textes ; la DA et les chemins viennent de l'étude.
+import { appelA, quiRepond } from "../claude/designation";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { lireDuree, type ChoixDuree } from "../modeles";
 import { join } from "node:path";
@@ -30,23 +31,21 @@ export type ControleMiseEnPage = (dossier: string, f: Film) => Promise<string[]>
 export type EcrireLibres = (dossier: string, f: Film, claude?: Claude) => Promise<Film>;
 // Scènes déjà écrites, par dossier, format et intention : un nouvel essai du storyboard ne les réécrit pas.
 const dejaEcrites = new Map<string, Scene>();
+const poserDejaEcrites = (dossier: string, f: Film): Film => ({ ...f, scenes: f.scenes.map((s) => {
+  const connue = s.type === "libre" && !s.fichier ? dejaEcrites.get(`${dossier}|${f.format}|${s.intention}`) : undefined;
+  return s.type === "libre" && connue?.type === "libre" && existsSync(join(dossier, connue.fichier ?? "")) ? { ...s, fichier: connue.fichier, props: connue.props } : s;
+}) });
 const ecrireLibresParDefaut: EcrireLibres = async (dossier, f, claude) => {
   const { ecrireSceneLibre } = await import("../libre/generer");
-  let courant = f;
+  let courant = poserDejaEcrites(dossier, f);
   // En série : une scène libre à la fois (un seul rendu d'aperçu à la fois sur la machine).
   for (let i = 0; i < courant.scenes.length; i++) {
     const s = courant.scenes[i];
     if (s.type !== "libre" || s.fichier) continue;
-    const cle = `${dossier}|${f.format}|${s.intention}`;
-    const connue = dejaEcrites.get(cle);
-    if (connue?.type === "libre" && existsSync(join(dossier, connue.fichier ?? ""))) {
-      courant = { ...courant, scenes: courant.scenes.map((x, k) => (k === i ? { ...s, fichier: connue.fichier, props: connue.props } : x)) };
-      continue;
-    }
     const r = await ecrireSceneLibre(dossier, courant, i, { claude });
-    if (!r.reussi && r.film === courant) throw new Error(r.erreur ?? `scène libre ${i + 1} impossible`);
+    if (!r.reussi && r.film === courant) throw r.arret ?? new Error(r.erreur ?? `scène libre ${i + 1} impossible`);
     courant = r.film;
-    if (r.reussi) dejaEcrites.set(cle, courant.scenes[i]);
+    if (r.reussi) dejaEcrites.set(`${dossier}|${f.format}|${s.intention}`, courant.scenes[i]);
   }
   return courant;
 };
@@ -62,6 +61,11 @@ export const controleParDefaut: ControleMiseEnPage = async (dossier, f) => {
     return [];
   }
 };
+
+function ecrireStoryboard(dossier: string, f: Film, ajustements: string[]): void {
+  writeFileSync(join(dossier, "storyboard.json"), JSON.stringify(sansCodes(f), null, 2));
+  writeFileSync(join(dossier, "STORYBOARD.md"), storyboardMarkdown(f, ajustements));
+}
 
 export async function genererStoryboard(dossier: string, briefDonne: string, appel?: Claude | AppelTexte, options?: OptionsStoryboard,
   controle: ControleMiseEnPage = controleParDefaut, ecrireLibres: EcrireLibres = ecrireLibresParDefaut): Promise<Film> {
@@ -99,11 +103,12 @@ export async function genererStoryboard(dossier: string, briefDonne: string, app
     marque: marque.kit, briefGuide: guide, reference: lireFicheReference(dossier),
   };
   let derniereErreur = "";
+  const qui = await quiRepond(claude, "storyboard");
 
   for (let essai = 1; essai <= 3; essai++) {
     const etape = (quoi: string) => console.log(`storyboard : essai ${essai}/3, ${quoi}…`);
     try {
-      etape("appel à Claude");
+      etape(`appel ${appelA(qui)}`);
       const texte = await appelerEtNoter(claude, "storyboard", { ...donnees, ...(derniereErreur ? { refus: derniereErreur } : {}) },
         { dossier, quoi: `storyboard (essai ${essai})` });
       const notes: string[] = [];
@@ -116,14 +121,24 @@ export async function genererStoryboard(dossier: string, briefDonne: string, app
         const { poserBibliotheque, RACINE_BIBLIOTHEQUE } = await import("../bibliotheque/bibliotheque");
         f = poserBibliotheque(dossier, f, opts.bibliotheque ?? RACINE_BIBLIOTHEQUE);
         if (f.scenes.some((x) => x.type === "libre" && !x.fichier)) etape("écriture des scènes libres");
-        f = await ecrireLibres(dossier, f, claude);
+        try { f = await ecrireLibres(dossier, f, claude); } catch (e) {
+          // Arrêt définitif (plafond du film, quota) pendant les scènes libres : le premier storyboard, payé, est gardé ;
+          // ses scènes pas encore écrites le seront depuis le studio (ou ms libre). Un storyboard déjà là n'est pas touché.
+          if (estDefinitive(e) && !existsSync(join(dossier, "storyboard.json"))) {
+            try {
+              const { film, ajustements } = preparerFilm(poserDejaEcrites(dossier, f));
+              ecrireStoryboard(dossier, film, ajustements);
+              console.log("  storyboard gardé, scènes libres à écrire");
+            } catch { /* storyboard à revoir : c'est l'arrêt qui compte */ }
+          }
+          throw e;
+        }
       }
       const { film: ajuste, ajustements } = preparerFilm(f);
       etape("contrôle de mise en page");
       const defauts = await controle(dossier, ajuste);
       if (defauts.length) throw new Error(`mise en page : ${defauts.join(" ; ")}`);
-      writeFileSync(join(dossier, "storyboard.json"), JSON.stringify(sansCodes(ajuste), null, 2));
-      writeFileSync(join(dossier, "STORYBOARD.md"), storyboardMarkdown(ajuste, ajustements));
+      ecrireStoryboard(dossier, ajuste, ajustements);
       console.log(`storyboard : ${ajuste.scenes.length} scènes, ${(dureeFilmImages(ajuste) / FPS).toFixed(1)} s (essai ${essai})`);
       for (const a of ajustements) console.log(`  ${a}`);
       return ajuste;

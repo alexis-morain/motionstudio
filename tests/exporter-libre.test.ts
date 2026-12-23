@@ -6,6 +6,10 @@ describe("export du dépôt public", () => {
     for (const c of ["docs/beta/invites-proposes.md", "docs/journal.md", "plans/2026-12-08-app-publique.md", "essais/lot-w9/commun.ts", "CLAUDE.md", "opencode.json", "PRODUCT.md"]) expect(aExporter(c)).toBe(false);
     for (const c of ["src/film/Film.tsx", "README.md", "LICENSE", "service/src/index.ts", "site/src/i18n/fr.ts", "DESIGN.md", ".github/workflows/windows.yml"]) expect(aExporter(c)).toBe(true);
   });
+  test("exemples (23/12) : les preuves et leur page partent avec le code, pour que les liens du README marchent", () => {
+    for (const c of ["exemples/lancement-motionstudio/preuve.json", "exemples/ordre.json", "docs/exemples.md"]) expect(aExporter(c)).toBe(true);
+    expect(aExporter("docs/revue-concurrence-2026-12.md")).toBe(false);
+  });
   test("liste fermée : un fichier neuf à la racine ou un fichier de secrets ne part pas", () => {
     for (const c of ["essais2/a.md", "AGENTS.md", ".env.example", "notes.md", "service/.dev.vars", "app/certificat.p12", "src/.env", "site/captures/a.png"]) expect(aExporter(c)).toBe(false);
   });

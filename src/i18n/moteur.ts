@@ -26,6 +26,12 @@ const G = "«\\s?(.+?)\\s?»";
 
 type Regle = [RegExp, (m: RegExpMatchArray, t: (x: string) => string) => string];
 
+/** Raison donnée par la sonde de Chrome (src/rendu/chrome-sonde.ts). */
+const raisonChrome = (r: string) => r
+  .replace(/^pas de réponse en ([\d,.]+) s$/, (_, n: string) => `no response in ${n.replace(",", ".")} s`)
+  .replace(/^lancement impossible : /, "could not start: ")
+  .replace(/^la page d'essai n'a pas tourné \(code (.+?)\)?$/, "the test page did not run (code $1)");
+
 const REGLES: Regle[] = [
   // API du studio local (src/serveur/api.ts) et du studio web (src/stockage/api-web.ts, projets.ts, zip.ts).
   [/^jeton du studio absent ou faux$/, () => "studio token missing or wrong: reload the page"],
@@ -41,6 +47,23 @@ const REGLES: Regle[] = [
   [/^nom de film : minuscules, chiffres et tirets$/, () => "film name: lowercase letters, digits and hyphens"],
   [/^ce film est déjà en préparation$/, () => "this film is already being prepared"],
   [new RegExp(`^un film ${G} existe déjà$`), (m) => `a film ${q(m[1])} already exists`],
+  // Plafond de dépense du modèle d'IA (src/claude/plafond.ts).
+  [/^plafond de dépense du film atteint : ([\d,]+) \$ dépensés ou en cours, appel estimé à ([\d,]+) \$ au plus, plafond de ([\d,]+) \$\. .+$/,
+    (m) => `film spending cap reached: $${m[1].replace(",", ".")} spent or in progress, this call estimated at up to $${m[2].replace(",", ".")}, cap of $${m[3].replace(",", ".")}. Raise it in the studio (Film spending) or with "plafondModele" in projet.json.`],
+  [/^plafond de dépense du film atteint : ([\d,]+) \$ dépensés ou en cours, prix de (.+) inconnu, plafond de ([\d,]+) \$\. .+$/,
+    (m) => `film spending cap reached: $${m[1].replace(",", ".")} spent or in progress, the price of ${m[2]} is unknown, cap of $${m[3].replace(",", ".")}. Raise it in the studio (Film spending) or with "plafondModele" in projet.json.`],
+  [new RegExp(`^plafond du modèle d'IA invalide dans (.+?) : ${G}\\. Mets un montant en dollars, 0 pour aucun plafond\\.$`), (m) => `invalid AI model cap in ${m[1]}: ${q(m[2])}. Enter an amount in dollars, 0 for no cap.`],
+  [/^projet\.json illisible : le plafond de dépense du film ne peut pas être lu$/, () => "projet.json can't be read, so the film's spending cap is unknown"],
+  // Appel perdu, délai, verrou des coûts, Chrome de rendu.
+  [/^connexion avec (.+) coupée avant la fin de la réponse \((.*)\)$/s, (m) => `connection to ${m[1]} lost before the end of the response (${m[2]})`],
+  [/^réponse d'Anthropic illisible$/, () => "unreadable response from Anthropic"],
+  [/^réponse de (.+) illisible \(pas de choices\)$/, (m) => `unreadable response from ${m[1]} (no choices)`],
+  [/^Claude Code a échoué : aucune réponse en (\d+) minutes$/, (m) => `Claude Code failed: no response in ${m[1]} minutes`],
+  [/^coûts du film verrouillés par un autre processus depuis (\d+) s : réessaie$/, (m) => `film costs locked by another process for ${m[1]} s: try again`],
+  [/^le Chrome de rendu ne répond pas \((.+?) : (.+?)\), ni celui de Playwright \((.+)\)\. Contournement : .+$/,
+    (m) => `the rendering Chrome is not responding (${m[1]}: ${raisonChrome(m[2])}), nor is Playwright's (${m[3]}). Workaround: MS_CHROME=<path to another chrome-headless-shell>, or restart the machine`],
+  [/^le Chrome de rendu ne répond pas \((.+?) : (.+?)\), et aucun chrome-headless-shell de Playwright n'est installé\. Contournement : .+$/,
+    (m) => `the rendering Chrome is not responding (${m[1]}: ${raisonChrome(m[2])}), and no Playwright chrome-headless-shell is installed. Workaround: bunx playwright install chromium-headless-shell, then MS_CHROME=<path to chrome-headless-shell>`],
   [/^route inconnue$/, () => "unknown route"],
   [/^film inconnu$/, () => "unknown film"],
   [/^fichier audio inconnu$/, () => "unknown audio file"],
@@ -146,6 +169,7 @@ const REGLES: Regle[] = [
   [/^réponse du service illisible$/, () => "unreadable response from the service"],
   [/^adresse d'Anthropic refusée : (.+)$/, (m) => `Anthropic address refused: ${m[1]}`],
   [/^clé API Anthropic attendue \(elle commence par « sk-ant- »\)$/, () => `an Anthropic API key is expected (it starts with "sk-ant-")`],
+  [/^clé API invalide : une seule ligne, sans espace$/, () => `invalid API key: a single line, no spaces`],
   [/^pas connecté à un service : le régler dans Réglages › Service$/, () => "not connected to a service: set one up under Settings › Service"],
   [/^aucune clé API Anthropic : la saisir dans les réglages$/, () => "no Anthropic API key: enter it in Settings"],
   [/^requête vers le service refusée : elle porte une clé Anthropic \((.+)\)\. La clé du client ne part jamais au service ; retire-la du texte\.$/, (m) => `request to the service refused: it carries an Anthropic key (${({ "en-tête x-api-key": "x-api-key header", "en-tête": "header", "corps de la requête": "request body" } as Record<string, string>)[m[1]] ?? m[1]}). Your key is never sent to the service; remove it from the text.`],
@@ -297,21 +321,6 @@ const REGLES: Regle[] = [
   [/^fichier de (\d+) octets, rendu suspect$/, (m) => `${m[1]}-byte file, suspicious render`],
   [/^conteneur de ([\d.]+) s pour une vidéo de ([\d.]+) s$/, (m) => `${m[1]} s container for a ${m[2]} s video`],
   [/^scène libre : (.+)$/s, (m) => `custom scene: ${m[1]}`],
-  // Forfaits et filigrane (lot 1.3) : refus du forfait (src/forfait/decision.ts), contrôle du filigrane (rendu serveur,
-  // rendu web, studio web).
-  [/^refusé par le forfait : (.+)$/s, (m, t) => `refused by your plan: ${m[1].split(" ; ").map(t).join("; ")}`],
-  [/^le forfait (\S+) ne rend pas le format (\S+) \(formats : (.+)\)$/, (m) => `the ${m[1]} plan does not render the ${m[2]} format (formats: ${m[3]})`],
-  [/^film de (\d+) s : le forfait (\S+) s'arrête à (\d+) s$/, (m) => `${m[1]} s film: the ${m[2]} plan stops at ${m[3]} s`],
-  [/^la qualité maximale \(export définitif\) n'est pas dans le forfait (\S+)$/, (m) => `maximum quality (final export) is not included in the ${m[1]} plan`],
-  [/^les lots ne sont pas dans le forfait (\S+)$/, (m) => `batches are not included in the ${m[1]} plan`],
-  [/^le forfait (\S+) permet (\d+) marque\(s\) ; (\d+) demandée\(s\)$/, (m) => `the ${m[1]} plan allows ${m[2]} brand(s); ${m[3]} requested`],
-  [/^forfait (\S+) : rendu en (\S+) \((\S+) demandé\)$/, (m) => `${m[1]} plan: rendered in ${m[2]} (${m[3]} requested)`],
-  [/^filigrane du forfait gratuit absent ou altéré dans la vidéo \(écart ([\d.]+) sur 255, (\d+) au plus\) : film refusé$/,
-    (m) => `free-plan watermark missing or altered in the video (difference ${m[1]} out of 255, at most ${m[2]}): film refused`],
-  [/^filigrane du forfait gratuit posé sur (\d+) image\(s\) sur (\d+) : rendu refusé$/, (m) => `free-plan watermark applied to ${m[1]} frame(s) out of ${m[2]}: render refused`],
-  [/^filigrane du forfait gratuit : image de référence absente : film refusé$/, () => "free-plan watermark: reference image missing: film refused"],
-  [/^contrôle du filigrane impossible : (.+)$/s, (m) => `watermark check failed: ${m[1]}`],
-  [/^filigrane impossible : (.+)$/s, (m) => `watermark could not be applied: ${m[1]}`],
 ];
 
 /** Message du moteur pour l'interface : en français tel quel ; en anglais traduit s'il est connu, sinon tel quel. */
@@ -334,10 +343,14 @@ export function traduireTravail(type: string, langue: LangueInterface): string {
 // Lignes de progression les plus vues pendant un travail ; le reste du journal (refus de Claude, détails) reste en
 // français, comme les journaux.
 const JOURNAL: Regle[] = [
+  [/^(\s*)avertissement : prix de (.+) inconnu, le plafond de dépense du film ne compte que les coûts annoncés par le fournisseur$/, (m) => `${m[1]}warning: the price of ${m[2]} is unknown, so the film's spending cap only counts the costs its provider reports`],
+  [/^(\s*)navigateur de Playwright absent : l'étude prend le Chrome du rendu .+$/, (m) => `${m[1]}Playwright's browser is missing: the study uses the rendering Chrome (downloaded once, about 140 MB)`],
+  [/^(\s*)Chrome de Remotion sans réponse \((.+?)\) : rendu avec le chrome-headless-shell de Playwright, (.+)$/, (m) => `${m[1]}Remotion's Chrome is not responding (${raisonChrome(m[2])}): rendering with Playwright's chrome-headless-shell, ${m[3]}`],
+  [/^(\s*)storyboard gardé, scènes libres à écrire$/, (m) => `${m[1]}storyboard kept, custom scenes still to be written`],
   [/^(\s*)rendu (\d+) %$/, (m) => `${m[1]}render ${m[2]} %`],
   [/^(\s*)étude de (\S+)…$/, (m) => `${m[1]}studying ${m[2]}…`],
   [/^(\s*)storyboard : essai (\d+)\/(\d+), .+…$/, (m) => `${m[1]}storyboard: attempt ${m[2]}/${m[3]}…`],
-  [/^(\s*)retouche de la scène (\d+) : essai (\d+)\/(\d+), appel à Claude…$/, (m) => `${m[1]}editing scene ${m[2]}: attempt ${m[3]}/${m[4]}, asking Claude…`],
+  [/^(\s*)retouche de la scène (\d+) : essai (\d+)\/(\d+), appel (?:à Claude|au modèle( .+)?)…$/, (m) => `${m[1]}editing scene ${m[2]}: attempt ${m[3]}/${m[4]}, asking ${m[0].includes("appel à Claude") ? "Claude" : `the model${m[5] ?? ""}`}…`],
   [/^(\s*)scène libre (\d+), essai (\d+)\/(\d+) \(([^)]+)\) : .+…$/, (m) => `${m[1]}custom scene ${m[2]}, attempt ${m[3]}/${m[4]} (${m[5]})…`],
   [/^(\s*)scène libre (\d+) acceptée \(essai (\d+), ([^)]+)\) : (.+)$/, (m) => `${m[1]}custom scene ${m[2]} accepted (attempt ${m[3]}, ${m[4]}): ${m[5]}`],
   [/^(\s*)enregistrement de l'écran pendant (\d+) s…$/, (m) => `${m[1]}recording the screen for ${m[2]} s…`],
@@ -349,6 +362,10 @@ export function traduireLigneJournal(ligne: string, langue: LangueInterface): st
     const m = ligne.match(motif);
     if (m) return f(m, (x) => x);
   }
+  // Fin d'un travail en échec : l'erreur, si elle est connue.
+  const e = /^(échec|erreur) : (.+)$/.exec(ligne);
+  const connue = e && traduireMessage(e[2], langue);
+  if (e && connue !== e[2]) return `${e[1] === "échec" ? "failed" : "error"}: ${connue}`;
   return ligne;
 }
 

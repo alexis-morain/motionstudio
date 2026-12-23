@@ -9,6 +9,11 @@ import { sansEssais } from "../scripts/constantes-publiques";
 const HORS_APP = new Set(["@remotion/cli", "@remotion/player", "@remotion/web-renderer", "@remotion/google-fonts", "@remotion/whisper-webgpu"]);
 export const dependancesDuMoteur = (deps: Record<string, string>) => Object.fromEntries(Object.entries(deps).filter(([n]) => !HORS_APP.has(n)));
 
+// Tirés par le Claude Agent SDK et inutiles à l'app, retirés après l'installation des dépendances (bun n'a pas d'option pour
+// en écarter un seul) : le binaire Claude Code (340 Mo, jamais redistribué : téléchargé chez Anthropic sur un clic,
+// src/installer.ts) et @anthropic-ai/sdk (34 Mo, dépendance de types que sdk.mjs n'importe pas).
+export const RETIRES_APRES_INSTALLATION = /^@anthropic-ai\/(claude-agent-sdk-.+|sdk)$/;
+
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".json", "/index.ts", "/index.tsx"];
 
 // Sources lues par webpack quand le moteur serveur assemble la composition (src/index.ts) : le graphe des imports

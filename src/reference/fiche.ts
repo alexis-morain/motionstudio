@@ -1,8 +1,6 @@
 // Fiche de référence : Claude lit les images clés et décrit la structure ; la fiche devient une consigne de storyboard.
-import type { PlanImage } from "./coupes";
-// Branche Claude chargée à l'appel seulement : le prompt du storyboard (src/prompts) importe ce fichier, et doit se
-// bâtir pour un navigateur (studio web, lot W7) sans tirer le disque.
-import type { AppelTexte, Claude } from "../claude";
+// Pur : le prompt du storyboard (src/prompts) importe ce fichier, et doit se bâtir pour un navigateur (studio web, lot W7)
+// et pour le service. L'appel à Claude, qui tire le disque et le SDK, est dans analyser.ts.
 export { promptFiche } from "../prompts/fiche";
 
 export const TRANSITIONS = ["rideau", "glissement", "gauche", "droite", "haut", "bas", "zoom-avant", "zoom-arriere"] as const;
@@ -11,13 +9,6 @@ export type FichePlan = { debut: number; fin: number; description: string; trans
 export type Fiche = { accroche: string; plans: FichePlan[]; rythme: string; reste: string[]; remplace: string[] };
 
 const sec = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")} s`;
-
-// La fiche par la branche Claude du projet (locale : images lues par Read ; clé ou Worker : images jointes).
-export async function analyserReference(plans: PlanImage[], appel?: Claude | AppelTexte, dossier?: string): Promise<Fiche> {
-  const { appelerEtNoter, choisirClaude, commeClaude } = await import("../claude");
-  const claude = commeClaude(appel ?? choisirClaude(dossier));
-  return extraireFiche(await appelerEtNoter(claude, "fiche", { plans }, { dossier, quoi: "fiche du film de référence" }));
-}
 
 // Pure : trouve et valide l'objet JSON dans la réponse de Claude.
 export function extraireFiche(texte: string): Fiche {

@@ -9,6 +9,8 @@ import { storyboardMarkdown } from "../storyboard/markdown";
 import { copierProjet, lireJson, lireTexte, NOM_PROJET, type Stockage } from "./stockage";
 import { ecrireZip, lireZip, sansDossierRacine } from "./zip";
 import { lireCoutsProjet } from "./couts";
+import { coutsDeCopie } from "../couts-commun";
+import { etatPlafond } from "../claude/plafond";
 import { FICHIER_TRAVAIL, JOURNAL, nombreDeVersions, travailEnCours } from "../web/projet-web";
 
 // travail : celui que mène la page du studio web (Claude, lot W7), lu dans web/travail.json.
@@ -70,6 +72,7 @@ export async function detailProjet(s: Stockage, nom: string) {
     historique: await nombreDeVersions(s, nom), lint: await lireLintProjet(s, nom),
     // Coûts du projet (lot 0.5), comme le studio local : total par devise, dépense d'images (plafond de 0,50 € par film).
     ...coutsDuProjet((await lireCoutsProjet(s, nom)).postes),
+    plafondModele: etatPlafond(await lireTexte(s, nom, "projet.json"), await lireCoutsProjet(s, nom)),
     dateStoryboard: fichiers.find((f) => f.chemin === "storyboard.json")?.modifie ?? 0,
     storyboardMd: await lireTexte(s, nom, "STORYBOARD.md") ?? "",
     rendu: rendu && { ...rendu, secondesDeCalcul: rendu.secondesDeCalcul ?? rendu.secondes },
@@ -115,7 +118,9 @@ async function nomLibre(s: Stockage, voulu: string): Promise<string> {
 export async function dupliquerProjet(s: Stockage, nom: string): Promise<string> {
   if (!(await s.lister(nom)).length) throw new ErreurProjet("film inconnu", 404);
   const copie = await nomLibre(s, `${nom}-copie`.slice(0, 80));
-  await copierProjet(s, nom, s, copie, (c) => !/^(travail\.log|rendu\.(debut|log))$/.test(c));
+  await copierProjet(s, nom, s, copie, (c) => !/^(travail\.log|rendu\.(debut|log)|couts\.json)$/.test(c));
+  // Comme `ms copier` : les dépenses de l'original ne sont pas recomptées, le plafond réglé (projet.json) reste.
+  if (await s.lire(nom, "couts.json")) await s.ecrire(copie, "couts.json", JSON.stringify(coutsDeCopie(await lireCoutsProjet(s, nom), nom), null, 2));
   return copie;
 }
 
@@ -138,7 +143,8 @@ export async function exporterProjet(s: Stockage, nom: string, o: { versions?: b
   const entrees = [];
   for (const f of await s.lister(nom)) {
     if (/^(travail\.log|rendu\.(debut|log))$/.test(f.chemin) || (!o.versions && f.chemin.startsWith("rendus/")) || f.chemin.startsWith("web/")) continue;
-    const b = await s.lire(nom, f.chemin);
+    // Un film exporté puis importé est une copie : compteur à zéro, provenance notée.
+    const b = f.chemin === "couts.json" ? new Blob([JSON.stringify(coutsDeCopie(await lireCoutsProjet(s, nom), nom, "export"), null, 2)]) : await s.lire(nom, f.chemin);
     if (b) entrees.push({ chemin: f.chemin, donnees: new Uint8Array(await b.arrayBuffer()) });
   }
   if (!entrees.length) throw new ErreurProjet("film inconnu", 404);

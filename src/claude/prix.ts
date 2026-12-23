@@ -1,6 +1,6 @@
 // Prix des modèles Claude : un seul fichier daté (prix.json), lu par le moteur et par le service.
 import PRIX from "./prix.json";
-import type { Jetons, ModeleCourt } from "./types";
+import type { Jetons, Niveau } from "./types";
 
 type Tarif = { entree: number; ecritureCache: number; lectureCache: number; sortie: number };
 // Palier : quand le prompt (entrée, lecture et écriture de cache) dépasse `auDela` jetons, toute la requête prend ces prix.
@@ -10,9 +10,11 @@ const MODELES = PRIX.modeles as Record<string, Modele>;
 export const DATE_PRIX = PRIX.date;
 export const SOURCE_PRIX = PRIX.source;
 
-export function identifiantModele(m: ModeleCourt | string): string {
+export function identifiantModele(m: Niveau | string): string {
   return (PRIX.alias as Record<string, string>)[m] ?? m;
 }
+
+export const prixConnu = (modele: string): boolean => identifiantModele(modele) in MODELES;
 
 /** Coût en USD d'un appel, d'après les jetons comptés par l'API. */
 export function coutDe(modele: string, j: Jetons): number {

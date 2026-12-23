@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-22",
+  "devise": "USD",
+  "unite": "dollars par million de jetons",
+  "note": "Fournisseurs hors Anthropic (dont les prix sont dans prix.json). Relevés le 22/12/2026 par veille documentaire, à confirmer au lot de mesure. entree = jetons d'entrée non mis en cache ; lectureCache (facultatif) = jetons d'entrée lus du cache, au prix d'entrée s'il manque. Un modèle absent a un coût inconnu (coutConnu: false), jamais 0 ; le coût renvoyé par l'API (OpenRouter, usage.cost) passe avant cette table. deepseek-v4-pro : tarif de pointe, prudent.",
+  "fournisseurs": {
+    "openai": {
+      "source": "https://platform.openai.com/docs/models",
+      "modeles": {
+        "gpt-6.3-astra": { "entree": 8, "sortie": 40 },
+        "gpt-6.2-sol": { "entree": 2, "sortie": 10 },
+        "gpt-6-luna": { "entree": 0.1, "sortie": 0.5 }
+      }
+    },
+    "gemini": {
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "modeles": {
+        "gemini-4-neon": { "entree": 3, "sortie": 15 },
+        "gemini-4-carbon": { "entree": 4, "sortie": 20 },
+        "gemini-helium": { "entree": 1.5, "sortie": 7.5 }
+      }
+    },
+    "mistral": {
+      "source": "https://docs.mistral.ai/models",
+      "modeles": {
+        "mistral-large-4-0": { "entree": 0.7, "sortie": 2.1 },
+        "mistral-5-flash": { "entree": 0.21, "sortie": 0.6 }
+      }
+    },
+    "groq": {
+      "source": "https://console.groq.com/docs/models",
+      "modeles": {
+        "openai/gpt-oss-120b": { "entree": 0.33, "sortie": 0.71 },
+        "openai/gpt-oss-20b": { "entree": 0.17, "sortie": 0.36 }
+      }
+    },
+    "deepseek": {
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "modeles": {
+        "deepseek-v4-pro": { "entree": 1.32, "sortie": 3.96 },
+        "deepseek-flash": { "entree": 0.3, "sortie": 1.2 }
+      }
+    },
+    "together": {
+      "source": "https://docs.together.ai/docs/serverless-models",
+      "modeles": {
+        "zai-org/GLM-5.3": { "entree": 1.26, "sortie": 3.96 },
+        "zai-org/GLM-5.3-Flash": { "entree": 0.15, "sortie": 0.5 }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "etape": "étude et storyboard",
+    "commande": "bun scripts/ms.ts film https://booklibre.app films/ex-social-booklibre --modele social --format 9:16 --duree 15 --brief \"Post vertical pour faire connaître Booklibre, une seule idée.\"",
+    "debut": "2026-12-22T23:37:07.577Z",
+    "secondes": 28.2,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-social-booklibre --musique wallpaper --bruitages",
+    "debut": "2026-12-22T23:37:35.839Z",
+    "secondes": 21.1,
+    "code": 0
+  }
+]

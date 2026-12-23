@@ -3,7 +3,6 @@
 import { dimensions, FPS, TRANSITION_IMAGES, type Format, type Scene } from "./schema";
 import { lignesDeSousTitres, parametresSousTitres } from "./sous-titres-texte";
 import { tempsDesPoints } from "../storyboard/controles";
-import { geometrieFiligrane } from "./filigrane-regles";
 
 export type Rect = { x: number; y: number; l: number; h: number };
 // Un nœud de texte : ses rectangles (un par ligne), la taille de sa police, les conteneurs qui le coupent
@@ -16,32 +15,7 @@ export type Defaut =
   | { regle: "hors-cadre" | "coupe"; texte: string; cote: Cote; depassement: number }
   | { regle: "chevauchement"; texte: string; autre: string }
   | { regle: "mot-coupe"; texte: string; mot: string }
-  | { regle: "sous-titres"; texte: string; depassement: number }
-  | { regle: "filigrane"; texte: string; probleme: string };
-
-// Filigrane du forfait gratuit (lot 1.3) : posé sur les images après la composition (filigrane-dessin.ts), il n'est
-// pas dans le DOM. La sonde vérifie qu'aucun texte de scène ne passe sous sa zone (estimée large : le texte du
-// filigrane fait environ 6,6 fois la taille de sa police).
-export function zoneFiligrane(cadre: { largeur: number; hauteur: number }): Rect {
-  const g = geometrieFiligrane(cadre.largeur, cadre.hauteur);
-  const l = g.police * 9.5, h = g.police * 1.9;
-  return { x: cadre.largeur - g.droite - l, y: g.haut, l, h };
-}
-
-export function analyserFiligrane(boites: BoiteTexte[], cadre: { largeur: number; hauteur: number }, attendu: boolean): Defaut[] {
-  if (!attendu) return [];
-  const z = zoneFiligrane(cadre);
-  const defauts: Defaut[] = [];
-  const vus = new Set<number>();
-  for (const b of boites) {
-    if (vus.has(b.groupe) || !b.texte.trim()) continue;
-    if (b.rects.some((r) => intersection(encre(r, b.police), z) > TOLERANCE * TOLERANCE)) {
-      vus.add(b.groupe);
-      defauts.push({ regle: "filigrane", texte: (b.bloc?.trim() || b.texte).trim().replace(/\s+/g, " "), probleme: "passe sous le filigrane du forfait gratuit (coin haut droit)" });
-    }
-  }
-  return defauts;
-}
+  | { regle: "sous-titres"; texte: string; depassement: number };
 
 // Formes mesurées en plus des textes : la pastille des sous-titres et les boîtes de contenu (carte, image, fond d'un
 // bloc), pour voir une pastille qui mord sur le bas d'une carte même sans texte dessous (retour du checker, 9:16).
@@ -186,7 +160,6 @@ const LIEU: Record<Cote, string> = { gauche: "à gauche", droite: "à droite", h
 
 // Le défaut en une phrase, renvoyée telle quelle au modèle (storyboard, scène libre) ou montrée dans le studio.
 export function decrireDefaut(scene: number, d: Defaut): string {
-  if (d.regle === "filigrane") return `scène ${scene} : le texte « ${court(d.texte)} » ${d.probleme}, éloigne-le de ce coin`;
   if (d.regle === "chevauchement") return `scène ${scene} : le texte « ${court(d.texte)} » chevauche « ${court(d.autre)} », raccourcis l’un des deux`;
   if (d.regle === "mot-coupe") return `scène ${scene} : le mot « ${court(d.mot)} » est coupé en deux lignes dans « ${court(d.texte)} », raccourcis le texte ou choisis un mot plus court`;
   if (d.regle === "sous-titres") return `scène ${scene} : la pastille des sous-titres recouvre « ${court(d.texte)} » (${d.depassement} px), remonte-le au-dessus des sous-titres (scène libre : rien sous useZone().bas)`;

@@ -44,12 +44,9 @@ describe("serveur de la page de rendu", () => {
       expect((await fetch(`${s.url}/sortie?jeton=${envoi}`, { ...avec, method: "POST", body: new Uint8Array([1, 2, 3]) })).status).toBe(200);
       expect([...(await s.sortie)]).toEqual([1, 2, 3]);
       expect((await fetch(`${s.url}/sortie?jeton=${envoi}`, { ...avec, method: "POST", body: new Uint8Array([4]) })).status).toBe(403); // une seule sortie
-      // Référence du filigrane : jeton à part, donné une fois ; le jeton d'envoi ne l'ouvre pas.
-      expect((await fetch(`${s.url}/filigrane?jeton=${envoi}`, { ...avec, method: "POST", body: new Uint8Array([7]) })).status).toBe(403);
-      const ref = await (await fetch(`${s.url}/jeton-reference`, avec)).text();
-      expect((await fetch(`${s.url}/filigrane?jeton=${ref}`, { ...avec, method: "POST", body: new Uint8Array([5, 6]) })).status).toBe(200);
-      expect([...(await s.reference)]).toEqual([5, 6]);
-      expect((await fetch(`${s.url}/filigrane?jeton=${ref}`, { ...avec, method: "POST", body: new Uint8Array([8]) })).status).toBe(403);
+      // Plus de référence du filigrane (projet libre) : ni jeton à part, ni route de réception.
+      expect((await fetch(`${s.url}/jeton-reference`, avec)).status).toBe(404);
+      expect((await fetch(`${s.url}/filigrane?jeton=${envoi}`, { ...avec, method: "POST", body: new Uint8Array([7]) })).status).toBe(404);
       // Safari : l'entrée pose le témoin une seule fois.
       const e = await fetch(`${s.url}/entree?c=${s.cookie}&auto=1`, { redirect: "manual" });
       expect(e.status).toBe(303);

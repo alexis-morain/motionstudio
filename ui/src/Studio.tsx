@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { dureeFilmImages, film as schemaFilm, FPS, TRANSITION_IMAGES, TRANSITIONS, type Film, type Scene, type Transition } from "../../src/film/schema";
 import { regleParPaire } from "../../src/film/raccord";
+import { peutPrendreUnFondFort, scenesFortes } from "../../src/film/temps-fort";
 
 import { api, type Detail, type Musique, type Voix } from "./api";
 import { Apercu } from "./Apercu";
@@ -17,6 +18,11 @@ import { IconeBas, IconeCamera, IconeCopie, IconeCorbeille, IconeEcran, IconeEnv
 import { Segmente } from "./Nouveau";
 import { useCapacites } from "./capacites";
 import { creditsGeneration, creditsMusique } from "../../src/fournisseurs/medias-commun";
+import { AideBulle } from "./AideBulle";
+import { DepensesFilm } from "./DepensesFilm";
+import { ta } from "./i18n/aide";
+import { ecartDuree } from "./visite-etapes";
+import { signalerEditeur } from "./Visite";
 
 type Onglet = "scene" | "style" | "audio" | "medias" | "export";
 const ONGLETS: Onglet[] = ["scene", "style", "audio", "medias", "export"];
@@ -28,6 +34,9 @@ function Ligne({ texte }: { texte: string }) {
   return l === texte && langue() !== "fr" ? <span lang="fr">{texte}</span> : <>{l}</>;
 }
 const derniere = (d: Detail) => <Ligne texte={d.journal.at(-1) ?? ""} />;
+
+// Le total du film n'est pas répété à côté du bouton des dépenses quand il n'y a que celles du modèle.
+const totalDejaDit = (d: Detail) => d.plafondModele.depense > 0 && Object.keys(d.coutTotal).length === 1 && Math.abs((d.coutTotal.USD ?? 0) - d.plafondModele.depense) < 0.001;
 
 function debutsScenes(f: Film) {
   const d: number[] = [];
@@ -56,6 +65,11 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   }, [nom]);
 
   useEffect(() => { charger(); }, [charger]);
+  // Guide du premier film : l'éditeur dit où il en est (storyboard, travail, onglet, film rendu).
+  useEffect(() => {
+    signalerEditeur(d ? { nom, storyboard: !!brouillon, travail: d.travail?.type ?? null, etat: d.etat, onglet, sansSite: !!d.projet.sansSite } : null);
+  }, [d, nom, !!brouillon, onglet]);
+  useEffect(() => () => signalerEditeur(null), []);
   useEffect(() => {
     if (!d?.travail) return;
     const t = setInterval(() => { charger(); rafraichirListe(); }, 1500);
@@ -148,15 +162,16 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
         </div>
         <div className="actions-studio">
           {d.projet.marque ? <a className="meta-studio" href={`#/marques/${d.projet.marque}`}>{t.studio.marque(d.projet.marque)}</a> : null}
-          {/* Studio web : aucun montant en argent, les prix se disent en unités du service. */}
-          {!estWeb() && Object.keys(d.coutTotal).length ? <span className="meta-studio" title={t.studio.coutTitre}>{Object.entries(d.coutTotal).map(([dv, v]) => montant(v, dv === "EUR" ? "EUR" : "USD")).join(" + ")}</span> : null}
+          <DepensesFilm key={nom} d={d} recharger={charger} />
+          {/* Studio web : aucun total en argent ici, les prix se disent en unités du service. */}
+          {!estWeb() && Object.keys(d.coutTotal).length && !totalDejaDit(d) ? <span className="meta-studio" title={t.studio.coutTitre}>{Object.entries(d.coutTotal).map(([dv, v]) => montant(v, dv === "EUR" ? "EUR" : "USD")).join(" + ")}</span> : null}
           {d.travail ? <span className="etat-en-cours"><span className="point" />{travail(d.travail.type)}</span> : null}
           {brouillon ? (
             <Segmente nom={t.commun.format} valeur={brouillon.format} maj={(format) => maj({ ...brouillon, format })}
               options={[{ v: "16:9", l: "16:9" }, { v: "4:5", l: "4:5" }, { v: "1:1", l: "1:1" }, { v: "9:16", l: "9:16" }]} />
           ) : null}
           {modifie ? <button type="button" disabled={!validation?.success} onClick={enregistrer} title="Cmd+S">{t.commun.enregistrer}</button> : <span className="etat-enregistre">{t.commun.enregistre}</span>}
-          <button type="button" className="principal" disabled={!brouillon} onClick={() => setOnglet("export")}><IconeExport /> {t.studio.exporter}</button>
+          <button type="button" className="principal" data-visite="exporter" disabled={!brouillon} onClick={() => setOnglet("export")}><IconeExport /> {t.studio.exporter}</button>
         </div>
       </header>
 
@@ -166,13 +181,13 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
       {!brouillon ? (
         <main className="attente">
           {d.travail ? (
-            <div><h2>{t.studio.preparationTitre}</h2><p>{t.studio.preparationTexte}</p><pre>{derniere(d)}</pre></div>
+            <div data-visite="preparation"><h2>{t.studio.preparationTitre}</h2><p>{t.studio.preparationTexte}</p><pre>{derniere(d)}</pre></div>
           ) : (
             <div>
               <h2>{d.projet.sansSite ? t.studio.attenteSansSite : t.studio.attenteVide}</h2>
               <p>{d.projet.sansSite ? t.studio.texteSansSite : d.projet.marque ? t.studio.texteMarque : t.studio.texteEchec}</p>
               {d.projet.sansSite || d.projet.marque ? <Medias d={d} recharger={charger} agir={agir} /> : <pre lang="fr" translate="no">{d.journal.join("\n")}</pre>}
-              <Reecrire d={d} agir={agir} libelle={t.studio.ecrireStoryboard} />
+              <Reecrire d={d} agir={agir} libelle={t.studio.ecrireStoryboard} visite="ecrire-storyboard" />
             </div>
           )}
         </main>
@@ -203,7 +218,8 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
               {onglet === "scene" && scene ? (
                 <>
                   <div className="tete-scene">
-                    <h3>{nomsScenes()[scene.type]} <small>{t.studio.sceneN(selection + 1)}</small></h3>
+                    <h3>{nomsScenes()[scene.type]} <small>{t.studio.sceneN(selection + 1)}</small>
+                      {scene.type === "libre" ? <AideBulle sujet={ta().contexte.libre.sujet}>{ta().contexte.libre.texte}</AideBulle> : null}</h3>
                     <div className="outils">
                       <button className="icone" title={t.studio.monter} aria-label={t.studio.monter} disabled={selection === 0} onClick={() => deplacer(-1)}><IconeHaut /></button>
                       <button className="icone" title={t.studio.descendre} aria-label={t.studio.descendre} disabled={selection === brouillon.scenes.length - 1} onClick={() => deplacer(1)}><IconeBas /></button>
@@ -223,6 +239,15 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                       <select value={scene.transition ?? ""} onChange={(e) => majScene({ ...scene, transition: (e.target.value || undefined) as Transition | undefined } as Scene)}>
                         <option value="">{t.studio.automatique}</option>
                         {TRANSITIONS.map((x) => <option key={x} value={x}>{t.transitions[x]}</option>)}
+                      </select>
+                    </Champ>
+                  ) : null}
+                  {peutPrendreUnFondFort(scene.type) ? (
+                    <Champ libelle={t.studio.fondScene} aide={fondDe(scene) ? undefined : t.studio.automatiqueAvec(scenesFortes(brouillon)[selection] ? t.studio.fondFort : t.studio.fondNormal)}>
+                      <select value={fondDe(scene) ?? ""} onChange={(e) => majScene({ ...scene, fond: (e.target.value || undefined) as "normal" | "fort" | undefined } as Scene)}>
+                        <option value="">{t.studio.automatique}</option>
+                        <option value="fort">{t.studio.fondFort}</option>
+                        <option value="normal">{t.studio.fondNormal}</option>
                       </select>
                     </Champ>
                   ) : null}
@@ -259,9 +284,13 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
             </div>
           </aside>
 
-          <section className="bande" aria-label={t.studio.scenesAria}>
+          <section className="bande" aria-label={t.studio.scenesAria} data-visite="scenes">
             <div className="bande-entete">
-              <span>{t.studio.nbScenes(brouillon.scenes.length, valide ? `${sec(dureeFilmImages(valide) / FPS)} s` : "…")}</span>
+              <span className="rangee">
+                {t.studio.nbScenes(brouillon.scenes.length, valide ? `${sec(dureeFilmImages(valide) / FPS)} s` : "…")}
+                <EcartDuree d={d} f={valide} />
+                <AideBulle sujet={ta().contexte.timeline.sujet}>{ta().contexte.timeline.texte}</AideBulle>
+              </span>
               <span className="rangee">
                 <label className="ajout-scene">
                   <IconePlus /> {t.studio.ajouterScene}
@@ -418,7 +447,7 @@ function Demande({ d, position, agir, modifie }: { d: Detail; position: number; 
   const enCours = d.travail?.type === "modification";
   const t = tx().demande;
   return (
-    <div className="bloc-demande">
+    <div className="bloc-demande" data-visite="demande">
       <Champ libelle={t.libelle} aide={t.aide}>
         <textarea rows={2} maxLength={500} value={texte} onChange={(e) => setTexte(e.target.value)} />
       </Champ>
@@ -444,8 +473,10 @@ function Libre({ d, s, position, agir, modifie }: { d: Detail; s: Extract<Scene,
   const code = s.fichier ? d.codes[s.fichier] : undefined;
   const essais = d.journal.filter((l) => /scène libre \d+/.test(l));
   const t = tx().libre;
+  const capacites = useCapacites();
   return (
     <div className="bloc-libre">
+      {capacites?.avertissementLibre ? <p className="aide" role="note">{capacites.avertissementLibre === "local" ? t.avertissementLocal : t.avertissementInconnu}</p> : null}
       <button type="button" disabled={!!d.travail || modifie || s.intention.trim().length < 10}
         title={modifie ? tx().demande.enregistreDabord : undefined}
         onClick={() => agir(() => api.ecrireLibre(d.nom, position, s.intention), t.lancee)}>
@@ -488,7 +519,7 @@ function Controle({ d, agir, modifie }: { d: Detail; agir: Agir; modifie: boolea
   );
 }
 
-function Reecrire({ d, agir, compact, libelle }: { d: Detail; agir: Agir; compact?: boolean; libelle?: string }) {
+function Reecrire({ d, agir, compact, libelle, visite }: { d: Detail; agir: Agir; compact?: boolean; libelle?: string; visite?: string }) {
   const [ouvert, setOuvert] = useState(!compact);
   const [brief, setBrief] = useState(d.projet.brief ?? "");
   const t = tx();
@@ -497,13 +528,15 @@ function Reecrire({ d, agir, compact, libelle }: { d: Detail; agir: Agir; compac
     <div className={compact ? "reecrire flottant" : "reecrire"}>
       <textarea rows={3} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={t.reecrire.placeholder} />
       <div className="rangee">
-        <button type="button" className="principal" disabled={!!d.travail} onClick={() => { agir(() => api.regenerer(d.nom, brief)); if (compact) setOuvert(false); }}>{libelle ?? t.reecrire.tout}</button>
+        <button type="button" className="principal" data-visite={visite} disabled={!!d.travail} onClick={() => { agir(() => api.regenerer(d.nom, brief)); if (compact) setOuvert(false); }}>{libelle ?? t.reecrire.tout}</button>
         {compact ? <button type="button" className="lien" onClick={() => setOuvert(false)}>{t.commun.annuler}</button> : null}
       </div>
       {compact ? <p className="aide">{t.reecrire.aide}</p> : null}
     </div>
   );
 }
+
+const fondDe = (s: Scene) => (s as { fond?: "normal" | "fort" }).fond;
 
 function Style({ f, maj, d, agir }: { f: Film; maj: (f: Film) => void; d: Detail; agir: Agir }) {
   const t = tx().style;
@@ -515,9 +548,14 @@ function Style({ f, maj, d, agir }: { f: Film; maj: (f: Film) => void; d: Detail
   );
   return (
     <>
-      <h3>{t.couleurs}</h3>
+      <h3>{t.couleurs} <AideBulle sujet={ta().contexte.style.sujet}>{ta().contexte.style.texte}</AideBulle></h3>
       <div className="couleurs">{couleur("fond", t.fond)}{couleur("texte", t.texte)}{couleur("accent", t.accent)}</div>
       {d.etude?.palette ? <button type="button" className="lien" onClick={() => maj({ ...f, da: { ...f.da, ...d.etude!.palette } })}>{t.reprendre}</button> : null}
+      <h3>{t.tempsForts}</h3>
+      <label className="interrupteur">
+        <input type="checkbox" checked={f.tempsForts !== false} onChange={(e) => maj({ ...f, tempsForts: e.target.checked ? undefined : false })} />
+        <span>{t.tempsFortsTexte}</span>
+      </label>
       <h3>{t.appareils}</h3>
       <Segmente nom={t.appareils} valeur={f.maquettes} maj={(maquettes) => maj({ ...f, maquettes })} options={[{ v: "plat", l: t.aPlat }, { v: "3d", l: t.en3d }]} />
       <h3>{tx().commun.logo}</h3>
@@ -681,7 +719,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
         ))}
       </div>
       <p className="aide">{t.formatDuree(f.format, sec(dureeFilmImages(f) / FPS))}</p>
-      <button type="button" className="principal grand" disabled={!!d.travail || modifie || !!progresWeb} onClick={() => agir(() => api.rendre(d.nom, musique, f.format, qualite, qualiteMaximale && maximale.disponible), estWeb() ? t.renduWeb : t.renduLance)}>
+      <button type="button" className="principal grand" data-visite="rendre" disabled={!!d.travail || modifie || !!progresWeb} onClick={() => agir(() => api.rendre(d.nom, musique, f.format, qualite, qualiteMaximale && maximale.disponible), estWeb() ? t.renduWeb : t.renduLance)}>
         <IconeExport /> {enCours || progresWeb ? t.enCours : modifie ? t.enregistreAvant : t.rendre}
       </button>
       {progresWeb ? <p className="aide" role="status">{t.progresWeb(travail(progresWeb.etape), Math.round(progresWeb.progression * 100))}</p> : null}
@@ -695,7 +733,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
       {d.etat === "film" && !enCours ? (
         <div className="resultat">
           <video src={`/media/${d.nom}/film.mp4?v=${d.modifie}#t=1.5`} controls preload="metadata" />
-          <a className="bouton" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
+          <a className="bouton" data-visite="telecharger" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
           {d.rendu?.format && d.rendu.format !== f.format ? <p className="aide">{t.autreFormat(d.rendu.format, f.format)}</p> : null}
           <p className="aide">{d.rendu ? t.renduEn(d.rendu.secondesDeCalcul ?? "") : ""}{d.rendu?.son ? t.son(d.rendu.son.integre) : ""}</p>
           {d.rendu?.credit ? <p className="credit">{t.credit(credit(d.rendu.credit))}</p> : null}
@@ -716,6 +754,21 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
           </ol>
         </>
       ) : null}
+    </>
+  );
+}
+
+// Durée obtenue loin de la durée demandée à la création : dit à côté du total, avec la raison (prise en main).
+function EcartDuree({ d, f }: { d: Detail; f: Film | null }) {
+  if (!f) return null;
+  const e = ecartDuree((d.projet as { duree?: unknown }).duree, dureeFilmImages(f) / FPS, !!f.voixOff);
+  if (!e) return null;
+  const a = ta().contexte.duree;
+  const dem = sec(e.demandee);
+  return (
+    <>
+      <span className="aide">({a.demandee(dem)})</span>
+      <AideBulle sujet={a.sujet}>{e.sens === "plus" ? a.plus(dem, e.raison) : a.moins(dem, e.raison)}</AideBulle>
     </>
   );
 }

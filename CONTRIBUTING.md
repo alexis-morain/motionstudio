@@ -15,8 +15,9 @@ bun scripts/musiques.ts      # télécharge les trois musiques CC BY, hors git
 bun scripts/ms.ts ui         # studio local sur http://localhost:4317
 ```
 
-Claude écrit le storyboard : il faut Claude Code installé et connecté (`claude`), ou une clé API dans
-`MS_CLE_ANTHROPIC` avec `MS_CLAUDE=cle`.
+Un modèle d'IA écrit le storyboard : Claude Code installé et connecté (`claude`), un abonnement ChatGPT, une clé API
+ou un modèle local. Les réglages sont dans le README (« Brancher ton modèle ») ; `bun scripts/ms.ts modeles tester`
+vérifie le branchement.
 
 ## Tests
 

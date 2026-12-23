@@ -3,7 +3,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { detecterPlans } from "./coupes";
-import { analyserReference, consigneStoryboard, ficheEnMarkdown, type Fiche } from "./fiche";
+import { analyserReference } from "./analyser";
+import { consigneStoryboard, ficheEnMarkdown, type Fiche } from "./fiche";
 import { preparerReference } from "./telecharger";
 import type { AppelTexte, Claude } from "../claude";
 

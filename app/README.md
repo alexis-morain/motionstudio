@@ -27,11 +27,20 @@ d'abord, Windows x64 préparé (configuration écrite, non construite : il faut 
   imposé jusqu'au bout des redirections ; reprise par Range). Pas d'`ensureBrowser` de Remotion, qui ne vérifie rien. Il sert le
   moteur serveur, le contrôle de mise en page, les aperçus des scènes libres et l'étude des sites (Playwright le pilote
   aussi : un seul Chrome). Sans lui (hors ligne), le studio s'ouvre et rend les films par le moteur web.
-- Réglages (menu MotionStudio > Réglages…, Cmd+,) : mode Claude (clé API, Claude Code de l'utilisateur
-  « Fonctionne avec Claude Code », MCP ; Claude Code par défaut s'il est détecté), clé API Anthropic gardée par `safeStorage` (Trousseau macOS, DPAPI Windows),
+- Réglages (menu MotionStudio > Réglages…, Cmd+,) : modèle d'IA (abonnement Claude, « Fonctionne avec Claude Code »,
+  abonnement ChatGPT, clé API d'un fournisseur ou modèle local, MCP ; Claude Code par
+  défaut s'il est détecté), une clé par fournisseur et les jetons ChatGPT gardés par `safeStorage` (Trousseau macOS, DPAPI Windows),
   jamais envoyée au service (une clé devenue illisible après une reconstruction de l'app est signalée « à
   ressaisir ») ; section « Service (facultatif) » (vide par défaut) ; modèle whisper (466 Mo) téléchargé au premier
   besoin, SHA-256 vérifié.
+- Claude Code (`app/principal/claude-code.ts`, bloc `app/pages/claude-code.js` commun aux réglages et au premier
+  lancement) : trois états, absent, à connecter, prêt. S'il n'y a aucun `claude` sur l'ordinateur, « Installer »
+  télécharge l'archive npm d'Anthropic (environ 170 Mo, 340 Mo sur le disque, SHA-512 épinglé dans `src/installer.ts`)
+  dans `moteur/claude-code/<version>/`. « Se connecter » lance `claude auth login` de ce programme non modifié, avec un
+  abonnement Claude ou un compte Console : la page est celle d'Anthropic, l'app ne lit ni ne garde aucun jeton.
+  `construire.ts` retire du moteur livré les paquets de plateforme du SDK (Claude Code n'est pas redistribué) et
+  `@anthropic-ai/sdk`, inutile à l'exécution. Changer de version : `VERSION_CLAUDE_CODE`, le SDK de `package.json` et
+  les empreintes ensemble (un test les compare à `bun.lock`).
 - Fusibles d'Electron posés à l'empaquetage (`electronFuses`) : pas de `ELECTRON_RUN_AS_NODE`, de `NODE_OPTIONS` ni
   de `--inspect` sur l'app installée, `app.asar` seul et vérifié par son empreinte, cookies chiffrés
   (`tests/app-fusibles.test.ts` les lit et essaie `ELECTRON_RUN_AS_NODE`). Reste ouvert : le port de débogage de
@@ -97,7 +106,7 @@ cd app && bun construire.ts # app/dist + app/construit/darwin-arm64/moteur (vers
 # Signée Developer ID, notarisée et agrafée (Mac d'Alexis : identité et profil notarytool déjà dans le trousseau) :
 export CSC_NAME="Alexis Morain (27VZJ5H6Q9)" APPLE_KEYCHAIN_PROFILE=colophon-notarytool
 bunx electron-builder --mac dmg --arm64 --config electron-builder.config.cjs   # app signée, notarisée, agrafée
-bun notariser-dmg.ts sortie/MotionStudio-0.2.0-arm64.dmg                      # DMG signé, notarisé, agrafé
+bun notariser-dmg.ts sortie/MotionStudio-0.3.0-arm64.dmg                      # DMG signé, notarisé, agrafé
 ```
 
 Installer : ouvrir le DMG, glisser MotionStudio dans Applications, l'ouvrir. Signée et notarisée, l'app passe

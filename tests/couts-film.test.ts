@@ -14,7 +14,7 @@ import { modifierScene } from "../src/storyboard/demande";
 import { ecrireSceneLibre } from "../src/libre/generer";
 import { outilsReels } from "../src/libre/outils";
 import { garderScene } from "../src/bibliotheque/bibliotheque";
-import { analyserReference } from "../src/reference/fiche";
+import { analyserReference } from "../src/reference/analyser";
 import { doublerFilm } from "../src/langue/doubler";
 import type { Film } from "../src/film/schema";
 

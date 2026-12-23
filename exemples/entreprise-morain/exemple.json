@@ -1,0 +1,39 @@
+{
+  "titre": "morain.fr",
+  "modele": "entreprise",
+  "format": "16:9",
+  "source": {
+    "type": "site",
+    "url": "https://morain.fr"
+  },
+  "montre": {
+    "fr": "La présentation d’un freelance tirée de morain.fr : ses deux services, un chiffre et un avis client repris de la page, la photo et les couleurs du site, l’appel à réserver.",
+    "en": "A freelancer’s presentation made from morain.fr: two services, a figure and a client review taken from the page, the site’s photo and colours, and the call to book."
+  },
+  "fonctions": [
+    "charte relevée sur le site",
+    "captures du site",
+    "musique du catalogue",
+    "citation d’un client recopiée du site",
+    "film de 38,1 s pour 30 s demandées, signalé par le moteur"
+  ],
+  "retouches": [
+    {
+      "fr": "Scène 6 : le nom de l’auteur de l’avis, présent sur le site mais oublié par le storyboard, ajouté en une phrase (ms demande).",
+      "en": "Scene 6: the name of the review’s author, on the site but left out of the storyboard, added in one sentence (ms demande)."
+    }
+  ],
+  "gabarit": {
+    "modele": "entreprise",
+    "format": "16:9",
+    "duree": "30",
+    "source": "site",
+    "brief": "Présenter mon activité : le métier, pour qui, une preuve, le contact.",
+    "briefGuide": {
+      "histoire": "Le métier et la zone, ce que les clients obtiennent, une preuve, le contact.",
+      "rythme": "Posé.",
+      "look": "Les couleurs du site.",
+      "fin": "Le contact : site, mail ou téléphone."
+    }
+  }
+}

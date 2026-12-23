@@ -92,7 +92,9 @@ describe("moteur : enregistrement de l'écran par l'app (pont), faux pont local"
       expect(cles.length).toBeGreaterThanOrEqual(3);
       for (let i = 1; i < cles.length; i++) expect(cles[i] - cles[i - 1]).toBeLessThanOrEqual(0.51);
     } finally { pont.stop(true); }
-  });
+    // Deux encodages ffmpeg en synchrone (WebM libvpx, puis MP4 libx264) : 1 s ici, plus de 5 s sur un runner Windows
+    // chargé (22/12). Au délai par défaut de bun test (5 s), Bun tuait le ffprobe en cours et le journal des clics sortait faux.
+  }, 60_000);
   test("hors de l'app de bureau, ou app qui refuse : message clair", async () => {
     const { enregistrerEcranParApp } = await import("../src/etude/enregistrer");
     const { mkdtempSync } = await import("node:fs");

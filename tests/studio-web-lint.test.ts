@@ -92,7 +92,7 @@ describe("studio web : contrôle de mise en page dans le cadre isolé", () => {
     await page.click("form.formulaire-nouveau button.principal.grand");
     await page.waitForURL((u) => /#\/[a-z0-9-]+$/.test(u.hash) && !u.hash.endsWith("/nouveau"), { timeout: 15_000 });
     const nom = page.url().split("#/")[1];
-    await page.click("button:has-text('Écrire le storyboard avec Claude')", { timeout: 15_000 });
+    await page.click("button:has-text('Écrire le storyboard')", { timeout: 15_000 });
     await page.waitForSelector("text=Fini : storyboard.", { timeout: 180_000 });
     const detail = () => page.evaluate(async (n) => (await fetch(`/api/films/${n}`)).json(), nom);
 

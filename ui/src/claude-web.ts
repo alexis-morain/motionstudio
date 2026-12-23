@@ -7,13 +7,18 @@
 // d'une autre origine, qui n'atteint ni la clé (IndexedDB du studio) ni la session.
 import { creerClaudeCle, URL_ANTHROPIC_PERMISE } from "../../src/claude/cle-commun";
 import { URL_MESSAGES } from "../../src/claude/messages";
+import { avecPlafond, lirePlafondTexte } from "../../src/claude/plafond";
 import { ErreurClaude, type Claude } from "../../src/claude/types";
 import { fichiersDuFilm, preparerFilm } from "../../src/film/preparation";
 import { FPS, type Film, type Format } from "../../src/film/schema";
 import { filmDApercu, imagesDeLaScene, PARTS_APERCU } from "../../src/libre/apercu-commun";
+import { lireCoutsProjet, noterCoutProjet } from "../../src/stockage/couts";
 import { stockageOpfs } from "../../src/stockage/opfs";
 import { lireTexte, type Stockage } from "../../src/stockage/stockage";
-import { baseIndexedDb, coffreCle } from "../../src/web/cle-anthropic";
+import { baseIndexedDb, coffreFournisseur, type CoffreFournisseur } from "../../src/web/cle-anthropic";
+import { claudeFournisseur } from "../../src/claude/fournisseur-commun";
+import { fournisseurDe } from "../../src/claude/fournisseurs";
+import { CLE_REGLAGE, lireReglageWeb, origineDe, urlDe, type ReglageWeb } from "../../src/web/fournisseurs-web";
 import { avecTravail, doublerProjet, imagesDuProjet, libreProjet, retoucheProjet, storyboardProjet, type ApercuWeb, type ContexteClaude } from "../../src/web/claude-projet";
 import { etudeDuService } from "../../src/web/etude-web";
 import { lireJson } from "../../src/stockage/stockage";
@@ -24,8 +29,24 @@ import { defautsDApercu } from "../../src/film/lint-commun";
 import { policeGoogleWeb } from "../../src/web/police-web";
 import { lireReglageSauvegarde, programmerSauvegarde } from "./web";
 
-// Un seul coffre par onglet : la clé « pour cette session seulement » vit dans sa mémoire.
-export const coffre = coffreCle(baseIndexedDb());
+// Un coffre par fournisseur et par onglet (la clé « pour cette session seulement » vit dans la mémoire du coffre).
+// Celui d'Anthropic garde ses entrées d'avant : une clé déjà enregistrée reste lisible.
+const base = baseIndexedDb();
+const coffres = new Map<string, CoffreFournisseur>();
+export const coffreDe = (id: string): CoffreFournisseur => { if (!coffres.has(id)) coffres.set(id, coffreFournisseur(base, id)); return coffres.get(id)!; };
+export const coffre = coffreDe("anthropic");
+
+/** Fournisseur choisi dans les réglages (gardé dans ce navigateur, rien de secret) ; Anthropic par défaut. */
+export const reglageFournisseur = (): ReglageWeb => { try { return lireReglageWeb(JSON.parse(localStorage.getItem(CLE_REGLAGE) ?? "null")); } catch { return { id: "anthropic" }; } };
+// Le réglage de chaque fournisseur est aussi gardé à part : revenir à un fournisseur retrouve son adresse et ses modèles.
+const CLE_MEMOIRE = "ms-fournisseurs-memoire";
+export const poserReglageFournisseur = (r: ReglageWeb) => {
+  const v = lireReglageWeb(r);
+  localStorage.setItem(CLE_REGLAGE, JSON.stringify(v));
+  try { localStorage.setItem(CLE_MEMOIRE, JSON.stringify({ ...JSON.parse(localStorage.getItem(CLE_MEMOIRE) ?? "{}"), [v.id]: v })); } catch { /* réglage non gardé : sans conséquence */ }
+};
+/** Réglage à reprendre en choisissant un fournisseur : celui qu'on y avait fait, sinon rien. */
+export const reglageDuFournisseur = (id: string): ReglageWeb => { try { return lireReglageWeb({ ...JSON.parse(localStorage.getItem(CLE_MEMOIRE) ?? "{}")[id], id }); } catch { return lireReglageWeb({ id }); } };
 
 // Adresse d'Anthropic : la vraie. Studio construit pour les essais seulement (MS_ESSAIS=1, jamais la version
 // publique) : un faux Anthropic sur la boucle locale (`ms-anthropic-url`).
@@ -37,12 +58,28 @@ function adresseAnthropic(): string {
 }
 
 /** Branche Claude du studio web pour un projet, selon le mode ; langue de l'interface ajoutée aux données. */
-export async function claudeDuStudio(s: Stockage, nom: string): Promise<Claude> {
+export async function claudeDuStudio(s: Stockage, nom: string, journal: (m: string) => void = () => {}): Promise<Claude> {
   const images = imagesDuProjet(s, () => nom);
-  if ((await coffre.etat()) === "aucune") throw new ErreurClaude("aucune clé API Anthropic : la saisir dans les réglages", { definitive: true, code: "cle-absente" });
-  const base: Claude = creerClaudeCle({ cle: () => coffre.lire(), navigateur: true, images, url: adresseAnthropic(), boucle: ESSAIS });
+  const r = reglageFournisseur();
+  const f = fournisseurDe(r.id)!;
+  let claude: Claude;
+  if (r.id === "anthropic" && !r.standard && !r.fort) {
+    // Anthropic sans modèle choisi : la branche d'avant, inchangée.
+    if ((await coffre.etat()) === "aucune") throw new ErreurClaude("aucune clé API Anthropic : la saisir dans les réglages", { definitive: true, code: "cle-absente" });
+    claude = creerClaudeCle({ cle: () => coffre.lire(), navigateur: true, images, url: adresseAnthropic(), boucle: ESSAIS });
+  } else {
+    const c = coffreDe(r.id);
+    if (!f.local && (await c.etat()) === "aucune") throw new ErreurClaude(`aucune clé ${f.nom} : la saisir dans les réglages`, { definitive: true, code: "cle-absente" });
+    // La clé ne part qu'à l'origine pour laquelle elle a été saisie (le coffre rend null pour une autre).
+    claude = claudeFournisseur({ id: r.id, url: f.local ? urlDe(f, r) : undefined, standard: r.standard, fort: r.fort }, { cle: () => c.lire(origineDe(f, r)), navigateur: true, images });
+  }
+  claude = avecPlafond(claude, {
+    film: nom, journal,
+    lire: async () => ({ plafond: lirePlafondTexte(await lireTexte(s, nom, "projet.json")), couts: await lireCoutsProjet(s, nom) }),
+    noter: (l) => noterCoutProjet(s, nom, l),
+  });
   const l = langue();
-  return { branche: base.branche, appeler: (route, donnees, o) => base.appeler(route, { ...donnees, langueInterface: l } as typeof donnees, o) };
+  return { ...claude, appeler: (route, donnees, o) => claude.appeler(route, { ...donnees, langueInterface: l } as typeof donnees, o) };
 }
 
 /**
@@ -89,10 +126,11 @@ const annoncer = (d: FinClaude) => dispatchEvent(new CustomEvent("ms-claude", { 
  */
 async function lancer(nom: string, type: string, f: (c: ContexteClaude) => Promise<string | void>, autres: string[] = []) {
   const s = stockageOpfs();
-  const claude = await claudeDuStudio(s, nom);
+  let journalDuTravail: ContexteClaude["journal"];
+  const claude = await claudeDuStudio(s, nom, (m) => journalDuTravail?.(m));
   let demarre!: () => void;
   const pret = new Promise<void>((ok) => { demarre = ok; });
-  const travail = avecTravail(s, nom, type, (journal) => { demarre(); return f({ s, nom, claude, journal, apercu: apercuLibreWeb, controle: (n, film) => controleDansLeCadre(n, film),
+  const travail = avecTravail(s, nom, type, (journal) => { demarre(); journalDuTravail = journal; return f({ s, nom, claude, journal, apercu: apercuLibreWeb, controle: (n, film) => controleDansLeCadre(n, film),
     // Police de la charte du sujet : Google Fonts lu par la page, Figtree du studio en repli.
     police: (famille) => policeGoogleWeb(s, nom, famille, { repli: policeStudio }) }); });
   await Promise.race([pret, travail]);

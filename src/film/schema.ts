@@ -27,6 +27,8 @@ export const da = z.object({
     .describe("Rayons médians en px du site (999 : bouton en pilule)"),
   ombre: z.enum(["aucune", "douce", "marquee"]).optional().describe("Ombre des cartes du site"),
   palette: z.array(couleur).min(1).max(6).optional().describe("Couleurs de série de la marque, l'accent d'abord"),
+  sombre: z.object({ fond: couleur.optional(), texte: couleur.optional(), accent: couleur.optional() }).optional()
+    .describe("Thème sombre déclaré par le site (.dark), pour les fonds de temps fort"),
 });
 
 const duree = (min: number, max: number) => z.number().min(min).max(max);
@@ -53,15 +55,20 @@ export type Transition = (typeof TRANSITIONS)[number];
 const transitionScene = z.enum(TRANSITIONS).optional()
   .describe("Transition d'entrée depuis la scène précédente : zoom-avant pour entrer dans le produit, gauche/droite pour enchaîner, haut/bas entre deux idées, rideau vers la fin, glissement entre deux captures");
 
+// Fond de temps fort (src/film/temps-fort.ts) : absent, choix automatique (accroche, fin, une scène texte au plus) ;
+// « fort » le demande, « normal » le retire. Sans effet sur une scène de capture ou si aucun fond fort n'est lisible.
+const fondScene = z.enum(["normal", "fort"]).optional()
+  .describe("Fond de la scène : automatique si absent ; fort = fond d'accent, d'encre ou sombre de la charte ; normal = fond du site");
+
 // Bruitages de la scène (lot 2.5) : auto (selon le gabarit), aucun, ou une liste de sons datés.
 const sfxScene = z.union([z.literal("auto"), z.literal("aucun"),
   z.array(z.object({ t: z.number().min(0).max(20), nature: z.enum(["whoosh", "impact", "clic", "pop", "montee"]) })).max(12)]).optional()
   .describe("Bruitages : auto par défaut, aucun, ou [{t en secondes, nature}]");
 
-export const sceneOuverture = z.object({ type: z.literal("ouverture"), voix: voixScene, transition: transitionScene, sfx: sfxScene, duree: duree(DUREE_MIN.ouverture, 20), nom: ligne(40) });
+export const sceneOuverture = z.object({ type: z.literal("ouverture"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene, duree: duree(DUREE_MIN.ouverture, 20), nom: ligne(40) });
 export const sceneAccroche = z
   .object({
-    type: z.literal("accroche"), voix: voixScene, transition: transitionScene, sfx: sfxScene,
+    type: z.literal("accroche"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene,
     duree: duree(DUREE_MIN.accroche, 20),
     lignes: z.array(ligne(80)).min(1).max(2),
     motCle: z.string().min(1).max(40).optional().describe("Mot ou groupe de mots des lignes à surligner"),
@@ -114,19 +121,19 @@ export const sceneImage = z.object({
   legende: z.string().max(90).default(""),
 });
 export const sceneCitation = z.object({
-  type: z.literal("citation"), voix: voixScene, transition: transitionScene, sfx: sfxScene,
+  type: z.literal("citation"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene,
   duree: duree(DUREE_MIN.citation, 20),
   texte: ligne(220),
   auteur: z.string().max(60),
 });
 export const scenePoints = z.object({
-  type: z.literal("points"), voix: voixScene, transition: transitionScene, sfx: sfxScene,
+  type: z.literal("points"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene,
   duree: duree(DUREE_MIN.points, 20),
   points: z.array(z.object({ titre: ligne(40), detail: ligne(90) })).min(1).max(3),
 });
-export const sceneChiffre = z.object({ type: z.literal("chiffre"), voix: voixScene, transition: transitionScene, sfx: sfxScene, duree: duree(DUREE_MIN.chiffre, 20), valeur: ligne(12), legende: ligne(60) });
+export const sceneChiffre = z.object({ type: z.literal("chiffre"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene, duree: duree(DUREE_MIN.chiffre, 20), valeur: ligne(12), legende: ligne(60) });
 export const sceneFin = z.object({
-  type: z.literal("fin"), voix: voixScene, transition: transitionScene, sfx: sfxScene,
+  type: z.literal("fin"), voix: voixScene, transition: transitionScene, fond: fondScene, sfx: sfxScene,
   duree: duree(DUREE_MIN.fin, 20),
   marque: ligne(40),
   phrase: ligne(70),
@@ -209,6 +216,7 @@ export const film = z
     voixOff: z.object({ moteur: z.enum(["mac", "elevenlabs", "gratuite"]).describe("mac : voix du Mac ; elevenlabs : voix payante, par un service branché ; gratuite : voix libre du studio web"), voix: z.string().min(1) }).nullable().default(null),
     sousTitres: z.boolean().default(false).describe("Sous-titres animés de la voix off, mot dit surligné"),
     bruitages: z.boolean().default(false).describe("Bruitages : whoosh aux transitions, pops, impacts, montée vers la fin"),
+    tempsForts: z.boolean().optional().describe("Fonds de temps fort (accroche, fin) : actifs par défaut, false les retire pour tout le film"),
   })
   .refine((f) => f.scenes.at(-1)?.type === "fin", { message: "le film se termine par une scène de fin" });
 

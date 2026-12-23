@@ -1,0 +1,37 @@
+[
+  {
+    "etape": "étude et storyboard",
+    "commande": "bun scripts/ms.ts film https://motionstudio.morain.fr films/ex-lancement-motionstudio --modele lancement --brief \"Lancement de MotionStudio : logiciel libre et gratuit qui fait un film de lancement à partir d'un site, sur ta machine, avec ton modèle d'IA.\"",
+    "debut": "2026-12-22T23:30:01.635Z",
+    "secondes": 26.1,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-lancement-motionstudio --musique wallpaper --bruitages",
+    "debut": "2026-12-22T23:30:27.795Z",
+    "secondes": 27.5,
+    "code": 0
+  },
+  {
+    "etape": "retouche",
+    "commande": "bun scripts/ms.ts demande films/ex-lancement-motionstudio 6 \"Le produit accepte maintenant plusieurs modèles d'IA, pas seulement Claude. Remplace le titre « Avec ton Claude » par « Avec ton modèle d'IA » et son détail par « Claude, OpenAI, Ollama… sans compte ». Ne change rien d'autre.\"",
+    "debut": "2026-12-22T23:31:26.996Z",
+    "secondes": 11.6,
+    "code": 0
+  },
+  {
+    "etape": "retouche",
+    "commande": "bun scripts/ms.ts demande films/ex-lancement-motionstudio 3 \"Remplace « Storyboard par Claude » par « Storyboard par ton IA ». Ne change rien d'autre.\"",
+    "debut": "2026-12-22T23:31:38.625Z",
+    "secondes": 10.5,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-lancement-motionstudio --musique wallpaper --bruitages",
+    "debut": "2026-12-22T23:31:54.237Z",
+    "secondes": 25,
+    "code": 0
+  }
+]

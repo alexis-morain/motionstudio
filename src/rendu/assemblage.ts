@@ -4,6 +4,7 @@
 // exports qui se suivent ; quand plus personne ne s'en sert, il est supprimé après un court délai de garde (l'opération
 // suivante du même processus le réutilise : boucle du storyboard, rendu puis contrôle), aussi après un échec, et à la
 // sortie du processus (fin normale, erreur, Ctrl+C, arrêt).
+import { estTravailDesCouts } from "../couts";
 import { readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
@@ -29,14 +30,33 @@ export function expliquerBlocage(ps: string, pid: number): string {
 function etatBlocage(): string {
   try { return expliquerBlocage(Bun.spawnSync(["ps", "-Ao", "pid=,ppid=,command="]).stdout.toString(), process.pid); } catch { return ""; }
 }
+// Un assemblage a bloqué une fois 10 min (deux rendus simultanés, cache webpack partagé), d'où un délai. Mais sans cache
+// (contrôle de mise en page, aperçu), webpack calcule longtemps à 91 % sans annoncer d'avancement : plus de 180 s sur un
+// Mac très chargé (23/12). Lent n'est pas bloqué : toutes les 180 s, on n'abandonne que si le processus n'a presque pas
+// calculé (il attend une réponse qui ne viendra pas), et au bout de 10 min dans tous les cas.
+export const TRANCHE_ASSEMBLAGE = 180_000;
+export const MAX_ASSEMBLAGE = 600_000;
+/** `ecoule` et `calcul` (temps processeur de la tranche écoulée) en ms. Pur, testé. */
+export function assemblageBloque(ecoule: number, calcul: number): boolean {
+  return ecoule >= MAX_ASSEMBLAGE || calcul < TRANCHE_ASSEMBLAGE * 0.02;
+}
+const processeur = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 // Page du bundle durcie (CSP du bac à sable, lot 0.4) avant tout rendu.
-// Délai maximal de 180 s : un assemblage a bloqué une fois 10 min (deux rendus simultanés, cache webpack partagé).
 const assembleurRemotion: Assembleur = async (dossier, cache) => {
   const [{ bundle }, { durcirBundle }] = await Promise.all([import("@remotion/bundler"), import("./bac-a-sable")]);
   let minuteur: ReturnType<typeof setTimeout> | undefined;
   let avancement = 0;
   const delai = new Promise<never>((_, rejeter) => {
-    minuteur = setTimeout(() => rejeter(new Error(`assemblage bloqué depuis 180 s (webpack arrêté à ${avancement} %). ${etatBlocage()}`)), 180_000);
+    const debut = Date.now();
+    const surveiller = (avant: number) => {
+      const reste = MAX_ASSEMBLAGE - (Date.now() - debut);
+      minuteur = setTimeout(() => {
+        const ecoule = Date.now() - debut, maintenant = processeur();
+        if (assemblageBloque(ecoule, maintenant - avant)) rejeter(new Error(`assemblage bloqué depuis ${Math.round(ecoule / 1000)} s (webpack arrêté à ${avancement} %). ${etatBlocage()}`));
+        else surveiller(maintenant);
+      }, Math.max(1, Math.min(TRANCHE_ASSEMBLAGE, reste)));
+    };
+    surveiller(processeur());
   });
   let abandonne = false;
   // rootDir : racine de Remotion, où webpack range son cache (node_modules/.cache/webpack du package.json le plus
@@ -71,7 +91,7 @@ export function empreinteDossier(dossier: string): string {
     let noms: string[];
     try { noms = readdirSync(join(dossier, rel)); } catch { return; }
     for (const nom of noms.sort()) {
-      if (!rel && HORS_EMPREINTE.has(nom)) continue;
+      if (!rel && (HORS_EMPREINTE.has(nom) || estTravailDesCouts(nom))) continue;
       const r = rel ? `${rel}/${nom}` : nom;
       let st;
       try { st = statSync(join(dossier, r)); } catch { continue; }

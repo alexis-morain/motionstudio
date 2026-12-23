@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { AbsoluteFill, useCurrentFrame, useDelayRender, useVideoConfig } from "remotion";
 import { emettreMesureLint } from "./canal-lint";
-import { analyserBoites, analyserFiligrane, cacheDansLeFilm, PREFIXE_LINT, type BoiteTexte, type Formes, type Rect } from "./mise-en-page";
+import { analyserBoites, cacheDansLeFilm, PREFIXE_LINT, type BoiteTexte, type Formes, type Rect } from "./mise-en-page";
 
 function opaciteEffective(el: Element, racine: Element): number {
   let o = 1;
@@ -115,7 +115,7 @@ export const prochaineImage = () => new Promise<void>((ok) => {
   setTimeout(fin, 100);
 });
 
-export function SondeMiseEnPage({ images, filigrane = false }: { images: number[]; filigrane?: boolean }) {
+export function SondeMiseEnPage({ images }: { images: number[] }) {
   const image = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const ref = useRef<HTMLDivElement>(null);
@@ -139,7 +139,7 @@ export function SondeMiseEnPage({ images, filigrane = false }: { images: number[
         const boites = mesurer(racine, width, height);
         const formes = mesurerFormes(racine, width, height);
         const cadre = { largeur: width, hauteur: height };
-        const defauts = [...analyserBoites(boites, cadre, formes), ...analyserFiligrane(boites, cadre, filigrane)];
+        const defauts = analyserBoites(boites, cadre, formes);
         // Dans la page : canal signé (src/film/canal-lint.ts) ; rendu serveur : la console, lue par onBrowserLog.
         const m = { image, textes: boites.length, defauts };
         if (!emettreMesureLint(m)) console.log(PREFIXE_LINT + JSON.stringify(m));
@@ -150,6 +150,6 @@ export function SondeMiseEnPage({ images, filigrane = false }: { images: number[
         if (!fini) { fini = true; continueRender(poignee); }
       }
     })();
-  }, [poignee, image, width, height, filigrane]);
+  }, [poignee, image, width, height]);
   return <AbsoluteFill ref={ref} style={{ pointerEvents: "none" }} />;
 }

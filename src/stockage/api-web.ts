@@ -3,7 +3,8 @@
 // le rendu, fait dans la page, passe ailleurs (ui/src/rendu-web.ts). Ce que le web ne fait pas encore (étude du site,
 // Claude, voix, enregistrements) répond 501 avec un message en clair. Pur : se teste sous Bun sur un stockage mémoire.
 import { detailProjet, dupliquerProjet, enregistrerStoryboard, ErreurProjet, exporterProjet, importerProjet, listerProjets } from "./projets";
-import { lireJson, verifierChemin, verifierProjet, type Stockage } from "./stockage";
+import { reglerPlafond } from "../claude/plafond";
+import { lireJson, lireTexte, verifierChemin, verifierProjet, type Stockage } from "./stockage";
 import { lireClicsVisite } from "../zoom/journal";
 import { MODELES } from "../modeles";
 import { annulerProjet, creerProjetSansSite, creerProjetSite } from "../web/projet-web";
@@ -95,6 +96,14 @@ export function creerApiWeb(s: Stockage, o: OptionsApiWeb = {}) {
           const r = await enregistrerStoryboard(s, nom, await req.json(), lu);
           modifie(nom);
           return repondre(r);
+        }
+        if (action === "plafond" && methode === "PUT") {
+          const { plafond } = await req.json() as { plafond?: unknown };
+          let texte: string;
+          try { texte = reglerPlafond(await lireTexte(s, nom, "projet.json"), plafond); } catch (e) { return erreur((e as Error).message); }
+          await s.ecrire(nom, "projet.json", texte);
+          modifie(nom);
+          return repondre({ ok: true });
         }
         if (action === "annuler" && methode === "POST") {
           try { const message = await annulerProjet(s, nom); modifie(nom); return repondre({ message }); } catch (e) { return erreur((e as Error).message); }

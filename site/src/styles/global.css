@@ -313,6 +313,31 @@ html[data-anim] .hero-fond, html[data-anim] .hero .immerge, html[data-anim] .her
 .son:active { transform: scale(0.97); }
 .son[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
 
+/* ───────── 6 bis. Exemples (23/12) : six films réels, chacun à son format, preuve chiffrée dessous ───────── */
+.exemples .entete { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--margin); align-items: end; }
+.exemples .intro { font-size: var(--t-body); line-height: 1.45; max-width: 44ch; justify-self: end; }
+.ex-liste { list-style: none; margin: clamp(64px, 8vw, 120px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--margin); row-gap: clamp(72px, 9vw, 140px); align-items: start; }
+.ex { grid-column: span 6; display: grid; gap: 20px; align-content: start; min-width: 0; }
+.ex-16x9 { grid-column: span 7; }
+.ex-9x16, .ex-4x5, .ex-1x1 { grid-column: span 5; }
+.ex:first-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); column-gap: var(--margin); align-items: end; }
+.ex:last-child:not(:first-child) { grid-column: 1 / -1; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--margin); align-items: center; }
+.ex .panneau { background: var(--paper-2); }
+.ex .son { top: 0; bottom: auto; background: var(--ink); color: var(--paper); }
+.ex .son:hover, .ex .son[aria-pressed="true"] { background: var(--accent); color: var(--ink); } /* en bas, il couvrait les contrôles natifs (mode réduit) et les sous-titres */
+.ex-9x16 .panneau { aspect-ratio: 9 / 16; width: min(100%, 340px); }
+.ex-4x5 .panneau { aspect-ratio: 4 / 5; width: min(100%, 440px); }
+.ex-1x1 .panneau { aspect-ratio: 1 / 1; width: min(100%, 480px); }
+.ex .texte { display: grid; gap: 10px; align-content: start; }
+.ex .texte p { max-width: 46ch; }
+.ex h3 { font: 800 var(--t-mid)/0.95 var(--display); text-transform: uppercase; }
+.ex .meta, .ex .source { font-size: var(--t-small); color: var(--soft); }
+.ex .preuve { font-weight: 600; padding-left: 14px; border-left: 3px solid var(--accent); }
+.ex .retouches { font-size: var(--t-small); }
+.ex .retouches summary { cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ex .retouches ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.ex-pied { margin-top: clamp(64px, 8vw, 120px); font-size: var(--t-lead); line-height: 1.3; font-weight: 600; max-width: 32ch; }
+
 /* ───────── 7. Fonctions : la liste de commandes ───────── */
 .fonctions { padding-bottom: calc(var(--gap) * 0.6); }
 .recherche {
@@ -348,6 +373,7 @@ html[data-anim] .hero-fond, html[data-anim] .hero .immerge, html[data-anim] .her
 .prix .gauche { display: grid; gap: 28px; position: sticky; top: calc(var(--header) + 32px); }
 .prix .chapo { font-size: var(--t-lead); line-height: 1.35; max-width: 30ch; }
 .prix .mention { color: var(--soft); max-width: 40ch; }
+.prix .modeles-mesures { max-width: 40ch; }
 .voies { display: grid; gap: clamp(40px, 4.5vw, 72px); }
 .voie h3 { font-size: var(--t-sub); }
 .voie p { margin-top: 14px; max-width: 44ch; }
@@ -454,6 +480,10 @@ html[data-anim] .entre:not(.vu) { opacity: 0.25; transform: translateY(24px); } 
   .demo-plein .texte, .demo-haut .texte { grid-template-columns: 1fr; }
   .demo-plein .texte h3, .demo-plein .texte p, .demo-haut .texte h3, .demo-haut .texte p { grid-column: 1; grid-row: auto; }
   .demo .panneau { order: -1; }
+  .exemples .entete { grid-template-columns: 1fr; gap: 20px; }
+  .exemples .intro { justify-self: start; }
+  .ex-liste { grid-template-columns: 1fr; row-gap: 80px; }
+  .ex, .ex:first-child, .ex:last-child:not(:first-child) { grid-column: 1; grid-template-columns: 1fr; }
   .recherche { width: 100%; height: 56px; font-size: 1.25rem; line-height: 56px; }
   .commande { padding: 6px 0.3em; }
   .commande .nom { font-size: 8.5vw; line-height: 1.05; }

@@ -42,7 +42,7 @@ serveur.registerTool("etudier_site", {
 });
 
 serveur.registerTool("proposer_storyboard", {
-  description: "Étape 2. Fait écrire le storyboard par Claude à partir de etude.json, le valide (schéma, chiffres sourcés, mots bannis, durées de lecture) et rend STORYBOARD.md. Le montrer à Alexis avant de rendre.",
+  description: "Étape 2. Fait écrire le storyboard par ton modèle (celui que le moteur utilise : MS_CLAUDE, fournisseur) à partir de etude.json, le valide (schéma, chiffres sourcés, mots bannis, durées de lecture) et rend STORYBOARD.md. Le montrer à Alexis avant de rendre.",
   inputSchema: {
     dossier,
     brief: z.string().optional().describe("Idée du film, public, CTA voulu"),
@@ -86,8 +86,8 @@ serveur.registerTool("proposer_storyboard", {
   return texte(messages.length ? `${storyboard}\n\nVoix off :\n${messages.map((m) => `- ${m.trim()}`).join("\n")}` : storyboard);
 });
 
-// « Apporte ton Claude » par MCP (lot 0.1 de l'app publique) : le Claude qui pilote écrit lui-même ce que le moteur
-// demanderait à Claude, et le moteur contrôle sa réponse. Branche « mcp » : projet.json « claude » ou MS_CLAUDE=mcp.
+// « Apporte ton modèle » par MCP (lot 0.1 de l'app publique ; le modèle du client, Claude ou un autre) : le modèle qui pilote
+// écrit lui-même ce que le moteur demanderait à un modèle, et le moteur contrôle sa réponse. Branche « mcp » : projet.json « claude » ou MS_CLAUDE=mcp.
 const action = z.enum(["storyboard", "retouche", "libre"]).describe("storyboard (charte d'abord pour un projet sans site), retouche d'une scène, scène libre (code TSX)");
 const cible = {
   position: z.number().int().min(1).optional().describe("Retouche ou scène libre : numéro de la scène (1 = la première)"),
@@ -95,7 +95,7 @@ const cible = {
 };
 
 serveur.registerTool("consigne_claude", {
-  description: "Mode « apporte ton Claude » : rend la consigne que le moteur enverrait à Claude pour cette action (route, prompt complet, images à lire). Écris la réponse demandée, puis passe-la à soumettre_reponse.",
+  description: "Mode « apporte ton modèle » : rend la consigne que le moteur enverrait au modèle pour cette action (route, prompt complet, images à lire). Écris la réponse demandée, puis passe-la à soumettre_reponse.",
   inputSchema: { dossier, action, ...cible },
 }, async ({ dossier: d, action: a, position, demande }) => {
   const { consigneClaude } = await import("../src/claude/pilote");
@@ -106,7 +106,7 @@ serveur.registerTool("consigne_claude", {
 });
 
 serveur.registerTool("soumettre_reponse", {
-  description: "Mode « apporte ton Claude » : soumet ta réponse à la consigne d'une route. Le moteur la contrôle (schéma, chiffres sourcés, mots bannis, mise en page, compilateur) : acceptée, refusée avec la raison (corrige et soumets de nouveau), ou une autre consigne attend (demande-la avec consigne_claude).",
+  description: "Mode « apporte ton modèle » : soumet ta réponse à la consigne d'une route. Le moteur la contrôle (schéma, chiffres sourcés, mots bannis, mise en page, compilateur) : acceptée, refusée avec la raison (corrige et soumets de nouveau), ou une autre consigne attend (demande-la avec consigne_claude).",
   inputSchema: { dossier, action, route: z.enum(["storyboard", "retouche", "libre", "charte"]).describe("La route donnée par consigne_claude"), reponse: z.string().min(2), ...cible },
 }, async ({ dossier: d, action: a, route, reponse, position, demande }) => {
   const { soumettreReponse } = await import("../src/claude/pilote");
@@ -137,7 +137,7 @@ serveur.registerTool("modifier_storyboard", {
 });
 
 serveur.registerTool("ecrire_scene_libre", {
-  description: "Fait écrire par Claude une scène sur mesure (code TSX avec le kit ms-kit) quand aucun gabarit ne convient : la scène à la position donnée devient une scène libre, contrôlée (compilateur protégé, chiffres sourcés, mise en page dans les 4 formats, relecture visuelle), 4 essais au plus. Compte 1 à 3 minutes. Un seul rendu à la fois sur la machine.",
+  description: "Fait écrire par ton modèle une scène sur mesure (code TSX avec le kit ms-kit) quand aucun gabarit ne convient : la scène à la position donnée devient une scène libre, contrôlée (compilateur protégé, chiffres sourcés, mise en page dans les 4 formats, relecture visuelle si le modèle lit les images), 4 essais au plus. Compte 1 à 3 minutes. Un seul rendu à la fois sur la machine.",
   inputSchema: {
     dossier,
     position: z.number().int().min(1).describe("Numéro de la scène (1 = la première)"),
@@ -155,7 +155,7 @@ serveur.registerTool("ecrire_scene_libre", {
 });
 
 serveur.registerTool("demander_modification", {
-  description: "Modifie une scène en le disant (« titre plus court », « remplace l'étiquette par… ») : Claude réécrit la scène, contrôlée (chiffres sourcés, mise en page) ; une scène libre repasse par sa boucle d'écriture. La version d'avant est gardée (annuler_modification). Les demandes de format, voix ou musique passent par les autres outils.",
+  description: "Modifie une scène en le disant (« titre plus court », « remplace l'étiquette par… ») : le modèle réécrit la scène, contrôlée (chiffres sourcés, mise en page) ; une scène libre repasse par sa boucle d'écriture. La version d'avant est gardée (annuler_modification). Les demandes de format, voix ou musique passent par les autres outils.",
   inputSchema: { dossier, position: z.number().int().min(1), demande: z.string().min(3).max(500) },
 }, async ({ dossier: d, position, demande }) => {
   const { modifierScene } = await import("../src/storyboard/demande");
@@ -209,7 +209,7 @@ serveur.registerTool("choisir_media", {
 });
 
 serveur.registerTool("analyser_reference", {
-  description: "Pose un film de référence (fichier ou lien, téléchargé par yt-dlp) : coupes et durées par ffmpeg, images clés lues par Claude, fiche reference.md (accroche, ordre des plans, durées, transitions, ce qui reste, ce qui se remplace). Le storyboard suivant suit la fiche.",
+  description: "Pose un film de référence (fichier ou lien, téléchargé par yt-dlp) : coupes et durées par ffmpeg, images clés lues par ton modèle (il doit lire les images), fiche reference.md (accroche, ordre des plans, durées, transitions, ce qui reste, ce qui se remplace). Le storyboard suivant suit la fiche.",
   inputSchema: { dossier, source: z.string().min(3) },
 }, async ({ dossier: d, source }) => {
   const { poserReference } = await import("../src/reference/integrer");
@@ -229,7 +229,7 @@ serveur.registerTool("poser_facecam", {
 });
 
 serveur.registerTool("doubler_film", {
-  description: "Double un film dans une autre langue : copie <dossier>-<langue>, textes traduits par Claude sans changer les durées (15 % de tolérance), chiffres gardés, voix de la langue, contrôle de mise en page. Le rendu se lance ensuite avec rendre_film sur la copie.",
+  description: "Double un film dans une autre langue : copie <dossier>-<langue>, textes traduits par ton modèle sans changer les durées (15 % de tolérance), chiffres gardés, voix de la langue, contrôle de mise en page. Le rendu se lance ensuite avec rendre_film sur la copie.",
   inputSchema: { dossier, langue: z.enum(["fr", "en", "es", "de", "it"]) },
 }, async ({ dossier: d, langue }) => {
   const { doubler } = await import("../src/langue/doublage");

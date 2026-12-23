@@ -1,0 +1,34 @@
+{
+  "titre": "Booklibre",
+  "modele": "social",
+  "format": "9:16",
+  "source": {
+    "type": "site",
+    "url": "https://booklibre.app"
+  },
+  "montre": {
+    "fr": "Un post vertical de 18 s tiré de booklibre.app, en anglais comme le site : une accroche chiffrée, les vraies photos de l’app, le chiffre de la page qui monte, puis l’adresse.",
+    "en": "An 18-second vertical post made from booklibre.app, in English like the site: a hook with a number, the app’s real photos, the page’s figure counting up, then the address."
+  },
+  "fonctions": [
+    "format vertical",
+    "accroche dès la première seconde",
+    "musique du catalogue",
+    "film en anglais, langue du site",
+    "film de 18,4 s pour 15 s demandées, signalé par le moteur"
+  ],
+  "retouches": [],
+  "gabarit": {
+    "modele": "social",
+    "format": "9:16",
+    "duree": "15",
+    "source": "site",
+    "brief": "Un post vertical pour faire connaître mon produit.",
+    "briefGuide": {
+      "histoire": "Une seule idée : le problème, la réponse, l’adresse.",
+      "rythme": "Très court, accroche dès la première seconde.",
+      "look": "",
+      "fin": "L’adresse et une phrase d’appel."
+    }
+  }
+}

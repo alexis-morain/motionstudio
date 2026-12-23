@@ -1,0 +1,98 @@
+/* Prise en main (23/12) : accueil sans film, guide du premier film, aide contextuelle, page « Comment ça marche ».
+   Tokens de styles.css ; aucune ombre hors bulle flottante (comme les menus), mouvement coupé sous reduced-motion. */
+
+/* Accueil sans film */
+.bienvenue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 12px 0 36px; margin-bottom: 28px; border-bottom: 1px solid var(--filet); }
+/* Le film d'exemple est la meilleure preuve de la page : environ 45 % de la fenêtre à côté de la promesse sur un grand
+   écran, pleine largeur dessous sinon (F4). */
+.bienvenue.avec-vedette { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 40px; align-items: center; }
+.bienvenue-texte { max-width: 68ch; display: grid; gap: 16px; align-content: start; }
+.bienvenue h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 0; max-width: 22ch; }
+.bienvenue-intro { font-size: 16px; margin: 0; color: var(--encre); }
+.bienvenue p { margin: 0; }
+.titre-accueil.second { font-size: 20px; margin-top: 0; }
+
+/* Le chemin d'un film, dessiné comme la bande de l'éditeur : trois segments, largeur selon le temps passé. */
+.chemin { list-style: none; margin: 8px 0 0; padding: 0; display: flex; gap: 6px; }
+.chemin li { flex: 1 1 0; min-width: 0; display: grid; gap: 4px; align-content: start; padding-top: 12px; position: relative; font-size: 13px; color: var(--second); }
+.chemin li::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--filet-fort); }
+.chemin-1::before { background: var(--encre) !important; }
+.chemin-2::before { background: var(--accent) !important; }
+.chemin strong { color: var(--encre); font-size: 14px; font-weight: 600; }
+
+.etat-modele { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.pastille-etat { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: var(--succes); }
+.etat-modele.absent .pastille-etat { background: var(--attention); }
+.etat-modele a { color: var(--encre); font-weight: 550; text-underline-offset: 3px; }
+.bienvenue-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.bienvenue-actions .principal { min-height: 42px; padding: 0 20px; font-size: 15px; }
+.bienvenue-liens { display: flex; gap: 14px 20px; flex-wrap: wrap; }
+.bienvenue-actions a { color: var(--encre); font-weight: 550; text-underline-offset: 3px; text-decoration-color: var(--filet-fort); }
+.bienvenue-actions a:hover { text-decoration-color: currentColor; }
+.bienvenue-vedette { min-width: 0; }
+
+@media (max-width: 1180px) {
+  .bienvenue.avec-vedette { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .bienvenue-vedette { max-width: 760px; }
+}
+
+@media (max-width: 760px) {
+  .bienvenue.avec-vedette { grid-template-columns: minmax(0, 1fr); }
+  .bienvenue h1 { font-size: 24px; }
+  .chemin { flex-direction: column; gap: 14px; }
+  .chemin li { flex-grow: 0 !important; }
+  .bienvenue-actions { gap: 14px 20px; }
+  .bienvenue-actions .principal { width: 100%; }
+}
+
+/* Guide du premier film : bulle non modale près de la cible, contour accent sur la cible. */
+.visite-cible { outline: 2px solid var(--accent) !important; outline-offset: 4px; border-radius: var(--r-champ); }
+.visite-bulle { position: fixed; z-index: 800; width: 320px; padding: 14px 16px 12px; background: var(--panneau); border: 1px solid var(--filet-fort); border-radius: var(--r-panneau);
+  box-shadow: 0 8px 24px -8px rgba(23, 23, 26, 0.28); display: grid; gap: 6px; transition: top 180ms var(--sortie), left 180ms var(--sortie); }
+body { padding-bottom: var(--visite-reserve, 0px); }
+.visite-bulle.docke { left: auto; right: 16px; bottom: 16px; top: auto; }
+.visite-bulle.docke.haut { top: 16px; bottom: auto; }
+.visite-bulle h2 { font-size: 15px; margin: 0; outline: none; }
+.visite-bulle p { margin: 0; font-size: 13px; line-height: 1.5; }
+.visite-compte { color: var(--second); font-size: 12px !important; font-variant-numeric: tabular-nums; }
+.visite-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.visite-actions .rangee { display: flex; gap: 14px; align-items: center; }
+.visite-actions .principal { min-height: 30px; padding: 0 12px; }
+.visite-pastille { position: fixed; z-index: 800; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 6px; background: var(--panneau);
+  border: 1px solid var(--filet-fort); border-radius: 999px; box-shadow: 0 8px 24px -8px rgba(23, 23, 26, 0.28); }
+.visite-pastille button:first-child { border: none; background: none; font-weight: 550; padding: 4px 8px; min-height: 28px; }
+.visite-pastille .icone { width: 28px; min-height: 28px; border-radius: 999px; font-size: 16px; }
+@media (max-width: 720px) {
+  .visite-bulle.docke { left: 8px; right: 8px; bottom: 8px; width: auto; }
+  .visite-bulle.docke.haut { top: 8px; bottom: auto; }
+  .visite-pastille { right: 8px; bottom: 8px; }
+}
+
+/* Aide contextuelle : « ? » et sa ligne d'explication. */
+.aide-bulle { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.aide-bouton { width: 18px; min-height: 18px; height: 18px; padding: 0; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1; color: var(--second); background: var(--panneau); border: 1px solid var(--filet-fort); }
+.aide-bouton[aria-expanded="true"] { color: var(--encre); border-color: var(--encre); }
+.aide-texte { position: absolute; z-index: 60; top: calc(100% + 6px); left: -8px; width: 280px; padding: 10px 12px; font-size: 12.5px; font-weight: 450; line-height: 1.5; color: var(--encre);
+  background: var(--panneau); border: 1px solid var(--filet-fort); border-radius: var(--r-champ); box-shadow: 0 8px 24px -8px rgba(23, 23, 26, 0.28); text-align: left; white-space: normal; letter-spacing: 0; }
+.bande-entete .aide-texte { top: auto; bottom: calc(100% + 6px); }
+.inspecteur .aide-texte { left: auto; right: -8px; }
+
+/* Barre latérale : « Comment ça marche » en bas, au-dessus de Replier. */
+.lien-aide { margin-top: auto; }
+.lien-aide + .replier { margin-top: 4px; }
+@media (max-width: 760px) { .lien-aide { margin-top: 0; } }
+
+/* Page « Comment ça marche » : titres à gauche, texte à droite, mesure courte. */
+.aide-intro { font-size: 16px; max-width: 64ch; margin: 0 0 28px; }
+.aide-sections { margin: 0 0 28px; display: grid; gap: 0; max-width: 920px; }
+.aide-sections > div { display: grid; grid-template-columns: 220px minmax(0, 64ch); gap: 24px; padding: 16px 0; border-top: 1px solid var(--filet); }
+.aide-sections dt { font-weight: 600; }
+.aide-sections dd { margin: 0; color: var(--encre); }
+@media (max-width: 760px) { .aide-sections > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .visite-bulle { transition: none; }
+}
+
+/* Nouveau film à 390 px : les sept durées débordaient de l'écran ; le commutateur défile dans sa largeur. */
+@media (max-width: 760px) { .formulaire-nouveau .segmente { max-width: 100%; overflow-x: auto; } }

@@ -1,7 +1,7 @@
 // Lot 0.5 : routes des fournisseurs directs du service (musique Lyria et images par l'API Gemini, plans Seedance par
 // Replicate), contre des faux fournisseurs. Clés gardées dans le Worker, grand livre (réservation, débit, remboursement,
 // rejeu), plafonds mensuels par fournisseur, entrée bornée. Aucun appel réel.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { d1Simule } from "./aides/d1-bun";
 import { r2Memoire } from "./aides/r2-memoire";
 import { creerService } from "../service/src/index";
@@ -9,6 +9,8 @@ import { crediter, depenseMois, ouvrirCompte, sommeMouvements } from "../service
 import type { Env } from "../service/src/config";
 import { fauxGemini, fetchCompose } from "../service/scripts/faux-gemini";
 import { fauxReplicate } from "../service/scripts/faux-replicate";
+
+setDefaultTimeout(60_000); // ffmpeg et SQLite peuvent dépasser 5 s sur une machine chargée
 
 const GEMINI = "http://gemini.faux";
 const REPLICATE = "http://replicate.faux";

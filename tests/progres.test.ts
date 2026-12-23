@@ -38,7 +38,7 @@ describe("progression lisible", () => {
     const journal: string[] = [];
     await ecrireSceneLibre(dossier, f, 0, { outils, journal: (m) => journal.push(m) });
     const texte = journal.join("\n");
-    expect(texte).toMatch(/scène libre 1, essai 1\/4 \(sonnet\) : écriture/);
+    expect(texte).toMatch(/scène libre 1, essai 1\/4 \(standard\) : écriture/);
     expect(texte).toMatch(/essai 1\/4[^\n]*: aperçu/);
     expect(texte).toMatch(/essai 1\/4[^\n]*: relecture/);
   });

@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ajouterPoste, ecrireCouts, lireCouts, verifierPlafond } from "../couts";
+import { lireCouts, noterCouts, verifierPlafond } from "../couts";
 import { dureeFilmImages, FPS, type Film } from "../film/schema";
 import { fournisseurMusiqueParDefaut, MODELES_LYRIA, type FournisseurMusique, type IdModele } from "./fournisseur";
 import { programme } from "../chemins";
@@ -67,13 +67,11 @@ export async function musiqueDuFilm(
   let marques: number[] = existsSync(sections) ? JSON.parse(readFileSync(sections, "utf8")) : [];
 
   if (!existsSync(fichierBrut)) {
-    let couts = lireCouts(dossier);
-    verifierPlafond(couts, "musique", modele.cout); // refus avant l'appel
+    verifierPlafond(lireCouts(dossier), "musique", modele.cout); // refus avant l'appel
     const f = deps.fournisseur ?? fournisseurMusiqueParDefaut(modele.id);
     const g = await f.generer({ duree: dureeS, humeur: demande.humeur, prompt, sortie: fichierBrut, plafondAppel: modele.cout, idempotence: cleDuJour(`musique-${emp}-${Math.round(dureeS)}`) });
     if (g.fichier !== fichierBrut) copyFileSync(g.fichier, fichierBrut);
-    couts = ajouterPoste(lireCouts(dossier), { quoi: `musique ${Math.round(dureeS)} s, ${demande.humeur}`, poste: "musique", fournisseur: g.fournisseur, cout: g.cout, devise: "USD" });
-    ecrireCouts(dossier, couts);
+    noterCouts(dossier, { quoi: `musique ${Math.round(dureeS)} s, ${demande.humeur}`, poste: "musique", fournisseur: g.fournisseur, cout: g.cout, devise: "USD" });
     fournisseur = g.fournisseur;
     marques = g.sections ?? [];
     await Bun.write(sections, JSON.stringify(marques));

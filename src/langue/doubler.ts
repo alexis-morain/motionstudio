@@ -8,8 +8,9 @@ import { z } from "zod";
 import { film as schemaFilm, type Film, type Scene } from "../film/schema";
 import { storyboardMarkdown } from "../storyboard/markdown";
 import { choisirClaude, commeClaude, type Claude } from "../claude";
+import { oublierAppels } from "../claude/plafond";
 import { traduireAvec, type Appel } from "./traduire";
-import { ajouterPoste, ecrireCouts, lireCouts, type LigneCout } from "../couts";
+import { estTravailDesCouts, noterCouts, reglerAppel, type LigneCout } from "../couts";
 import { langueDepuis, LANGUES, type Langue } from "./langue";
 
 export { appliquerTraduction, controlerTraduction, messageRefus, type Appel, type Traductions } from "./traduire";
@@ -40,17 +41,26 @@ export async function doublerFilm(dossierSource: string, dossierCible: string, c
 
   // Coûts de la traduction : notés dans la copie, une fois écrite (couts.json de l'original ne la suit pas).
   const lignes: Omit<LigneCout, "date">[] = [];
-  const traduit = await traduireFilm(lu.data, source, cible, appel ?? choisirClaude(dossierSource), (l) => lignes.push(l));
+  let traduit: Film;
+  try {
+    traduit = await traduireFilm(lu.data, source, cible, appel ?? choisirClaude(dossierSource), (l) => lignes.push(l));
+  } catch (e) {
+    // Pas de copie : les essais refusés ont quand même coûté, l'original les garde.
+    noterCouts(dossierSource, ...lignes);
+    throw e;
+  }
   const final: Film = options.voixOff !== undefined ? { ...traduit, voixOff: options.voixOff } : traduit;
 
   const racine = resolve(dossierSource);
   cpSync(racine, resolve(dossierCible), {
     recursive: true,
-    filter: (chemin) => { const r = relative(racine, chemin); return r === "" || r.includes("/") || !NON_COPIES.has(basename(r)); },
+    filter: (chemin) => { const r = relative(racine, chemin); return r === "" || r.includes("/") || (!NON_COPIES.has(basename(r)) && !estTravailDesCouts(r)); },
   });
   writeFileSync(join(dossierCible, "storyboard.json"), JSON.stringify(final, null, 2));
   writeFileSync(join(dossierCible, "STORYBOARD.md"), storyboardMarkdown(final, []));
-  if (lignes.length) ecrireCouts(dossierCible, lignes.reduce((c, l) => ajouterPoste(c, l), lireCouts(dossierCible)));
+  noterCouts(dossierCible, ...lignes);
+  oublierAppels(lignes);
+  for (const { appelPaye } of lignes) if (appelPaye) reglerAppel(dossierSource, appelPaye, null);
   writeFileSync(join(dossierCible, "projet.json"), JSON.stringify({ ...projet, langue: cible, ...(options.voixOff !== undefined ? { voixOff: options.voixOff } : {}) }, null, 2));
   return final;
 }

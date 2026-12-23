@@ -24,7 +24,6 @@ export function lireDefaut(x: unknown): Defaut | null {
   if (d.regle === "chevauchement" && chaine(d.autre)) return { regle: "chevauchement", texte, autre: court(d.autre) };
   if (d.regle === "mot-coupe" && chaine(d.mot)) return { regle: "mot-coupe", texte, mot: court(d.mot) };
   if (d.regle === "sous-titres" && nombre(d.depassement)) return { regle: "sous-titres", texte, depassement: Math.round(d.depassement) };
-  if (d.regle === "filigrane" && chaine(d.probleme)) return { regle: "filigrane", texte, probleme: court(d.probleme) };
   return null;
 }
 

@@ -101,7 +101,7 @@ describe("lecture de la réponse du modèle", () => {
 
 describe("boucle d'écriture", () => {
   test("Sonnet aux deux premiers essais, Opus ensuite", () => {
-    expect([1, 2, 3, 4].map(modeleDeLEssai)).toEqual(["sonnet", "sonnet", "opus", "opus"]);
+    expect([1, 2, 3, 4].map(modeleDeLEssai)).toEqual(["standard", "standard", "fort", "fort"]);
   });
 
   test("un code refusé repart au modèle avec la raison, puis la scène est écrite", async () => {
@@ -163,7 +163,7 @@ describe("boucle d'écriture", () => {
     const { t, appels } = outils(["pas de code"]);
     const r = await ecrireSceneLibre(dossier, f, 0, { outils: t });
     expect(r.reussi).toBe(false);
-    expect(appels.map((a) => a.modele)).toEqual(["sonnet", "sonnet", "opus", "opus"]);
+    expect(appels.map((a) => a.modele)).toEqual(["standard", "standard", "fort", "fort"]);
     expect(r.film.scenes[0]).toMatchObject({ type: "accroche", voix: { texte: "Tout est suivi." } });
   });
 
@@ -219,7 +219,7 @@ describe("quota de l'abonnement", () => {
     const { dossier, f } = dossierFilm([{ ...libre, repli }, fin]);
     let appels = 0;
     const t: Outils = {
-      appel: () => { appels++; throw Object.assign(new Error("claude -p a échoué : You've hit your 5-hour limit"), { quota: true }); },
+      appel: () => { appels++; throw Object.assign(new Error("Limite du compte Claude atteinte : You've hit your 5-hour limit"), { quota: true }); },
       apercu: async () => ({ images: [], defauts: [], erreurs: [] }),
       relecture: async () => ({ ok: true, defauts: [], cout: 0 }),
     };
@@ -267,11 +267,11 @@ describe("scène libre : relecture plus rapide et moins sévère", () => {
     let k = 0;
     const claude = { branche: "local" as const, appeler: async () => ({ texte: reponses[k++], modele: "m", jetons: { entree: 0, sortie: 0 }, cout: 0, fournisseur: "x" }) };
     const rel = outilsReels(claude as never).relecture!;
-    const a = await rel([], "i", "sonnet");
+    const a = await rel([], "i", "standard");
     expect(a).toMatchObject({ ok: true, defauts: [], remarques: ["un peu de marge en bas"] });
-    expect(await rel([], "i", "sonnet")).toMatchObject({ ok: false, defauts: ["le titre sort du cadre"] });
-    expect(await rel([], "i", "sonnet")).toMatchObject({ ok: false, defauts: ["ancienne forme"] });
-    expect(await rel([], "i", "sonnet")).toMatchObject({ ok: true });
+    expect(await rel([], "i", "standard")).toMatchObject({ ok: false, defauts: ["le titre sort du cadre"] });
+    expect(await rel([], "i", "standard")).toMatchObject({ ok: false, defauts: ["ancienne forme"] });
+    expect(await rel([], "i", "standard")).toMatchObject({ ok: true });
   });
 
   test("la consigne de relecture demande deux listes et définit ce qui bloque", async () => {

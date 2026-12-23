@@ -1,0 +1,30 @@
+[
+  {
+    "etape": "étude et storyboard",
+    "commande": "bun scripts/ms.ts film https://morain.fr films/ex-entreprise-morain --modele entreprise --duree 30 --brief \"Présentation d'Alexis Morain, freelance : ce qu'il fait, pour qui, une preuve, comment le contacter.\"",
+    "debut": "2026-12-22T23:34:43.317Z",
+    "secondes": 31.3,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-entreprise-morain --musique daily-beetle --bruitages",
+    "debut": "2026-12-22T23:35:14.671Z",
+    "secondes": 34.4,
+    "code": 0
+  },
+  {
+    "etape": "retouche",
+    "commande": "bun scripts/ms.ts demande films/ex-entreprise-morain 6 \"Ajoute l'auteur de la citation, tel qu'il est sur le site : Kamel Zouaoui, Fondateur & CEO, Prêt de Confiance. Ne change pas le texte de la citation.\"",
+    "debut": "2026-12-22T23:36:08.392Z",
+    "secondes": 12.1,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-entreprise-morain --musique daily-beetle --bruitages",
+    "debut": "2026-12-22T23:36:20.537Z",
+    "secondes": 35,
+    "code": 0
+  }
+]

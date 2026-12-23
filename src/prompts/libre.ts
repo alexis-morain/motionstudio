@@ -8,7 +8,7 @@ import type { LangueInterface } from "../i18n/langue";
 import { consigneLangue, type AvecLangueInterface } from "./langue-interface";
 
 type Libre = Extract<Scene, { type: "libre" }>;
-// Images d'un prompt : lues par l'outil Read de claude -p (chemins), ou jointes au message (API Messages, Worker).
+// Images d'un prompt : lues par l'outil Read de Claude Code (chemins), ou jointes au message (API Messages, Worker).
 export type ModeImages = "lecture" | "jointes";
 
 export type EtudeLibre = { texteSource?: string; titre?: string; description?: string; h1?: string; paragraphes?: string[]; url?: string;

@@ -17,6 +17,7 @@ import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { FPS, TRANSITION_IMAGES } from "../film/schema";
 import { PREFIXE_LIBRE } from "../libre/prefixe";
+import { chromeDeBascule, preparerChromeDuRendu } from "./chrome-sonde";
 
 // Délai maximal d'une image (s). Au-delà de l'attente des ressources de Remotion (delayRender, 30 s) : une vidéo lente
 // garde son message à elle. MS_DELAI_IMAGE le change (les tests des scènes piégées le baissent).
@@ -137,8 +138,8 @@ export function gardeMedias(ports: number[], erreurs: Set<string>) {
 
 export const glDuRendu = () => (process.env.MS_GL === "logiciel" ? ("swangle" as const) : ("angle" as const));
 // Chrome du rendu serveur : celui de l'app (MS_CHROME, téléchargé au premier lancement), sinon celui que Remotion
-// trouve ou télécharge depuis le dossier courant.
-export const chromeDuRendu = () => process.env.MS_CHROME || null;
+// trouve ou télécharge depuis le dossier courant ; s'il ne répond pas, celui de Playwright (chrome-sonde.ts).
+export const chromeDuRendu = () => chromeDeBascule() || process.env.MS_CHROME || null;
 
 export const lignesBac = (refusees: string[]) =>
   [...new Set(refusees)].map((c) => `requête réseau bloquée par le bac à sable : ${c} (aucune connexion sortante pendant le rendu)`);
@@ -188,6 +189,7 @@ export type SessionImages = {
 export async function ouvrirSessionImages(serveurs: number): Promise<SessionImages> {
   const { openBrowser } = await import("@remotion/renderer");
   const { avecPortLibre } = await import("./lint");
+  await preparerChromeDuRendu();
   const garde = await ouvrirGarde();
   const ports = await reserverPorts(serveurs + 4);
   const chromiumOptions = chromiumBac(garde, ports, glDuRendu());
@@ -234,6 +236,7 @@ export async function rendreMediaAuBac(o: {
 }) {
   const { makeCancelSignal, renderMedia, selectComposition } = await import("@remotion/renderer");
   const delai = o.delai ?? delaiImage();
+  await preparerChromeDuRendu();
   const garde = await ouvrirGarde();
   const erreurs = new Set<string>();
   try {

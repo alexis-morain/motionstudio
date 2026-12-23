@@ -1,0 +1,44 @@
+{
+  "titre": "Atelier Vasseur",
+  "fictive": true,
+  "modele": "temoignage",
+  "format": "4:5",
+  "source": {
+    "type": "brief",
+    "fictive": true
+  },
+  "montre": {
+    "fr": "Un témoignage en 4:5 parti d’un brief de quelques lignes, sans site : la charte bois et la police choisies d’après le sujet, la citation de la cliente mot pour mot, une scène libre où une bibliothèque se monte au trait, écrite en code par le modèle.",
+    "en": "A 4:5 testimonial from a few-line brief, no website: wood colours and typeface chosen from the subject, the customer’s quote word for word, and a custom scene where a bookcase is drawn shelf by shelf, written in code by the model."
+  },
+  "fonctions": [
+    "sans site, depuis un brief",
+    "charte d’après le sujet",
+    "citation mot pour mot",
+    "scène libre",
+    "film de 28,3 s pour une cible de 15 à 25 s, signalé par le moteur"
+  ],
+  "retouches": [
+    {
+      "fr": "Scène libre ajoutée en une phrase (ms libre --inserer) : c’est une demande, pas une correction.",
+      "en": "Custom scene added in one sentence (ms libre --inserer): a request, not a fix."
+    },
+    {
+      "fr": "Rendu refait après une correction du moteur : le grand guillemet de la citation mordait la première ligne avec la police Fraunces ; il est désormais dessiné.",
+      "en": "Rendered again after an engine fix: the large quotation mark overlapped the first line with the Fraunces typeface; it is now drawn."
+    }
+  ],
+  "gabarit": {
+    "modele": "temoignage",
+    "format": "4:5",
+    "duree": "auto",
+    "source": "brief",
+    "brief": "Mettre en avant l’avis d’un client : qui il est, ce qu’il dit, le contact.",
+    "briefGuide": {
+      "histoire": "Le contexte en une phrase, la citation du client mot pour mot, une preuve, le contact.",
+      "rythme": "Posé, la citation reste assez longtemps pour être lue.",
+      "look": "Chaleureux et sobre.",
+      "fin": "Le site ou le téléphone."
+    }
+  }
+}

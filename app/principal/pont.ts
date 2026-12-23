@@ -8,8 +8,8 @@ import { join } from "node:path";
 export function pageDeRenduAutorisee(page: string): boolean {
   try {
     const u = new URL(page);
-    // Page qui rend (`auto=1`) ou page neuve qui dessine l'image du filigrane (`reference=1`, lot 1.3).
-    return u.protocol === "http:" && u.hostname === "127.0.0.1" && !!u.port && u.pathname === "/" && (u.searchParams.get("auto") === "1" || u.searchParams.get("reference") === "1");
+    // Seule la page qui rend (`auto=1`).
+    return u.protocol === "http:" && u.hostname === "127.0.0.1" && !!u.port && u.pathname === "/" && u.searchParams.get("auto") === "1";
   } catch {
     return false;
   }
@@ -54,4 +54,13 @@ export async function requeteEcran(req: Request, jeton: string, dossierFilms: st
   if (!Number.isInteger(secondes) || secondes < 1 || secondes > SECONDES_ECRAN_MAX) return { erreur: 400 };
   const videos = join(dossierFilms, film, "videos");
   return { secondes, video: join(videos, `.${nom}.webm`), clics: join(videos, `.${nom}.clics.jsonl`) };
+}
+
+// Jeton d'accès ChatGPT (lot F7) : le moteur le demande au processus principal, qui garde les jetons chiffrés et les
+// renouvelle. `?rejete=1` : l'API a refusé le dernier jeton, renouvellement forcé. Jamais le refresh token.
+export function requeteChatgpt(req: Request, jeton: string): { rejete: boolean } | { erreur: number } {
+  if (!jetonJuste(req.headers.get("x-ms-bureau"), jeton)) return { erreur: 401 };
+  const u = new URL(req.url);
+  if (req.method !== "GET" || u.pathname !== "/chatgpt/jeton") return { erreur: 404 };
+  return { rejete: u.searchParams.get("rejete") === "1" };
 }

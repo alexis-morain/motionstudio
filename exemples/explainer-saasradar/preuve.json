@@ -1,0 +1,55 @@
+{
+  "slug": "explainer-saasradar",
+  "titre": "SaaS Radar",
+  "modele": "explainer",
+  "format": "16:9",
+  "source": {
+    "type": "site",
+    "url": "https://saasradar.fr"
+  },
+  "date": "2026-12-22",
+  "commandes": [
+    "bun scripts/ms.ts film https://saasradar.fr films/ex-explainer-saasradar --modele explainer --duree 45 --voix mac:Thomas --brief \"Explainer de SaaS Radar : comment un indépendant trouve le bon logiciel pour son activité, avec des avis en français.\"",
+    "bun scripts/ms.ts rendre films/ex-explainer-saasradar --musique inspired --sous-titres --bruitages"
+  ],
+  "etapes": [
+    {
+      "etape": "étude et storyboard",
+      "commande": "bun scripts/ms.ts film https://saasradar.fr films/ex-explainer-saasradar --modele explainer --duree 45 --voix mac:Thomas --brief \"Explainer de SaaS Radar : comment un indépendant trouve le bon logiciel pour son activité, avec des avis en français.\"",
+      "debut": "2026-12-22T23:32:27.563Z",
+      "secondes": 61,
+      "code": 0
+    },
+    {
+      "etape": "rendu",
+      "commande": "bun scripts/ms.ts rendre films/ex-explainer-saasradar --musique inspired --sous-titres --bruitages",
+      "debut": "2026-12-22T23:33:28.586Z",
+      "secondes": 50.3,
+      "code": 0
+    }
+  ],
+  "totalSecondes": 111.3,
+  "essais": {
+    "storyboard": 1,
+    "libre": 0,
+    "retouches": 0,
+    "appels": 1
+  },
+  "coutReel": 0,
+  "coutEquivalentApi": 0.2013,
+  "fournisseurs": [
+    "Claude Code de l'utilisateur (facturé à l'utilisateur)"
+  ],
+  "dureeFilm": 49.6,
+  "secondesDeCalcul": null,
+  "retouches": [],
+  "statut": "brut",
+  "fonctions": [
+    "voix off du Mac",
+    "sous-titres",
+    "graphique sourcé",
+    "musique du catalogue",
+    "film de 49,6 s pour 45 s demandées, signalé par le moteur"
+  ],
+  "lint": []
+}

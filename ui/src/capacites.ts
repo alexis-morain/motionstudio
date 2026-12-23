@@ -4,18 +4,31 @@
 import { useEffect, useState } from "react";
 import { versionPublique } from "../../src/forfait/cle";
 import { api, type Reglages } from "./api";
-import { coffre } from "./claude-web";
+import { coffreDe, reglageFournisseur } from "./claude-web";
+import { fournisseurDe, profilDe } from "../../src/claude/fournisseurs";
+import { avertissementCode } from "../../src/claude/capacites";
 import { estWeb, lireReglageSauvegarde } from "./web";
 
-export type Capacites = { claudePret: boolean; mediasPayants: boolean };
+// payeALAppel : le modèle choisi se paie à chaque appel (clé API), le plafond de dépense par film s'applique.
+export type Capacites = { claudePret: boolean; mediasPayants: boolean; payeALAppel: boolean; avertissementLibre?: "local" | "inconnu" };
 
 /** Pur : à partir des réglages du moteur (studio local, app). */
 export function capacitesDuMoteur(r: Pick<Reglages, "service" | "claude" | "outils" | "elevenlabs">, publique: boolean): Capacites {
-  return { claudePret: r.claude.pret, mediasPayants: r.service || (!publique && (!!r.outils.treg || r.elevenlabs)) };
+  const paye = r.claude.branche === "cle" || (r.claude.branche === "fournisseur" && fournisseurDe(r.claude.fournisseur ?? "")?.local === false);
+  return { claudePret: r.claude.pret, payeALAppel: paye, mediasPayants: r.service || (!publique && (!!r.outils.treg || r.elevenlabs)), ...(r.claude.avertissementLibre ? { avertissementLibre: r.claude.avertissementLibre } : {}) };
 }
 
 export async function lireCapacites(): Promise<Capacites> {
-  if (estWeb()) return { claudePret: (await coffre.etat()) !== "aucune", mediasPayants: !!lireReglageSauvegarde() };
+  if (estWeb()) {
+    // Le fournisseur choisi dans les réglages : prêt avec sa clé (ou en local), et un modèle (celui du catalogue, sinon saisi).
+    const r = reglageFournisseur();
+    const f = fournisseurDe(r.id)!;
+    const standard = r.standard || r.fort || f.modeles.standard || f.modeles.fort;
+    const cle = f.local || (await coffreDe(r.id).etat()) !== "aucune";
+    const fort = r.fort || r.standard || f.modeles.fort || standard;
+    const avertissement = standard && !(!f.local && fort && profilDe(f, fort).code === true) ? avertissementCode(f.id, profilDe(f, standard)) : null;
+    return { claudePret: cle && !!standard, payeALAppel: !f.local, mediasPayants: !!lireReglageSauvegarde(), ...(avertissement ? { avertissementLibre: avertissement } : {}) };
+  }
   return capacitesDuMoteur(await api.reglages(), versionPublique());
 }
 

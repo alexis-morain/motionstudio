@@ -4,7 +4,8 @@
 // de mise en page compris (fait par la page dans le cadre de rendu isolé, `controle`), police Google de la charte du
 // sujet (chargée par la page, `police`) ; ce que le web n'a pas encore :
 // bibliothèque, kits de marque. Coûts dans couts.json du projet. Pur : navigateur et Bun.
-import type { Claude, ReponseClaude } from "../claude/types";
+import { appelA, quiRepond } from "../claude/designation";
+import type { Claude, Niveau, ReponseClaude } from "../claude/types";
 import { estDefinitive } from "../claude/types";
 import type { DonneesRoutes, Route } from "../prompts";
 import { etudePourPrompt } from "../prompts/storyboard";
@@ -16,7 +17,8 @@ import { validerCharte } from "../etude/charte-validation";
 import { extraireJson, raisonRefus, sourcesStoryboard, verifierStoryboard, type Reglages } from "../storyboard/assembler";
 import { lireBriefGuide } from "../storyboard/brief";
 import { chiffresNonSources, citationsNonSources, motsBannis } from "../storyboard/controles";
-import { boucleSceneLibre, lireRelecture, type ImageVue, type Outils, type ResultatLibre } from "../libre/boucle";
+import { boucleSceneLibre, retourRelecture, type ImageVue, type Outils, type ResultatLibre } from "../libre/boucle";
+import { oublierAppels } from "../claude/plafond";
 import { traduireAvec } from "../langue/traduire";
 import { langueDepuis, LANGUES, type Langue } from "../langue/langue";
 import { couperPhrase } from "../progres";
@@ -59,9 +61,9 @@ async function controler(c: ContexteClaude, f: Film): Promise<{ lint: LintScene[
 
 
 // Appel d'une route, coût noté dans couts.json du projet.
-async function appeler<R extends Route>(c: ContexteClaude, route: R, donnees: DonneesRoutes[R], quoi: string, modele?: "sonnet" | "opus"): Promise<ReponseClaude> {
+async function appeler<R extends Route>(c: ContexteClaude, route: R, donnees: DonneesRoutes[R], quoi: string, modele?: Niveau): Promise<ReponseClaude> {
   const r = await c.claude.appeler(route, donnees, modele ? { modele } : {});
-  await noterCoutProjet(c.s, c.nom, { quoi, poste: "claude", route, fournisseur: r.fournisseur, modele: r.modele, jetons: r.jetons, cout: r.cout, devise: "USD" });
+  await noterCoutProjet(c.s, c.nom, { quoi, poste: "claude", route, fournisseur: r.fournisseur, modele: r.modele, jetons: r.jetons, cout: r.cout, ...(r.coutConnu === false ? { coutConnu: false } : {}), ...(r.appelPaye ? { appelPaye: r.appelPaye } : {}), devise: "USD" });
   return r;
 }
 
@@ -93,12 +95,12 @@ export function imagesDuProjet(s: Stockage, nom: () => string) {
 /**
  * Fiche de style d'un film de référence déjà détaillé en plans (images clés dans le projet, `reference/images/plan-N.jpg`) :
  * Claude la rédige, reference/fiche.json (pour le storyboard) et reference/reference.md (pour le client) sont écrits.
- * Comme `analyserReference` au Mac (src/reference/fiche.ts). Une réponse sans fiche JSON est redemandée une fois.
+ * Comme `analyserReference` au Mac (src/reference/analyser.ts). Une réponse sans fiche JSON est redemandée une fois.
  */
 export async function ficheProjet(c: ContexteClaude, plans: PlanImage[]): Promise<Fiche> {
   let derniere = "";
   for (let essai = 1; essai <= 2; essai++) {
-    c.journal?.(`fiche de la référence : ${plans.length} plans, appel à Claude${essai > 1 ? " (2e essai)" : ""}…`);
+    c.journal?.(`fiche de la référence : ${plans.length} plans, appel ${appelA(await quiRepond(c.claude, "fiche"))}${essai > 1 ? " (2e essai)" : ""}…`);
     try {
       const r = await appeler(c, "fiche", { plans }, "fiche du film de référence");
       const fiche = extraireFiche(r.texte);
@@ -121,7 +123,7 @@ export async function charteProjet(c: ContexteClaude): Promise<Etude> {
   const etude = (await lireJson<Etude>(c.s, c.nom, "etude.json"))!;
   let derniere = "";
   for (let essai = 1; essai <= 3; essai++) {
-    c.journal?.(`charte du sujet : essai ${essai}/3, appel à Claude…`);
+    c.journal?.(`charte du sujet : essai ${essai}/3, appel ${appelA(await quiRepond(c.claude, "charte"))}…`);
     try {
       const r = await appeler(c, "charte", { titre: etude.titre, brief: etude.texteSource, ...(derniere ? { refus: derniere } : {}) }, `charte du sujet (essai ${essai})`);
       const { charte, erreurs } = validerCharte(extraireJson(r.texte));
@@ -167,8 +169,14 @@ export function outilsWeb(c: ContexteClaude): Outils {
     },
     relecture: async (images, intention, modele) => {
       const r = await c.claude.appeler("relecture", { images, intention }, { modele });
-      return { ...lireRelecture(r.texte), cout: r.cout, modele: r.modele, jetons: r.jetons, fournisseur: r.fournisseur };
+      return retourRelecture(r);
     },
+    relectureSautee: async () => {
+      const k = await c.claude.capacites?.("relecture");
+      return k?.statut === "sauter" ? k.modele : null;
+    },
+    qui: (modele) => quiRepond(c.claude, "libre", modele),
+    avertissement: async () => { const k = await c.claude.capacites?.("libre"); return k?.statut === "ok" ? k.avertissement ?? null : null; },
   };
 }
 
@@ -198,7 +206,7 @@ export async function libreProjet(c: ContexteClaude, index: number): Promise<Res
   const f = await lireFilm(c.s, c.nom);
   const r = await ecrireLibreWeb(c, f, index);
   if (r.film !== f) await ecrireStoryboard(c.s, c.nom, r.film);
-  if (!r.reussi) throw new Error(r.erreur ?? `scène libre ${index + 1} impossible`);
+  if (!r.reussi) throw r.arret ?? new Error(r.erreur ?? `scène libre ${index + 1} impossible`);
   return r;
 }
 
@@ -226,10 +234,11 @@ export async function storyboardProjet(c: ContexteClaude, briefDonne = ""): Prom
   };
   const ecrites = new Map<string, Scene>();
   let derniere = "";
+  const qui = await quiRepond(c.claude, "storyboard");
   for (let essai = 1; essai <= 3; essai++) {
     const etape = (quoi: string) => journal(`storyboard : essai ${essai}/3, ${quoi}…`);
     try {
-      etape("appel à Claude");
+      etape(`appel ${appelA(qui)}`);
       const r = await appeler(c, "storyboard", { ...donnees, ...(derniere ? { refus: derniere } : {}) }, `storyboard (essai ${essai})`);
       const notes: string[] = [];
       let f = verifierStoryboard(etude, r.texte, opts, ctx, notes);
@@ -243,7 +252,12 @@ export async function storyboardProjet(c: ContexteClaude, briefDonne = ""): Prom
         if (connue?.type === "libre") { f = { ...f, scenes: f.scenes.map((x, k) => (k === i ? { ...sc, fichier: connue.fichier, props: connue.props } : x)) }; continue; }
         if (i === f.scenes.findIndex((x) => x.type === "libre" && !x.fichier)) etape("écriture des scènes libres");
         const l = await ecrireLibreWeb(c, f, i);
-        if (!l.reussi && l.film === f) throw new Error(l.erreur ?? `scène libre ${i + 1} impossible`);
+        // Arrêt définitif (plafond du film, quota) : le premier storyboard, payé, est gardé avec les scènes déjà écrites ; un
+        // storyboard déjà là n'est pas touché.
+        if (l.arret && (await lireTexte(s, nom, "storyboard.json")) === null) {
+          await ecrireStoryboard(s, nom, f).then(() => journal("  storyboard gardé, scènes libres à écrire"), () => { /* storyboard à revoir : c'est l'arrêt qui compte */ });
+        }
+        if (!l.reussi && l.film === f) throw l.arret ?? new Error(l.erreur ?? `scène libre ${i + 1} impossible`);
         f = l.film;
         if (l.reussi) ecrites.set(cle, f.scenes[i]);
       }
@@ -305,7 +319,7 @@ export async function retoucheProjet(c: ContexteClaude, i: number, demande: stri
   if (avant.type === "libre" && avant.fichier) {
     const code = await lireTexte(c.s, c.nom, avant.fichier) ?? "";
     const r = await ecrireLibreWeb(c, f, i, { modification: { demande, code } });
-    if (!r.reussi) throw new Error(r.erreur ?? "scène libre : modification impossible");
+    if (!r.reussi) throw r.arret ?? new Error(r.erreur ?? "scène libre : modification impossible");
     await garderVersion(c.s, c.nom, i);
     const g = await ecrireStoryboard(c.s, c.nom, r.film);
     return { scene: g.scenes[i], essais: r.essais };
@@ -314,8 +328,9 @@ export async function retoucheProjet(c: ContexteClaude, i: number, demande: stri
   const projet = await lireJson<{ brief?: string }>(c.s, c.nom, "projet.json") ?? {};
   const sources = `${etude.texteSource ?? ""} ${etude.titre ?? ""} ${etude.description ?? ""} ${projet.brief ?? ""}`;
   let derniere = "";
+  const qui = await quiRepond(c.claude, "retouche");
   for (let essai = 1; essai <= 3; essai++) {
-    c.journal?.(`retouche de la scène ${i + 1} : essai ${essai}/3, appel à Claude…`);
+    c.journal?.(`retouche de la scène ${i + 1} : essai ${essai}/3, appel ${appelA(qui)}…`);
     try {
       const r = await appeler(c, "retouche", { film: f, index: i, demande, sources, ...(derniere ? { refus: derniere } : {}) }, `retouche de la scène ${i + 1} (essai ${essai})`);
       const brut = extraireJson(r.texte) as Record<string, unknown>;
@@ -362,13 +377,21 @@ export async function doublerProjet(c: ContexteClaude, code: string): Promise<st
   if (source === cible) throw new Error(`le film est déjà en ${LANGUES[cible].nom}`);
   const copie = `${c.nom}-${cible}`.slice(0, 80);
   if ((await c.s.lister(copie)).length) throw new Error(`le projet « ${copie} » existe déjà : supprime-le d'abord`);
-  c.journal?.(`doublage ${source} → ${cible} : appel à Claude…`);
+  c.journal?.(`doublage ${source} → ${cible} : appel ${appelA(await quiRepond(c.claude, "doublage"))}…`);
   const lignes: Parameters<typeof noterCoutProjet>[2][] = [];
-  const traduit = await traduireAvec(c.claude, f, source, cible, (l) => { lignes.push(l); });
+  let traduit: Film;
+  try {
+    traduit = await traduireAvec(c.claude, f, source, cible, (l) => { lignes.push(l); });
+  } catch (e) {
+    // Pas de copie : les essais refusés ont quand même coûté, l'original les garde.
+    for (const l of lignes) await noterCoutProjet(c.s, c.nom, l);
+    throw e;
+  }
   await copierProjet(c.s, c.nom, c.s, copie, (x) => !NON_COPIES.test(x));
   await ecrireStoryboard(c.s, copie, traduit);
   await ecrireJson(c.s, copie, "projet.json", { ...projet, langue: cible });
   for (const l of lignes) await noterCoutProjet(c.s, copie, l);
+  oublierAppels(lignes);
   c.journal?.(`doublage fini : ${copie}`);
   return copie;
 }

@@ -12,7 +12,7 @@ import { doublerFilm, traduireFilm } from "../src/langue/doubler";
 import { charteDuSujet } from "../src/etude/charte-sujet";
 import { garderScene } from "../src/bibliotheque/bibliotheque";
 import { etudeSansSite } from "../src/etude/etudier";
-import { analyserReference } from "../src/reference/fiche";
+import { analyserReference } from "../src/reference/analyser";
 
 // Claude qui refuse définitivement, et compte ses appels.
 function claudeAuPlafond(definitive = true) {

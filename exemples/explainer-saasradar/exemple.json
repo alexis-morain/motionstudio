@@ -1,0 +1,35 @@
+{
+  "titre": "SaaS Radar",
+  "modele": "explainer",
+  "format": "16:9",
+  "source": {
+    "type": "site",
+    "url": "https://saasradar.fr"
+  },
+  "montre": {
+    "fr": "Un explainer de 50 s tiré de saasradar.fr : voix off du Mac, sous-titres calés au mot, un graphique dont les trois chiffres sont ceux de la page, le parcours en quatre étapes et la fin sur le logo.",
+    "en": "A 50-second explainer made from saasradar.fr: Mac voice-over, word-timed subtitles, a chart whose three numbers come from the page, the four-step journey and an ending on the logo."
+  },
+  "fonctions": [
+    "voix off du Mac",
+    "sous-titres",
+    "graphique sourcé",
+    "musique du catalogue",
+    "film de 49,6 s pour 45 s demandées, signalé par le moteur"
+  ],
+  "retouches": [],
+  "gabarit": {
+    "modele": "explainer",
+    "format": "16:9",
+    "duree": "45",
+    "source": "site",
+    "voix": "mac:Thomas",
+    "brief": "Expliquer comment on se sert de mon service, étape par étape.",
+    "briefGuide": {
+      "histoire": "Un cas concret : quelqu’un cherche quelque chose, le trouve grâce au service, repart avec le résultat.",
+      "rythme": "Posé, la voix off porte l’explication.",
+      "look": "Sobre, le site à l’écran.",
+      "fin": "L’adresse du site."
+    }
+  }
+}

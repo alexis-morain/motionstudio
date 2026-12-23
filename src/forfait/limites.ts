@@ -1,5 +1,5 @@
-// Limites d'un forfait (lot 1.3), portées par le jeton de forfait signé par le Worker. Partagé par le Worker (qui les
-// tire de sa configuration, service/src/config.ts), le moteur Bun et le studio web. Pur, sans dépendance.
+// Limites d'un forfait (lot 1.3), portées par le jeton de forfait signé par le Worker. Projet libre (22/12/2026) : le
+// moteur, l'app et le studio web ne les lisent plus ; seul le service facultatif (service/) s'en sert encore. Pur.
 export const FORMATS_FILM = ["16:9", "4:5", "1:1", "9:16"] as const;
 export const QUALITES_FILM = ["720p", "1080p", "4k"] as const;
 export type FormatFilm = (typeof FORMATS_FILM)[number];
@@ -17,6 +17,12 @@ export type Limites = {
 };
 
 export const FORFAIT_GRATUIT = "decouverte";
+
+// Forfait gratuit du service (« Découverte », décision 10 du 8/12). Le Worker les reprend (service/src/config.ts).
+export const LIMITES_DECOUVERTE: Limites = {
+  forfait: FORFAIT_GRATUIT, filigrane: true, dureeMaxSecondes: 30, marques: 0, lots: false,
+  formats: ["16:9", "9:16"], qualites: ["720p"], qualiteMaximale: false,
+};
 
 const tableau = <T extends string>(x: unknown, permis: readonly T[]): T[] | null =>
   Array.isArray(x) && x.every((v) => permis.includes(v)) ? (x as T[]) : null;

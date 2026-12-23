@@ -1,0 +1,42 @@
+{
+  "titre": "Brasserie de la Fermette",
+  "fictive": true,
+  "modele": "annonce",
+  "format": "1:1",
+  "source": {
+    "type": "brief",
+    "fictive": true
+  },
+  "montre": {
+    "fr": "Une annonce carrée partie d’un brief de quatre lignes : la date sur une page de calendrier écrite en code par le modèle, le programme de la journée, puis l’entrée libre et l’inscription. Toutes les données viennent du brief.",
+    "en": "A square announcement from a four-line brief: the date on a calendar page written in code by the model, the day’s programme, then free entry and sign-up. Every detail comes from the brief."
+  },
+  "fonctions": [
+    "sans site, depuis un brief",
+    "date et lieu du brief",
+    "musique du catalogue",
+    "bruitages",
+    "scène libre",
+    "storyboard refusé une fois par le moteur (trop long), réécrit seul",
+    "film de 18,6 s pour 15 s demandées, signalé par le moteur"
+  ],
+  "retouches": [
+    {
+      "fr": "Accroche remplacée par une scène libre en une phrase (ms libre) : le premier jet ne montrait que du texte, petit dans le format carré, et coupait « 13 / mars ».",
+      "en": "Opening replaced by a custom scene in one sentence (ms libre): the first draft was only text, small in the square format, and split “13 / mars”."
+    }
+  ],
+  "gabarit": {
+    "modele": "annonce",
+    "format": "1:1",
+    "duree": "15",
+    "source": "brief",
+    "brief": "Annoncer un événement : ce qui se passe, quand, où, comment s’inscrire.",
+    "briefGuide": {
+      "histoire": "Ce qui se passe, la date, le lieu, l’inscription.",
+      "rythme": "Court et clair.",
+      "look": "",
+      "fin": "Comment s’inscrire ou réserver."
+    }
+  }
+}

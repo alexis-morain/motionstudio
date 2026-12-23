@@ -10,7 +10,7 @@ const en: Textes = {
   meta: {
     titre: "MotionStudio: your website, as a launch film",
     description:
-      "MotionStudio reads your website or your brief, Claude writes the storyboard and your computer renders an MP4 in 16:9, 4:5, 1:1 or 9:16. Free software, no account.",
+      "MotionStudio reads your website or your brief, your AI model writes the storyboard and your computer renders an MP4 in 16:9, 4:5, 1:1 or 9:16. Free software, no account.",
     og: "From a website or a brief to an MP4 film, rendered on your own computer. Free and open source.",
     locale: "en_US",
     localeAlt: "fr_FR",
@@ -21,6 +21,7 @@ const en: Textes = {
     accueil: "MotionStudio, home",
     liens: [
       { href: "#demos", texte: "Demos" },
+      { href: "#exemples", texte: "Examples" },
       { href: "#libre", texte: "Open source" },
       { href: "#questions", texte: "Questions" },
       { href: DEPOT, texte: "Source code" },
@@ -32,11 +33,11 @@ const en: Textes = {
   },
   hero: {
     h1: ["Your site", "as a film."],
-    phrase: "Paste your address. Claude writes the storyboard, your Mac renders the MP4. First cut in two minutes.",
+    phrase: "Paste your address in the desktop app or on the command line; the web studio starts from a brief. Your AI model writes the storyboard, your machine renders the MP4. First cut in two minutes.",
   },
   film: {
     h2: "This is what comes out.",
-    legende: "Film made from saasradar.fr, 26 s, rendered in 11 s on a MacBook.",
+    legende: "Film made from saasradar.fr, 26 s. Rendered on a MacBook: about a minute the first time, around fifteen seconds after that (warm caches).",
     aria: {
       "16x9":
         "A 26-second film made with MotionStudio from saasradar.fr, in French: too many SaaS tools, who to trust? Then the directory on desktop and phone, its public methodology, and the call to action “Explore on saasradar.fr”.",
@@ -123,9 +124,9 @@ const en: Textes = {
     h2: "Two minutes. Not three weeks.",
     etapes: [
       { nom: "Study", duree: "10 seconds", poids: 10, texte: "MotionStudio picks up text, colours, typeface, logo and screenshots." },
-      { nom: "Storyboard", duree: "20 seconds", poids: 20, texte: "Claude writes the scenes, each one checked: cut-off text, out of frame, overlapping." },
+      { nom: "Storyboard", duree: "20 seconds", poids: 20, texte: "Your AI model writes the scenes, each one checked: cut-off text, out of frame, overlapping." },
       { nom: "Review", duree: "your time", poids: 12, texte: "You change a title, a duration, or ask for the fix in one sentence." },
-      { nom: "Render", duree: "15 to 20 seconds", poids: 17.5, texte: "A 30 s film, on a recent Mac, as an MP4." },
+      { nom: "Render", duree: "15 to 20 seconds", poids: 17.5, texte: "A 30 s film, on a recent Mac, as an MP4, with warm caches. The very first render takes about a minute." },
     ],
   },
   phrase: {
@@ -140,7 +141,7 @@ const en: Textes = {
       "for a voice-over studio,",
       "for hand-typed captions.",
     ],
-    fin: "One address, two minutes, an MP4 you can post.",
+    fin: "One address, a few minutes, an MP4 you can post.",
   },
   demos: {
     h2: "What it can do.",
@@ -151,10 +152,10 @@ const en: Textes = {
         id: "scene-libre",
         titre: "Scenes no template can make",
         textes: [
-          "When no template fits, Claude writes the scene as code. Here, a search bar types “signature” and two listings come up.",
+          "When no template fits, the model writes the scene as code. Here, a search bar types “signature” and two listings come up.",
           "The engine renders a preview, has it reviewed, and rejects the scene if any text overflows.",
         ],
-        aria: "A scene written by Claude: a search bar types “signature” and returns two listings, Youtrust and Letsignit, with their prices.",
+        aria: "A scene written as code by the model: a search bar types “signature” and returns two listings, Youtrust and Letsignit, with their prices.",
         son: false,
       },
       {
@@ -189,6 +190,20 @@ const en: Textes = {
       },
     ],
   },
+  exemples: {
+    h2: "Six films, and what they took.",
+    intro: "Made by MotionStudio from our own websites or a short brief, timed while they were made. The time counts machine work and requested edits, not reviewing.",
+    aria: (titre: string) => `Example film ${titre}, made by MotionStudio`,
+    modeles: { lancement: "Product launch", explainer: "Explainer", entreprise: "Company presentation", social: "Social media post", temoignage: "Customer testimonial", annonce: "Event announcement" },
+    depuisSite: (hote: string) => `from ${hote}`,
+    depuisBrief: "from a brief",
+    fait: (temps: string, essais: number, retouches: number) =>
+      `This film was made by MotionStudio in ${temps}, ${essais} model attempt${essais > 1 ? "s" : ""}, ${retouches ? `${retouches} edit${retouches > 1 ? "s" : ""}` : "no edits"}.`,
+    cout: (api: string) => `$0 on a Claude subscription; $${api} if the same calls went through the API.`,
+    fictive: "The brand is made up for the example.",
+    retouches: (n: number) => `See ${n > 1 ? `the ${n} edits` : "the edit"}`,
+    pied: "The studio has the same six examples, with the exact commands and a button to start from the same template.",
+  },
   fonctions: {
     h2: "Features",
     placeholder: "Find a feature",
@@ -207,46 +222,49 @@ const en: Textes = {
     ],
   },
   claude: {
-    h2: "Free, open source, with your Claude.",
-    texte: "MotionStudio is free software. No account, no subscription, no watermark. Claude writes the storyboard and the custom scenes: you plug in your own and pay only for that. The free voice-over is included. Rendering happens on your computer, and your files stay with you.",
+    h2: "Free, open source, with your AI model.",
+    texte: "MotionStudio is free software. No MotionStudio account, no watermark. An AI model writes the storyboard and the custom scenes: you plug in your own and pay only for that. The free voice-over is included. Rendering happens on your computer, and your files stay with you.",
+    mesure: "What we measured: MotionStudio is built and tuned on Claude. A small local model (4 billion parameters) writes the storyboard and edits, slowly, and rarely gets a custom scene right. Other online models go through the same checks, but we haven't measured them yet.",
     mention: "Works with Claude Code.",
     prix: "Code under the AGPL-3.0 licence.",
     voies: [
-      { titre: "Your API key", texte: "Your Anthropic key stays in your computer's keychain, or encrypted in your browser. It only goes to Anthropic." },
-      { titre: "Your Claude Code", texte: "The desktop app calls the Claude Code you installed and signed in to yourself, on your subscription." },
-      { titre: "Your Claude over MCP", texte: "Claude Code or Claude Desktop drives the engine through its MCP server: you ask for the film in your conversation." },
+      { titre: "Claude subscription", texte: "Pro or Max, through Claude Code. If it isn't on your computer, the app installs it in one click. You sign in on Anthropic's page, and MotionStudio doesn't read your credentials. Desktop app and command line." },
+      { titre: "ChatGPT subscription", texte: "Plus or Pro, through the official “Continue with ChatGPT” sign-in. The tokens stay on your machine. Desktop app and command line only. Experimental, not yet verified on a real account." },
+      { titre: "An API key", texte: "Anthropic, OpenAI, OpenRouter, Groq, Mistral, Gemini, DeepSeek, Together or Fireworks. The key stays in your computer's keychain, or encrypted in your browser, and only goes to its own provider." },
+      { titre: "A local model", texte: "Ollama or LM Studio, on your computer: free, nothing leaves it. Give it a large context (OLLAMA_CONTEXT_LENGTH=65536 for Ollama)." },
+      { titre: "Over MCP", texte: "Claude Code, Claude Desktop or another MCP-compatible assistant drives the engine through its server: you ask for the film in your conversation." },
       { titre: "The code is open", texte: "The engine, the studio, the desktop app and the optional service are published under AGPL-3.0. You can read them, change them and host them. Rendering goes through Remotion, which is not open source: free for an individual, a non-profit or a company of up to three people, and under a paid licence beyond that." },
     ],
   },
   faq: {
     h2: "Your questions.",
     q: [
-      { q: "How much does it cost?", r: ["Nothing. MotionStudio is free and open source. You only pay for your Claude, through your API key or within your Claude Code subscription. With an API key, expect about $0.20 for a film made of templates, and up to $2 or $3 when Claude writes several custom scenes."] },
+      { q: "How much does it cost?", r: ["Nothing. MotionStudio is free and open source. You only pay for your AI model: nothing extra within your Claude or ChatGPT subscription, nothing with a local model, per use with an API key.", "With an Anthropic API key, expect about $0.20 for a film made of templates, and up to $2 or $3 when the model writes several custom scenes. With a key, each film stops at $2 by default: you can raise or remove that cap in the studio. With other providers the price depends on the model you pick: we haven't measured it yet. If that price is unknown, the cap only counts what the provider reports."] },
       { q: "Is it really open source?", r: ["MotionStudio's code is under the AGPL-3.0 licence: you can read it, change it and redistribute it under the same terms.", "One caveat: rendering uses Remotion, whose licence is not an open-source one. Remotion is free for an individual, a non-profit or a company of up to three people. A larger company needs a licence from Remotion."] },
-      { q: "Which computers does it run on?", r: ["A desktop app for Mac and Windows, and a web studio in your browser. Either way, rendering runs on your machine.", "The desktop app does everything: it studies your site, films a visit, calls your Claude Code. The web studio starts from a brief and your images, with your API key. The Windows installer is not signed yet: Windows shows a warning on first launch."] },
-      { q: "Do I need an account?", r: ["No MotionStudio account. You need access to Claude: an Anthropic API key, or Claude Code, or Claude Desktop over MCP."] },
-      { q: "What leaves my computer?", r: ["The text and images sent to Claude to write and review the scenes. Your films, screenshots and voice tracks stay on your disk. The Privacy page has the details."] },
+      { q: "Which computers does it run on?", r: ["A desktop app for Mac and Windows, and a web studio in your browser. Either way, rendering runs on your machine.", "The desktop app does everything: it studies your site, films a visit, and plugs into your Claude or ChatGPT subscription, an API key or a local model. The web studio starts from a brief and your images, with an API key or a local model. The Windows installer is not signed yet: Windows shows a warning on first launch."] },
+      { q: "Do I need an account?", r: ["No MotionStudio account. You need an AI model: a Claude subscription (the app installs Claude Code if needed) or a ChatGPT one, an API key from a provider, a local model (Ollama, LM Studio), or your assistant over MCP."] },
+      { q: "What leaves my computer?", r: ["The text and images sent to the model provider you chose, to write and review the scenes; nothing with a local model. Your films, screenshots and voice tracks stay on your disk. The Privacy page has the details."] },
       { q: "Which languages?", r: ["The app and the films, in English and French. Dubbing takes a film from one language to the other."] },
       { q: "How long can a film be?", r: ["From 15 seconds to 2 minutes. Each template suggests a length (20 to 30 seconds for a launch), and you can change it."] },
       { q: "What if I don't like the film?", r: ["Rework it in the editor: text, durations, transitions, images, scene order. Or describe the change in one sentence, and undo any change you asked for."] },
       { q: "Can I contribute?", r: ["Yes. The repository is on GitHub: report a bug or an idea as an issue, send a fix as a pull request. The CONTRIBUTING file explains how to run the tests."] },
-      { q: "Who makes MotionStudio?", r: ["Alexis Morain, a freelancer, who uses it for his own products. MotionStudio is not affiliated with or endorsed by Anthropic."] },
+      { q: "Who makes MotionStudio?", r: ["Alexis Morain, a freelancer, who uses it for his own products. MotionStudio is not affiliated with or endorsed by Anthropic or OpenAI."] },
     ],
   },
   fin: {
     h2: "Get started",
     mot: "It's free.",
-    ligne: "No account, no subscription. Plug in your Claude and render your first film.",
+    ligne: "No account, nothing to pay us. Plug in your AI model and render your first film.",
     actions: [
-      { href: STUDIO, texte: "Open the studio", aide: "In your browser, with your API key." },
-      { href: TELECHARGER, texte: "Download the app", aide: "Mac and Windows. Site study, Claude Code, filmed visit." },
+      { href: STUDIO, texte: "Open the studio", aide: "In your browser, with an API key or a local model." },
+      { href: TELECHARGER, texte: "Download the app", aide: "Mac and Windows. Site study, Claude or ChatGPT subscription, filmed visit." },
       { href: DEPOT, texte: "Read the code", aide: "GitHub, AGPL-3.0 licence." },
     ],
   },
   confidentialite: {
     titre: "Privacy · MotionStudio",
     h1: "What is kept, where, for how long.",
-    maj: "Version of 22 December 2026. This text changes when the software does.",
+    maj: "Version of 23 December 2026. This text changes when the software does.",
     retour: "Back to the home page",
     sections: [
       {
@@ -258,7 +276,9 @@ const en: Textes = {
         p: [
           "Desktop app: your projects (texts, screenshots, voices, films) are files on your disk. Studying your site, the free voice, subtitles and rendering all run on your machine.",
           "Web studio: your projects are kept in your browser, in the site's storage space. The free voice (Piper) and the rendering run in the page: neither the voice text nor the film's images are sent to a server.",
-          "Your Anthropic API key is kept in your computer's keychain (app) or encrypted in your browser (web studio). It only goes to api.anthropic.com.",
+          "API keys: in the app, kept by your computer's keychain (macOS Keychain, DPAPI on Windows); in the web studio, encrypted in your browser and bound to their provider's address, the only place they are sent.",
+          "ChatGPT subscription: the sign-in tokens stay on your machine, in the keychain (app) or in a file only you can read (command line, 0600 permissions). They never go through a browser; the web studio doesn't offer this option.",
+          "Claude subscription: MotionStudio runs Claude Code exactly as Anthropic publishes it. You sign in on Anthropic's page; MotionStudio neither reads nor keeps your credentials. If you ask the app to install Claude Code, it downloads it from npm.",
         ],
       },
       {
@@ -268,7 +288,7 @@ const en: Textes = {
       {
         h: "What goes to other services",
         liste: [
-          "Anthropic (Claude): the texts and images Claude reads to write or review a scene (the pages studied, your brief, your screenshots). The call leaves from your machine, with your key or your Claude Code, under the terms of your Anthropic account.",
+          "The model provider you choose, and only that one: Anthropic (Claude, by key or through Claude Code), OpenAI (key or ChatGPT subscription), OpenRouter, Groq, Mistral, Google (Gemini), DeepSeek, Together or Fireworks. It receives the texts and images the model reads to write or review a scene (the pages studied, your brief, your screenshots). The call goes straight from your machine or your page, under the terms of your account with that provider; nothing goes through us. With a local model (Ollama, LM Studio), nothing leaves.",
           "Google Fonts: when a film's brand style calls for a Google font, the app or the studio downloads it from fonts.googleapis.com and fonts.gstatic.com, which see your IP address and the font name.",
           "Remotion: the rendering engine in the page sends remotion.pro, at each render, your IP address and the studio's domain name, with the free licence key “free-license”. We don't control what Remotion does with it; its policy is on remotion.dev.",
           "remotion.media: in the web studio, the voice-listening model (whisper, about 466 MB) is downloaded from there the first time; that server sees your IP address.",
@@ -302,7 +322,7 @@ const en: Textes = {
       { href: "/", texte: "Français", lang: "fr" },
     ],
     haut: "Watch the film again",
-    legal: "© 2026 Alexis Morain. MotionStudio is free software under the AGPL-3.0 licence. Its rendering engine, Remotion, has its own licence. Claude and Claude Code are trademarks of Anthropic. MotionStudio is an independent project with no connection to Anthropic. Big Shoulders and Public Sans typefaces, SIL OFL licence. Free voice: Piper (MIT), “siwis” voice from the University of Edinburgh (CC BY 4.0) and “john” (public domain), espeak-ng phonemizer (GPL-3.0).",
+    legal: "© 2026 Alexis Morain. MotionStudio is free software under the AGPL-3.0 licence. Its rendering engine, Remotion, has its own licence, and so does the Claude Agent SDK. Claude and Claude Code are trademarks of Anthropic, ChatGPT a trademark of OpenAI. MotionStudio is an independent project with no connection to Anthropic or OpenAI. Big Shoulders and Public Sans typefaces, SIL OFL licence. Free voice: Piper (MIT), “siwis” voice from the University of Edinburgh (CC BY 4.0) and “john” (public domain), espeak-ng phonemizer (GPL-3.0).",
     films: "The films on this page were made with MotionStudio for saasradar.fr, a directory run by Alexis, and for morain.fr, his site. Atelier Ferrand is a test.",
     nom: "MotionStudio",
   },

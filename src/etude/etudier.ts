@@ -9,7 +9,8 @@ import type { DA } from "../film/schema";
 import { versHex, type CharteEtude, type Palette } from "./couleurs";
 import { etudierAvec, policeAvec, type OutilsEtude } from "./etude-commune";
 import { UA } from "./releve";
-import { optionsChromium, programme, RACINE } from "../chemins";
+import { programme, RACINE } from "../chemins";
+import { lancerChromium } from "./navigateur";
 
 export type Etude = {
   url: string;
@@ -122,7 +123,7 @@ export function etudeSansSite(dossier: string, titre: string, brief: string): Et
 export async function etudier(url: string, dossier: string): Promise<Etude> {
   mkdirSync(join(dossier, "captures"), { recursive: true });
   mkdirSync(join(dossier, "images"), { recursive: true });
-  const navigateur = await chromium.launch(optionsChromium());
+  const navigateur = await lancerChromium();
   try {
     const etude = await etudierAvec(navigateur, url, outilsDisque(dossier));
     writeFileSync(join(dossier, "etude.json"), JSON.stringify(etude, null, 2));

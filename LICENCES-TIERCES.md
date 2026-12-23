@@ -1,8 +1,8 @@
 # Licences et crédits des éléments tiers
 
 MotionStudio est sous AGPL-3.0-or-later (`LICENSE`, `NOTICE.md`). Ce fichier liste ce qui n'est pas de lui et part avec
-lui : il est livré dans les ressources de l'app de bureau. Le moteur de rendu, **Remotion**, a sa propre licence, qui
-n'est pas libre (`NOTICE.md`). La voix gratuite est **Piper**, qui tourne dans la page ou dans la fenêtre de l'app
+lui : il est livré dans les ressources de l'app de bureau. Le moteur de rendu, **Remotion**, et le **Claude Agent SDK**
+ont leur propre licence, qui n'est pas libre (`NOTICE.md`). La voix gratuite est **Piper**, qui tourne dans la page ou dans la fenêtre de l'app
 (WebAssembly), sans service ni clé.
 
 ## Voix
@@ -28,6 +28,18 @@ n'est pas libre (`NOTICE.md`). La voix gratuite est **Piper**, qui tourne dans l
 | piper-phonemize (wide-video/piper-phonemize) | pont entre espeak-ng et Piper | MIT |
 | onnxruntime-web | inférence du modèle dans la page | MIT |
 | uiohook-napi 1.5.5 (app Windows seulement) | journal des clics de l'enregistrement d'écran | MIT |
+
+### Claude Agent SDK et Claude Code (non libres)
+
+| Élément | Rôle | Licence | Livré avec MotionStudio |
+| --- | --- | --- | --- |
+| `@anthropic-ai/claude-agent-sdk` 0.3.357 | lance Claude Code pour la voie « abonnement Claude » | © Anthropic PBC, tous droits réservés, [conditions d'Anthropic](https://code.claude.com/docs/en/legal-and-compliance) | oui, dans l'app de bureau, tel que publié sur npm |
+| Claude Code 2.1.357 (`@anthropic-ai/claude-agent-sdk-<plateforme>`) | appelle le modèle avec le compte de l'utilisateur | les mêmes | **non** |
+
+L'app ne contient pas Claude Code. Si aucun `claude` n'est trouvé et que l'utilisateur clique sur « Installer », elle
+télécharge l'archive publiée par Anthropic sur npm, contrôle son empreinte SHA-512 (`src/installer.ts`) et garde le
+programme sans le modifier. Depuis les sources, c'est `bun install` qui le télécharge, depuis npm aussi. Le studio web et
+`service/` ne se servent ni de l'un ni de l'autre.
 
 ### espeak-ng (GPL-3.0 ou plus)
 

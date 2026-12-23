@@ -14,8 +14,14 @@ describe("CSP de la page du studio", () => {
     expect(directive("script-src")).toBe("script-src 'self' 'wasm-unsafe-eval'");
     expect(csp).not.toMatch(/jsdelivr|cdnjs|unpkg|esm\.sh|huggingface/);
   });
-  test("connexions : soi, Anthropic (clé du client), poids de whisper ; pas d'encadrement ; pas de <base> ni de formulaire ailleurs", () => {
-    expect(directive("connect-src").split(" ").filter((x) => x.startsWith("https://"))).toEqual(["https://api.anthropic.com", "https://remotion.media"]);
+  test("connexions : soi, les fournisseurs du catalogue appelables d'une page, les serveurs locaux, poids de whisper ; rien d'autre", () => {
+    const c = directive("connect-src").split(" ");
+    expect(c.filter((x) => x.startsWith("https://")).sort()).toEqual([
+      "https://api.anthropic.com", "https://api.deepseek.com", "https://api.fireworks.ai", "https://api.groq.com", "https://api.mistral.ai", "https://api.openai.com",
+      "https://api.together.xyz", "https://generativelanguage.googleapis.com", "https://openrouter.ai", "https://remotion.media"]);
+    expect(c.filter((x) => x.startsWith("http://"))).toEqual(["http://localhost:11434", "http://127.0.0.1:11434", "http://localhost:1234", "http://127.0.0.1:1234"]);
+    expect(c).not.toContain("*");
+    expect(c).not.toContain("https:");
     expect(directive("frame-ancestors")).toBe("frame-ancestors 'none'");
     expect(directive("base-uri")).toBe("base-uri 'self'");
     expect(directive("form-action")).toBe("form-action 'self'");

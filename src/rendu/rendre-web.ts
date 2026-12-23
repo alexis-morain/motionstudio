@@ -18,10 +18,7 @@ import { avecDelai, commandeTuer, fermerBorne, ouvrirAvecReprise } from "./navig
 export { TELEMETRIE_REMOTION };
 import { fichiersManquants, preparerFilm } from "./preparer";
 import { dimensionsRendues, type Qualite } from "./qualite";
-import { ecrireSousTitres, ficheForfait, planche, sonder, vignette } from "./rendre";
-import { ErreurForfait, regleDuRendu, type RegleRendu } from "../forfait/moteur";
-import { espaceBrut } from "./brut";
-import type { ContexteForfait } from "../forfait/decision";
+import { ecrireSousTitres, planche, sonder, vignette } from "./rendre";
 import { controlerSon, mesurer } from "./son";
 import { RACINE } from "../chemins";
 
@@ -69,13 +66,9 @@ export const CSP_PAGE = "default-src 'self'; script-src 'self' 'unsafe-eval' blo
 //   posé par Playwright avant la navigation (Safari : une seule fois par /entree) ; un autre programme de la machine
 //   n'atteint rien ;
 // - `envoi` : exigé par /sortie, /bilan, /progression ; donné UNE fois (/jeton-envoi) au code de la page à son
-//   chargement, avant toute scène, et gardé dans une variable du module (hors des globaux) ;
-// - `reference` : exigé par /filigrane ; donné une fois (/jeton-reference) à la page neuve qui dessine la référence,
-//   dans un autre navigateur, fermé avant que la page des scènes ne s'ouvre.
-// Ce qui compte pour la sécurité du filigrane ne vient plus de la page des scènes : l'incrustation et le contrôle
-// sont faits côté Bun (ffmpeg) sur le MP4 reçu ; le reste protège contre les autres programmes de la machine.
+//   chargement, avant toute scène, et gardé dans une variable du module (hors des globaux).
 export type ServeurRendu = { url: string; sortie: Promise<Uint8Array>; bilan: Promise<BilanPage>; progression: (f: (p: number) => void) => void; arreter: () => void;
-  cookie: string; reference: Promise<Uint8Array> };
+  cookie: string };
 export const NOM_TEMOIN = "ms_rendu";
 const tirer = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
 // Comparaison à temps constant (le jeton ne se devine pas caractère par caractère).
@@ -87,11 +80,8 @@ export function servirRendu(dossier: string, o: { dist?: string; bruitages?: str
   let recevoirBilan!: (b: BilanPage) => void;
   const bilan = new Promise<BilanPage>((r) => { recevoirBilan = r; });
   let suivi: (p: number) => void = () => {};
-  const cookie = tirer(), envoi = tirer(), jetonReference = tirer();
-  let envoiDonne = false, referenceDonnee = false, referenceRecue = false, sortieRecue = false, entreeFaite = false;
-  let recevoirReference!: (b: Uint8Array) => void, refuserReference!: (e: Error) => void;
-  const reference = new Promise<Uint8Array>((ok, ko) => { recevoirReference = ok; refuserReference = ko; });
-  reference.catch(() => {});
+  const cookie = tirer(), envoi = tirer();
+  let envoiDonne = false, sortieRecue = false, entreeFaite = false;
   const refus = () => new Response("refusé", { status: 403 });
   const serveur = Bun.serve({
     hostname: "127.0.0.1", port: 0, maxRequestBodySize: 4 * 1024 ** 3, idleTimeout: 0,
@@ -108,17 +98,8 @@ export function servirRendu(dossier: string, o: { dist?: string; bruitages?: str
       const temoin = /(?:^|;\s*)ms_rendu=([0-9a-f]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
       if (!egal(temoin, cookie)) return refus();
       if (req.method === "GET" && p === "/jeton-envoi") { if (envoiDonne) return refus(); envoiDonne = true; return new Response(envoi); }
-      if (req.method === "GET" && p === "/jeton-reference") { if (referenceDonnee) return refus(); referenceDonnee = true; return new Response(jetonReference); }
       if (req.method === "POST") {
-        const jeton = url.searchParams.get("jeton");
-        if (p === "/filigrane") {
-          if (referenceRecue || !egal(jeton, jetonReference)) return refus();
-          referenceRecue = true;
-          const erreur = url.searchParams.get("erreur");
-          if (erreur) refuserReference(new Error(erreur)); else recevoirReference(new Uint8Array(await req.arrayBuffer()));
-          return new Response("ok");
-        }
-        if (!egal(jeton, envoi)) return refus();
+        if (!egal(url.searchParams.get("jeton"), envoi)) return refus();
         if (p === "/sortie") { if (sortieRecue) return refus(); sortieRecue = true; recevoir(new Uint8Array(await req.arrayBuffer())); return new Response("ok"); }
         if (p === "/bilan") { recevoirBilan(await req.json()); return new Response("ok"); }
         if (p === "/progression") { suivi(Number(url.searchParams.get("p"))); return new Response("ok"); }
@@ -134,7 +115,7 @@ export function servirRendu(dossier: string, o: { dist?: string; bruitages?: str
       return new Response(Bun.file(f), { headers: enTetes });
     },
   });
-  return { url: `http://127.0.0.1:${serveur.port}`, sortie, bilan, progression: (f) => { suivi = f; }, arreter: () => serveur.stop(true), cookie, reference };
+  return { url: `http://127.0.0.1:${serveur.port}`, sortie, bilan, progression: (f) => { suivi = f; }, arreter: () => serveur.stop(true), cookie };
 }
 
 /** Contexte Playwright qui porte le témoin du serveur local (HttpOnly : la page ne peut pas le lire). */
@@ -170,25 +151,15 @@ async function lancer(n: Navigateur): Promise<NavigateurLance> {
 
 // Rend le film dans la page et rend le fichier reçu, sans rien écrire dans le dossier (le test et `rendreParLeWeb`).
 // Chrome et WebKit pilotés : chaque essai a son serveur local (témoin et jetons à usage unique) et son navigateur neuf.
-export async function rendreDansLaPage(dossier: string, o: { qualite?: Qualite; navigateur?: Navigateur; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; filigrane?: boolean; onProgress?: (p: number) => void; delaiSecondes?: number } = {}):
-  Promise<{ bilan: BilanPage; fichier: Uint8Array | null; console: string[]; reference?: Uint8Array | null }> {
+export async function rendreDansLaPage(dossier: string, o: { qualite?: Qualite; navigateur?: Navigateur; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; onProgress?: (p: number) => void; delaiSecondes?: number } = {}):
+  Promise<{ bilan: BilanPage; fichier: Uint8Array | null; console: string[] }> {
   construirePageRendu();
   const consoleNav: string[] = [];
-  // Référence du filigrane d'abord, par une page neuve sans scène (Safari : WebKit de Playwright pour la dessiner).
-  let reference: Uint8Array | null = null;
-  if (o.filigrane && o.navigateur !== "electron") reference = await referenceDansUnNavigateur(dossier, o, consoleNav);
   if (o.navigateur === "safari" || o.navigateur === "electron") {
     const serveur = servirRendu(dossier);
     if (o.onProgress) serveur.progression(o.onProgress);
-    if (o.filigrane && o.navigateur === "electron") {
-      // App de bureau : une autre fenêtre cachée de l'app, dans sa propre session, ouvre la page de référence.
-      try {
-        await ouvrirDansLApp(serveur, { qualite: o.qualite, mode: "reference" });
-        reference = await avecDelai(serveur.reference, 60_000, "image de référence du filigrane");
-      } catch (e) { serveur.arreter(); throw e; }
-    }
-    if (o.navigateur === "safari") return { ...(await rendreDansSafari(serveur, o)), reference };
-    return { ...(await rendreDansLApp(serveur, o)), reference };
+    if (o.navigateur === "safari") return rendreDansSafari(serveur, o);
+    return rendreDansLApp(serveur, o);
   }
   const delai = (o.delaiSecondes ?? 600) * 1000;
   // Une page qui ne répond plus pendant le rendu (vu le 9/12 : 6 rendus piégés sur 100 à la suite, page figée, ses propres
@@ -199,30 +170,12 @@ export async function rendreDansLaPage(dossier: string, o: { qualite?: Qualite; 
     r = await rendreUneFois(dossier, o, delai, consoleNav);
   }
   if (r === "muette") r = { bilan: { ok: false, erreur: `rendu dans la page : pas de réponse en ${delai / 1000} s, deux fois (page figée)`, agent: "" }, fichier: null };
-  return { ...r, console: consoleNav, reference };
-}
-
-// Image de référence du filigrane, par une page de rendu neuve sans scène : serveur et navigateur à elle, bornés,
-// reprise une fois avec un navigateur neuf.
-async function referenceDansUnNavigateur(dossier: string, o: { qualite?: Qualite; navigateur?: Navigateur }, consoleNav: string[]): Promise<Uint8Array> {
-  return ouvrirAvecReprise(async () => {
-    const serveur = servirRendu(dossier);
-    let lance: NavigateurLance | null = null;
-    try {
-      lance = await lancer(o.navigateur === "safari" ? "webkit" : o.navigateur ?? "chrome");
-      const p = await (await contexteAvecTemoin(lance.navigateur, serveur)).newPage();
-      await p.goto(`${serveur.url}/?reference=1&qualite=${o.qualite ?? "1080p"}`, { waitUntil: "load", timeout: 30_000 });
-      return await avecDelai(serveur.reference, 60_000, "image de référence du filigrane");
-    } finally {
-      await lance?.fermer();
-      serveur.arreter();
-    }
-  }, (raison) => consoleNav.push(`page de référence du filigrane sans réponse, nouvel essai avec un navigateur neuf : ${raison}`));
+  return { ...r, console: consoleNav };
 }
 
 // Un essai : serveur local et navigateur neufs (page prête, une reprise), rendu borné à `delai`, puis tout est fermé
 // (navigateur : fermeture bornée) quoi qu'il arrive. « muette » : la page n'a pas rendu la main dans le délai.
-async function rendreUneFois(dossier: string, o: { navigateur?: Navigateur; qualite?: Qualite; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; filigrane?: boolean; onProgress?: (p: number) => void },
+async function rendreUneFois(dossier: string, o: { navigateur?: Navigateur; qualite?: Qualite; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; onProgress?: (p: number) => void },
   delai: number, consoleNav: string[]): Promise<{ bilan: BilanPage; fichier: Uint8Array | null } | "muette"> {
   let lance: NavigateurLance | null = null;
   let serveur: ServeurRendu | null = null;
@@ -240,7 +193,7 @@ async function rendreUneFois(dossier: string, o: { navigateur?: Navigateur; qual
     lance = ouvert.l;
     const page = ouvert.page;
     const demande: DemandeRendu = { film: `${serveur.url}/film`, bruitages: `${serveur.url}/bruitages`, sortie: `${serveur.url}/sortie`,
-      progression: o.onProgress ? `${serveur.url}/progression` : undefined, qualite: o.qualite, conteneur: o.conteneur, captureHtml: o.captureHtml, transparent: o.transparent, durcir: o.filigrane };
+      progression: o.onProgress ? `${serveur.url}/progression` : undefined, qualite: o.qualite, conteneur: o.conteneur, captureHtml: o.captureHtml, transparent: o.transparent };
     // page.evaluate n'a pas de délai à lui : borné ici.
     page.setDefaultTimeout(delai);
     let bilan: BilanPage;
@@ -285,17 +238,17 @@ async function ouvrirPageRendu(navigateur: Browser, serveur: ServeurRendu, conso
 }
 
 // Fenêtre de l'app de bureau : le processus principal ouvre la page ; le bilan et le film reviennent au serveur.
-// Demande à l'app d'ouvrir une page du serveur local dans une fenêtre cachée, avec le témoin du serveur (lot 1.3).
-async function ouvrirDansLApp(serveur: ServeurRendu, o: { qualite?: Qualite; mode: "auto" | "reference"; durcir?: boolean }) {
+// Demande à l'app d'ouvrir la page du serveur local dans une fenêtre cachée, avec le témoin du serveur (lot 1.3).
+async function ouvrirDansLApp(serveur: ServeurRendu, o: { qualite?: Qualite }) {
   const { demandeFenetre } = await import("./choix-moteur");
-  const d = demandeFenetre(process.env, serveur.url, o.qualite ?? "1080p", { temoin: serveur.cookie, mode: o.mode, durcir: o.durcir });
+  const d = demandeFenetre(process.env, serveur.url, o.qualite ?? "1080p", { temoin: serveur.cookie });
   const reponse = await fetch(d.url, d.init);
   if (!reponse.ok) throw new Error(`l'app n'ouvre pas la fenêtre de rendu (${reponse.status}) : ${(await reponse.text()).slice(0, 200)}`);
 }
 
-async function rendreDansLApp(serveur: ServeurRendu, o: { qualite?: Qualite; filigrane?: boolean; delaiSecondes?: number }) {
+async function rendreDansLApp(serveur: ServeurRendu, o: { qualite?: Qualite; delaiSecondes?: number }) {
   try {
-    await ouvrirDansLApp(serveur, { qualite: o.qualite, mode: "auto", durcir: o.filigrane });
+    await ouvrirDansLApp(serveur, { qualite: o.qualite });
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     const delai = new Promise<never>((_, rej) => { minuteur = setTimeout(() => rej(new Error("la fenêtre de rendu n'a pas fini dans le délai")), (o.delaiSecondes ?? 900) * 1000); });
     const bilan = await Promise.race([serveur.bilan, delai]).finally(() => clearTimeout(minuteur));
@@ -306,9 +259,9 @@ async function rendreDansLApp(serveur: ServeurRendu, o: { qualite?: Qualite; fil
   }
 }
 
-async function rendreDansSafari(serveur: ServeurRendu, o: { qualite?: Qualite; filigrane?: boolean; delaiSecondes?: number }) {
+async function rendreDansSafari(serveur: ServeurRendu, o: { qualite?: Qualite; delaiSecondes?: number }) {
   try {
-    const ouvert = Bun.spawnSync(["open", "-g", "-a", "Safari", `${serveur.url}/entree?c=${serveur.cookie}&auto=1&qualite=${o.qualite ?? "1080p"}${o.filigrane ? "&durcir=1" : ""}`]);
+    const ouvert = Bun.spawnSync(["open", "-g", "-a", "Safari", `${serveur.url}/entree?c=${serveur.cookie}&auto=1&qualite=${o.qualite ?? "1080p"}`]);
     if (ouvert.exitCode !== 0) throw new Error("Safari ne s'ouvre pas (Mac seulement)");
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     const delai = new Promise<never>((_, rej) => { minuteur = setTimeout(() => rej(new Error("Safari n'a pas rendu dans le délai")), (o.delaiSecondes ?? 600) * 1000); });
@@ -322,8 +275,8 @@ async function rendreDansSafari(serveur: ServeurRendu, o: { qualite?: Qualite; f
 
 // `ms rendre --moteur web` : même entrée et mêmes fichiers de sortie que rendreFilm (film.mp4, rendu.json, planche,
 // vignette, sous-titres, version archivée). Le contrôle de mise en page n'est pas fait par ce moteur (`ms lint`).
-export async function rendreParLeWeb(dossier: string, o: { qualite?: Qualite; navigateur?: Navigateur; captureHtml?: boolean; forfait?: ContexteForfait } = {}): Promise<boolean> {
-  const demandee = o.qualite ?? "1080p";
+export async function rendreParLeWeb(dossier: string, o: { qualite?: Qualite; navigateur?: Navigateur; captureHtml?: boolean } = {}): Promise<boolean> {
+  const qualite = o.qualite ?? "1080p";
   const brut = JSON.parse(readFileSync(join(dossier, "storyboard.json"), "utf8"));
   if (brut.scenes?.some((s: { voix?: { texte?: string } }) => s.voix?.texte)) {
     const { voixDuFilm } = await import("../voix/voix");
@@ -339,21 +292,10 @@ export async function rendreParLeWeb(dossier: string, o: { qualite?: Qualite; na
     writeFileSync(join(dossier, "STORYBOARD.md"), storyboardMarkdown(props, ajustements));
     for (const a of ajustements) console.log(`  ${a}`);
   }
-  // Forfait (lot 1.3) : même règle que le rendu serveur (src/forfait/moteur.ts).
-  let regle: RegleRendu;
-  try { regle = await regleDuRendu(props, demandee, { captureHtml: o.captureHtml, contexte: o.forfait }); } catch (e) {
-    if (!(e instanceof ErreurForfait)) throw e;
-    writeFileSync(join(dossier, "rendu.json"), JSON.stringify({ sortie: null, moteur: "web", format: props.format, qualite: demandee, problemes: e.refus, miseEnPage: [] }, null, 2));
-    console.log(`ÉCHEC : ${e.message}`);
-    return false;
-  }
-  const qualite = regle.qualite;
-  for (const n of regle.notes) console.log(`  ${n}`);
-  if (regle.filigrane) console.log(`  filigrane : ${regle.raison}`);
   const debut = performance.now();
   let palier = -1;
-  const { bilan, fichier, console: journal, reference: imageFiligrane } = await rendreDansLaPage(dossier, {
-    qualite, navigateur: o.navigateur, captureHtml: o.captureHtml, filigrane: regle.filigrane,
+  const { bilan, fichier, console: journal } = await rendreDansLaPage(dossier, {
+    qualite, navigateur: o.navigateur, captureHtml: o.captureHtml,
     onProgress: (p) => { const k = Math.floor(p / 25); if (k > palier) { palier = k; console.log(`  rendu ${k * 25} %`); } },
   });
   const sortie = join(dossier, "film.mp4");
@@ -364,44 +306,8 @@ export async function rendreParLeWeb(dossier: string, o: { qualite?: Qualite; na
     return false;
   }
   mkdirSync(dossier, { recursive: true });
-  if (!regle.filigrane) {
-    writeFileSync(join(dossier, "film.web.mp4"), fichier);
-    renameSync(join(dossier, "film.web.mp4"), sortie);
-  } else {
-    // Forfait gratuit (quatrième et cinquième retours du checker) : le MP4 reçu, sans filigrane, reste hors du dossier
-    // du film (src/rendu/brut.ts). Bun vérifie ses dimensions, y incruste le filigrane par ffmpeg à partir de l'image
-    // dessinée par une page neuve sans scène (Figtree embarquée), le contrôle sur le film final (une image par seconde
-    // et des positions tirées ici), et seulement alors le livre sous film.mp4. Échec : rien n'est livré.
-    const { controlerFiligrane, incrusterFiligrane } = await import("./filigrane");
-    const espace = espaceBrut();
-    let defaut: string | null = "filigrane du forfait gratuit : image de référence absente : film refusé";
-    try {
-      const cible = espace.chemin("film.mp4");
-      if (imageFiligrane) {
-        try {
-          writeFileSync(cible, fichier);
-          const png = espace.chemin("filigrane.png");
-          writeFileSync(png, imageFiligrane);
-          const attendu = dimensionsRendues(props.format, qualite), vu = sonder(cible);
-          if (!vu || vu.largeur !== attendu.largeur || vu.hauteur !== attendu.hauteur) {
-            defaut = `filigrane : film reçu de ${vu ? `${vu.largeur}x${vu.hauteur}` : "taille illisible"} au lieu de ${attendu.largeur}x${attendu.hauteur} : film refusé`;
-          } else {
-            incrusterFiligrane(cible, png);
-            defaut = controlerFiligrane(cible, png);
-          }
-        } catch (e) { defaut = `filigrane impossible : ${String((e as Error).message).slice(0, 300)}`; }
-      }
-      if (!defaut) espace.livrer(cible, sortie);
-    } finally {
-      espace.nettoyer();
-    }
-    if (defaut) {
-      writeFileSync(join(dossier, "rendu.json"), JSON.stringify({ sortie: null, moteur: "web", format: props.format, qualite, problemes: [defaut], miseEnPage: [], forfait: ficheForfait(regle) }, null, 2));
-      console.log(`ÉCHEC : ${defaut}`);
-      return false;
-    }
-    console.log("  filigrane incrusté et contrôlé");
-  }
+  writeFileSync(join(dossier, "film.web.mp4"), fichier);
+  renameSync(join(dossier, "film.web.mp4"), sortie);
   // Nombre d'images attendu : celui du storyboard, compté ici (le bilan vient de la page des scènes).
   const images = dureeFilmImages(props);
   const problemes = controlerRendu(sonder(sortie), { images, ...dimensionsRendues(props.format, qualite) });
@@ -429,7 +335,7 @@ export async function rendreParLeWeb(dossier: string, o: { qualite?: Qualite; na
   writeFileSync(join(dossier, "rendu.json"), JSON.stringify({
     sortie, moteur: "web", captureHtml: o.captureHtml === true, navigateur: bilan.agent, format: props.format, qualite, secondesDeCalcul, images, son, sonPage: bilan.son ?? null,
     credit: props.musique?.credit ?? null, problemes, miseEnPage, ...(lint ? {} : { controleMiseEnPage: "non fait par cette page de rendu : ms lint" }),
-    ...(bilan.lintIgnorees ? { lignesLintIgnorees: bilan.lintIgnorees } : {}), forfait: ficheForfait(regle),
+    ...(bilan.lintIgnorees ? { lignesLintIgnorees: bilan.lintIgnorees } : {}),
   }, null, 2));
   console.log(problemes.length ? `ÉCHEC : ${problemes.join(" ; ")}` : `film : ${sortie} (${(images / FPS).toFixed(1)} s, moteur web, rendu en ${secondesDeCalcul} s)`);
   if (!problemes.length) console.log(`  version v${(await import("./versions")).archiverRendu(dossier)}`);

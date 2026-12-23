@@ -5,7 +5,6 @@
 // film.mp4, rendu.json et version sont enregistrés dans OPFS puis sauvegardés. Progression : événement `ms-rendu`.
 import { preparerRenduWeb } from "../../src/film/preparation";
 import { dureeFilmImages, FPS } from "../../src/film/schema";
-import { dimensionsRendues } from "../../src/rendu/qualite";
 import { stockageOpfs } from "../../src/stockage/opfs";
 import { enregistrerRendu } from "../../src/stockage/projets";
 import { lireJson, lireTexte } from "../../src/stockage/stockage";
@@ -16,9 +15,6 @@ import { voixAFaireProjet } from "../../src/voix/voix-projet";
 import lexique from "../../src/voix/prononciation.txt?raw";
 import { preparerFilm } from "../../src/film/preparation";
 import { lireReglageSauvegarde, programmerSauvegarde } from "./web";
-import { appliquerForfait, decisionForfait } from "../../src/forfait/decision";
-import { controlerFiligraneWeb, incrusterFiligraneWeb } from "./controle-filigrane";
-import type { QualiteFilm } from "../../src/forfait/limites";
 import { fichiersDuFilm } from "../../src/film/preparation";
 import { controlesParScene } from "../../src/film/mise-en-page";
 import { messagesLint, rassemblerMesures, type LintScene } from "../../src/film/lint-commun";
@@ -30,18 +26,14 @@ import { tx } from "./i18n";
 export type ProgresRendu = { nom: string; etape: string; progression: number };
 const signaler = (p: ProgresRendu | null) => dispatchEvent(new CustomEvent("ms-rendu", { detail: p }));
 
-type Forfait = { nom: string; filigrane: boolean; raison: string; notes: string[] };
-async function demande(nom: string, qualite: string, captureHtml: boolean): Promise<{ d: DemandeIsolee; film: Awaited<ReturnType<typeof preparerRenduWeb>>["film"]; forfait: Forfait }> {
+const QUALITES: DemandeIsolee["qualite"][] = ["720p", "1080p", "4k"];
+async function demande(nom: string, qualiteDemandee: string, captureHtml: boolean): Promise<{ d: DemandeIsolee; film: Awaited<ReturnType<typeof preparerRenduWeb>>["film"] }> {
   const s = stockageOpfs();
   const lire = { texte: (c: string) => lireTexte(s, nom, c) };
   const base = new URL("./bruitages/", location.href).href;
   const catalogue = await fetch(`${base}bruitages.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const p = await preparerRenduWeb(lire, catalogue);
-  // Projet libre : la décision est toujours « sans filigrane, sans limite » ; aucun service n'est consulté.
-  const decision = await decisionForfait();
-  const a = appliquerForfait(decision.limites, { format: p.film.format, qualite: qualite as QualiteFilm, duree: dureeFilmImages(p.film) / FPS, captureHtml });
-  if (a.refus.length) throw new Error(`refusé par le forfait : ${a.refus.join(" ; ")}`);
-  const forfait: Forfait = { nom: decision.limites.forfait, filigrane: decision.filigrane, raison: decision.raison, notes: a.notes };
+  const qualite = QUALITES.find((q) => q === qualiteDemandee) ?? "1080p";
   const textes: Record<string, string> = { "storyboard.json": (await lire.texte("storyboard.json"))! };
   for (const sc of p.film.scenes) {
     if (sc.type === "libre" && sc.fichier && sc.code !== undefined) textes[sc.fichier] = sc.code;
@@ -59,7 +51,7 @@ async function demande(nom: string, qualite: string, captureHtml: boolean): Prom
     if (!r.ok) throw new Error(`bruitage introuvable : « ${f} »`);
     bruitages[f] = await r.arrayBuffer();
   }
-  return { d: { jeton: tirerJeton(), textes, fichiers, bruitages, catalogue, qualite: a.qualite, captureHtml, durcir: decision.filigrane }, film: p.film, forfait };
+  return { d: { jeton: tirerJeton(), textes, fichiers, bruitages, catalogue, qualite, captureHtml }, film: p.film };
 }
 
 // Rend dans le cadre isolé ; le cadre est retiré à la fin, quoi qu'il arrive. Garde-fous (second retour du checker) :
@@ -125,7 +117,7 @@ export function travailDansLeCadre<T>(message: VersRendu, transferts: ArrayBuffe
  * données, médias lus dans OPFS ; la sonde mesure chaque image de contrôle. Rend les défauts par scène, ou null si le
  * contrôle n'a pas pu se faire (scène en erreur, cadre muet : raison au journal de l'appelant par l'exception).
  */
-export async function controleDansLeCadre(nom: string, film: Film, filigrane?: boolean): Promise<LintScene[]> {
+export async function controleDansLeCadre(nom: string, film: Film): Promise<LintScene[]> {
   const s = stockageOpfs();
   const prepare = preparerFilm(film).film;
   const textes: Record<string, string> = { "storyboard.json": JSON.stringify(film) };
@@ -139,10 +131,8 @@ export async function controleDansLeCadre(nom: string, film: Film, filigrane?: b
     if (!b) throw new Error(`fichier introuvable : « ${c} »`);
     fichiers[c] = await b.arrayBuffer();
   }
-  // Filigrane (jamais posé dans le projet libre) : la sonde vérifierait qu'aucun texte ne passe sous le filigrane que le rendu posera.
-  const avecFiligrane = filigrane ?? (await decisionForfait()).filigrane;
   const jeton = tirerJeton();
-  const r = await travailDansLeCadre({ ms: "controle", demande: { jeton, textes, fichiers, filigrane: avecFiligrane } }, Object.values(fichiers), dureeFilmImages(prepare) / FPS, () => {},
+  const r = await travailDansLeCadre({ ms: "controle", demande: { jeton, textes, fichiers } }, Object.values(fichiers), dureeFilmImages(prepare) / FPS, () => {},
     (m) => (m.ms === "controle" && m.jeton === jeton ? m : undefined));
   if (r.erreurs.length) throw new Error(r.erreurs.join(" ; "));
   if (r.ignorees) console.warn(`contrôle de mise en page : ${r.ignorees} ligne(s) non signée(s) ignorée(s) (une scène écrit dans la console comme la sonde)`);
@@ -198,27 +188,17 @@ export async function rendreDansLeNavigateur(nom: string, qualite: string, o: { 
       signaler({ nom, etape: "musique originale", progression: 0 });
       await poserMusiqueWeb(nom);
     }
-    const { d, film, forfait } = await demande(nom, qualite, o.captureHtml === true);
+    const { d, film } = await demande(nom, qualite, o.captureHtml === true);
     await ecrireSousTitresWeb(s, nom, film);
     const r = await rendreDansLeCadre(d, dureeFilmImages(film) / FPS, (m) => signaler({ nom, etape: m.etape, progression: m.progression }));
-    // Forfait gratuit (quatrième retour du checker) : la page du STUDIO pose le filigrane sur chaque image du MP4 reçu
-    // (réencodage mediabunny), puis contrôle le film final. Le cadre des scènes n'y prend aucune part. Écart : rien
-    // n'est enregistré.
-    let video = r.video;
-    if (forfait.filigrane) {
-      signaler({ nom, etape: "filigrane", progression: 1 });
-      const pose = await incrusterFiligraneWeb(r.video, film, dimensionsRendues(film.format, d.qualite)).catch((e) => { throw new Error(`filigrane impossible : ${String((e as Error)?.message ?? e)}`); });
-      const defaut = await controlerFiligraneWeb(pose.video, pose.pastille).catch((e) => `contrôle du filigrane impossible : ${String((e as Error)?.message ?? e)}`);
-      if (defaut) throw new Error(defaut);
-      video = pose.video;
-    }
+    const video = r.video;
     // Contrôle de mise en page fait pendant le rendu : avertissement seulement (décision 3), lint.json à jour.
     const lint = rassemblerMesures(r.lint, controlesParScene(film));
     await ecrireLintProjet(s, nom, lint).catch(() => {});
     const miseEnPage = messagesLint(lint);
     const secondesDeCalcul = ((performance.now() - debut) / 1000).toFixed(1);
     const n = await enregistrerRendu(s, nom, film, new Blob([video], { type: "video/mp4" }), {
-      moteur: "web", captureHtml: o.captureHtml === true, navigateur: navigator.userAgent, qualite: d.qualite, secondesDeCalcul, forfait, images: dureeFilmImages(film),
+      moteur: "web", captureHtml: o.captureHtml === true, navigateur: navigator.userAgent, qualite: d.qualite, secondesDeCalcul, images: dureeFilmImages(film),
       son: r.son ? { integre: Math.round(r.son.apres * 10) / 10, crete: null } : null, credit: film.musique?.credit ?? null, problemes: [], miseEnPage,
     }, creditsFilm({ musique: film.musique, voixOff: film.voixOff, langue: (await lireJson<{ langue?: string }>(s, nom, "projet.json"))?.langue ?? (await lireJson<{ langue?: string }>(s, nom, "etude.json"))?.langue }));
     programmerSauvegarde(nom, 0);

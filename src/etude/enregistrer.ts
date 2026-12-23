@@ -7,7 +7,8 @@ import { parcourirPage } from "./visite-commune";
 import { dureeVideo } from "../reference/coupes";
 import { creerJournalClics } from "../zoom/clics-visite";
 import { lireClicsEcran } from "../zoom/clics-ecran";
-import { optionsChromium, programme, RACINE } from "../chemins";
+import { programme, RACINE } from "../chemins";
+import { lancerChromium } from "./navigateur";
 
 function versMp4(source: string, sortie: string) {
   const r = Bun.spawnSync([programme("ffmpeg"), "-v", "error", "-y", "-i", source, "-vf", "scale=1440:-2,fps=30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-g", "15", "-an", sortie]);
@@ -18,7 +19,7 @@ function versMp4(source: string, sortie: string) {
 export async function visiter(url: string, dossier: string, secondes = 12, nom = "visite"): Promise<string> {
   const brut = join(dossier, "videos", ".brut");
   mkdirSync(brut, { recursive: true });
-  const navigateur = await chromium.launch(optionsChromium());
+  const navigateur = await lancerChromium();
   const journal = creerJournalClics(1440, 900);
   try {
     const contexte = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: brut, size: { width: 1440, height: 900 } }, locale: "fr-FR" });

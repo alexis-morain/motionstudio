@@ -9,7 +9,7 @@ import { adresseCanonique } from "../service/src/adresses";
 import { sommeMouvements } from "../service/src/grand-livre";
 import { clePubliqueDe, genererClesForfait, verifierJeton } from "../src/forfait/jeton";
 import { enTetesAppareil, neuveCleAppareil, type CleAppareil } from "../src/forfait/appareil";
-import { LIMITES_DECOUVERTE } from "../src/forfait/decision";
+import { LIMITES_DECOUVERTE } from "../src/forfait/limites";
 
 // Le client n'applique plus le jeton (projet libre : decisionForfait rend toujours « sans limite ») ; le jeton du service
 // reste signé, lié à l'appareil et borné dans le temps, ce que le service garantit : on le vérifie directement.

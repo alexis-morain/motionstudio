@@ -2,11 +2,13 @@
 // - le chrome-headless-shell de Remotion (140 Mo, archive épinglée par SHA-256) : moteur serveur (secours), contrôle de mise en page, aperçus des
 //   scènes libres, et étude du site par Playwright (le même Chrome, `optionsChromium`) ;
 // - le modèle whisper (466 Mo, SHA-256 épinglé), au premier besoin (sous-titres, face caméra), depuis l'écran des réglages.
-// `ms installer chrome|whisper` écrit des lignes « PROGRES <quoi> <0 à 1> » que l'app montre dans sa fenêtre.
+// - Claude Code (160 Mo, archive npm d'Anthropic épinglée par SHA-512), sur un clic, si la machine n'en a pas.
+// `ms installer chrome|whisper|claude` écrit des lignes « PROGRES <quoi> <0 à 1> » que l'app montre dans sa fenêtre.
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { cheminClaudeTelecharge, dossierClaudeCode, VERSION_CLAUDE_CODE } from "./claude/claude-code";
 
 // Modèle whisper « small » (whisper.cpp). SHA-256 calculé le 8/12/2026 sur le fichier en service sur le Mac d'Alexis,
 // dont le SHA-1 (55356645…) est celui que publie models/README.md de whisper.cpp.
@@ -45,7 +47,19 @@ export function trouverChrome(travail: string, plateforme: string = process.plat
   return null;
 }
 
-const sha256Fichier = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
+// Claude Code publié par Anthropic sur npm (le binaire que le SDK installerait), jamais livré dans l'app : adresse et
+// empreinte SHA-512 du registre, celles de bun.lock (test). Mise à jour du SDK : réépingler avec VERSION_CLAUDE_CODE.
+const VERSION_SDK = "0.3.357";
+const archiveNpm = (p: string, sha512: string) => ({ url: `https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-${p}/-/claude-agent-sdk-${p}-${VERSION_SDK}.tgz`, sha512 });
+export const CLAUDE_CODE: Record<string, { url: string; sha512: string }> = {
+  "darwin-arm64": archiveNpm("darwin-arm64", "GUIau2PIdq1YilyprFHsCCdf+xNDhT7ECeo0IqLFrFgjAmL1Hh/rReQotO0nsJbWCZrzwJE88BE1pKdmnJDdyw=="),
+  "win32-x64": archiveNpm("win32-x64", "X4TXVXuTH5bicNEQXZvKjwdgmVPwAHbDTm6pHw9fuyVNFQEngCbU6bn4sdjwxGpMf7Yn7ZvZP1Zohl+OZgCLQQ=="),
+};
+
+// SHA-256 en hexadécimal, ou SHA-512 en base64 (la forme de npm).
+type Empreinte = { sha256: string; sha512?: undefined } | { sha512: string; sha256?: undefined };
+const hacheur = (e: Empreinte) => createHash(e.sha512 ? "sha512" : "sha256");
+const juste = (h: ReturnType<typeof createHash>, e: Empreinte) => (e.sha512 ? h.digest("base64") === e.sha512 : h.digest("hex") === e.sha256);
 
 // GET en HTTPS jusqu'au bout : redirections suivies à la main (5 au plus), chacune refusée si elle quitte HTTPS.
 async function obtenir(url: string, f: typeof fetch, entetes: Record<string, string>): Promise<Response> {
@@ -62,16 +76,16 @@ async function obtenir(url: string, f: typeof fetch, entetes: Record<string, str
 }
 
 // Téléchargement écrit dans <sortie>.part (repris par Range s'il existe et que le serveur l'accepte), renommé si le
-// SHA-256 est juste ; rien n'est gardé sinon.
-export async function telechargerVerifie(o: { url: string; sortie: string; sha256: string; fetch?: typeof fetch; progres?: (p: number) => void }): Promise<void> {
-  if (existsSync(o.sortie) && sha256Fichier(o.sortie) === o.sha256) { o.progres?.(1); return; }
+// l'empreinte est juste ; rien n'est gardé sinon.
+export async function telechargerVerifie(o: { url: string; sortie: string; fetch?: typeof fetch; progres?: (p: number) => void } & Empreinte): Promise<void> {
+  if (existsSync(o.sortie) && juste(hacheur(o).update(readFileSync(o.sortie)), o)) { o.progres?.(1); return; }
   mkdirSync(dirname(o.sortie), { recursive: true });
   const partiel = `${o.sortie}.part`;
   const deja = existsSync(partiel) ? statSync(partiel).size : 0;
   const reponse = await obtenir(o.url, o.fetch ?? fetch, deja ? { range: `bytes=${deja}-` } : {});
   if (!reponse.ok || !reponse.body) throw new Error(`téléchargement impossible (${reponse.status}) : ${o.url}`);
   const reprise = deja > 0 && reponse.status === 206;
-  const hash = createHash("sha256");
+  const hash = hacheur(o);
   if (reprise) hash.update(readFileSync(partiel));
   const total = Number(reponse.headers.get("content-length") ?? 0) + (reprise ? deja : 0);
   const fichier = await open(partiel, reprise ? "a" : "w");
@@ -87,7 +101,7 @@ export async function telechargerVerifie(o: { url: string; sortie: string; sha25
   } finally {
     await fichier.close();
   }
-  if (hash.digest("hex") !== o.sha256) {
+  if (!juste(hash, o)) {
     rmSync(partiel, { force: true });
     throw new Error(`empreinte fausse pour ${o.url} : fichier refusé et supprimé`);
   }
@@ -110,6 +124,36 @@ export async function installerChrome(progres: (p: number) => void, travail = pr
   const chemin = trouverChrome(travail, plateforme.split("-")[0]);
   if (!chemin) throw new Error(`Chrome décompressé mais introuvable sous ${dossier}`);
   if (!plateforme.startsWith("win32")) chmodSync(chemin, 0o755);
+  progres(1);
+  return chemin;
+}
+
+// Claude Code de l'app : archive vérifiée AVANT d'être ouverte, décompressée à côté puis renommée d'un coup (une
+// installation coupée n'est jamais prise pour un programme). Le binaire et sa licence restent tels que publiés.
+export async function installerClaudeCode(progres: (p: number) => void, travail: string, plateforme = `${process.platform}-${process.arch}`, o: { archive?: { url: string; sha512: string }; fetch?: typeof fetch } = {}): Promise<string> {
+  const chemin = cheminClaudeTelecharge(travail, plateforme.split("-")[0]);
+  if (existsSync(chemin)) { progres(1); return chemin; }
+  const a = o.archive ?? CLAUDE_CODE[plateforme];
+  if (!a) throw new Error(`pas de Claude Code épinglé pour ${plateforme} : installe-le toi-même (claude.com/claude-code)`);
+  const base = dossierClaudeCode(travail), final = dirname(chemin), atelier = `${final}.part`, archive = join(base, `${VERSION_CLAUDE_CODE}.tgz`);
+  await telechargerVerifie({ url: a.url, sortie: archive, sha512: a.sha512, fetch: o.fetch, progres: (p) => progres(Math.min(0.97, p)) });
+  try {
+    rmSync(atelier, { recursive: true, force: true });
+    mkdirSync(atelier);
+    // Chemins relatifs : un tar GNU (Git pour Windows) prendrait « C: » pour une machine distante.
+    const r = Bun.spawnSync(["tar", "-xzf", `../${basename(archive)}`, "--strip-components", "1"], { cwd: atelier, stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(`archive de Claude Code illisible : ${r.stderr.toString().slice(0, 300)}`);
+    const binaire = join(atelier, basename(chemin));
+    if (!existsSync(binaire)) throw new Error("archive de Claude Code sans son programme");
+    if (!plateforme.startsWith("win32")) chmodSync(binaire, 0o755);
+    rmSync(final, { recursive: true, force: true });
+    renameSync(atelier, final);
+  } finally {
+    rmSync(atelier, { recursive: true, force: true });
+    rmSync(archive, { force: true });
+  }
+  // Versions d'avant (340 Mo chacune) et leurs téléchargements coupés : retirés, sauf si l'une tourne encore (Windows refuse).
+  for (const v of readdirSync(base)) if (v !== VERSION_CLAUDE_CODE) try { rmSync(join(base, v), { recursive: true, force: true }); } catch { /* la prochaine fois */ }
   progres(1);
   return chemin;
 }

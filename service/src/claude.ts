@@ -5,6 +5,7 @@
 import { construirePrompt, ROUTES_CLAUDE, type Route } from "../../src/prompts";
 import { appelerMessages, type ImageJointe, type ResultatMessages } from "../../src/claude/messages";
 import { coutDe, identifiantModele } from "../../src/claude/prix";
+import { niveauDuService } from "../../src/claude/niveaux";
 import { estimerJetonsEntree, modeleDeLaRoute, REGLES_ROUTES } from "../../src/claude/routes";
 import { ErreurClaude } from "../../src/claude/types";
 import { CREDITS_PAR_ROUTE, creditsStoryboard, FORFAITS, IMAGE_MAX_BASE64, IMAGE_MAX_MO, plafondJour, plafondOrganisation, type Env } from "./config";
@@ -41,7 +42,7 @@ export async function routeClaude(env: Env, compte: Compte, route: string, corps
   const images = Array.isArray(c.images) ? c.images : [];
   if (images.some((i) => !TYPES_IMAGES.has(i?.type) || typeof i.base64 !== "string")) return echec(400, "requete", "images invalides");
   let modeleCourt;
-  try { modeleCourt = modeleDeLaRoute(r, c.modele); } catch (e) { return echec(400, "modele", (e as Error).message); }
+  try { modeleCourt = modeleDeLaRoute(r, niveauDuService(c.modele)); } catch (e) { return echec(400, "modele", (e as Error).message); }
   const modele = identifiantModele(modeleCourt);
   const cle = c.idempotence!;
 

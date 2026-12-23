@@ -20,7 +20,7 @@ describe("fenêtre de l'app", () => {
 
   test("origine du studio : locale seulement", () => {
     expect(origineStudio("http://127.0.0.1:4317/#/film")).toBe(O);
-    expect(() => origineStudio("http://192.168.1.80:4317")).toThrow(/non locale/);
+    expect(() => origineStudio("http://192.168.1.50:4317")).toThrow(/non locale/);
     expect(() => origineStudio("https://exfil.example")).toThrow(/non locale/);
   });
 });

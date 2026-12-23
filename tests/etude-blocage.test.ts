@@ -12,7 +12,7 @@ describe("adresses étudiables", () => {
   });
   test("autres protocoles, réseau local, adresses internes et identifiants refusés", () => {
     for (const u of ["file:///etc/passwd", "ftp://exemple.fr", "javascript:alert(1)", "http://localhost:8787", "http://127.0.0.1/", "http://10.0.0.2",
-      "http://192.168.1.80", "http://172.20.1.1", "http://169.254.169.254/latest", "http://100.66.20.32", "http://[::1]/", "http://[fd00::1]/",
+      "http://192.168.1.50", "http://172.20.1.1", "http://169.254.169.254/latest", "http://100.64.10.20", "http://[::1]/", "http://[fd00::1]/",
       "http://intranet", "http://nas.local", "https://a:b@exemple.fr", "pas une adresse"]) {
       expect(code(() => adresseEtudiable(u))).toBe("adresse");
     }
@@ -27,7 +27,7 @@ describe("adresses étudiables", () => {
   test("plages réservées, multidiffusion, formes numériques, IPv6 en clair, noms qui encodent une IP privée", () => {
     for (const u of ["http://192.0.0.8/", "http://198.18.0.1/", "http://198.19.255.1/", "http://224.0.0.1/", "http://239.1.1.1/", "http://240.0.0.1/",
       "http://255.255.255.255/", "http://0.0.0.0/", "http://2130706433/", "http://0x7f.1/", "http://[::ffff:127.0.0.1]/", "http://[2001:db8::1]/",
-      "http://10.0.0.1.nip.io/", "http://app.192.168.1.80.nip.io/", "http://10-0-0-1.sslip.io/", "http://169-254-169-254.sslip.io/", "http://7f000001.nip.io/"]) {
+      "http://10.0.0.1.nip.io/", "http://app.192.168.1.50.nip.io/", "http://10-0-0-1.sslip.io/", "http://169-254-169-254.sslip.io/", "http://7f000001.nip.io/"]) {
       expect([u, code(() => adresseEtudiable(u))]).toEqual([u, "adresse"]);
     }
     expect(adresseEtudiable("http://93.184.216.34/").hostname).toBe("93.184.216.34");
@@ -40,7 +40,7 @@ describe("adresses étudiables", () => {
   });
   test("la boucle locale passe seulement si elle est permise (service local, tests)", () => {
     expect(adresseEtudiable("http://127.0.0.1:5000/", true).port).toBe("5000");
-    expect(code(() => adresseEtudiable("http://192.168.1.80/", true))).toBe("adresse");
+    expect(code(() => adresseEtudiable("http://192.168.1.50/", true))).toBe("adresse");
   });
 });
 

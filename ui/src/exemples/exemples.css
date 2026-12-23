@@ -1,0 +1,46 @@
+/* Galerie d'exemples (23/12). Grille éditoriale : chaque film garde son vrai format, ce qui casse la répétition ; le
+   premier et le dernier prennent toute la largeur, vidéo à gauche et texte à droite. Tokens de DESIGN.md. */
+.exemples-page { padding: 32px 40px 64px; max-width: 1280px; }
+.ex-tete { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: end; padding-bottom: 22px; border-bottom: 1px solid var(--filet); margin-bottom: 32px; }
+.ex-tete p { color: var(--second); max-width: 62ch; font-size: 15px; }
+.ex-grille { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 44px 32px; align-items: start; }
+.ex-fiche { grid-column: span 6; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ex-fiche.ex-16x9 { grid-column: span 7; }
+.ex-fiche.ex-9x16, .ex-fiche.ex-4x5, .ex-fiche.ex-1x1 { grid-column: span 5; }
+.ex-fiche.ex-premier, .ex-fiche.ex-dernier { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 28px; align-items: end; }
+.ex-fiche.ex-dernier { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; }
+.ex-9x16 .ex-video { width: min(100%, 300px); }
+.ex-4x5 .ex-video { width: min(100%, 400px); }
+.ex-1x1 .ex-video { width: min(100%, 420px); }
+
+.ex-video { position: relative; width: 100%; border-radius: var(--r-panneau); overflow: hidden; background: var(--scene); }
+.ex-video video { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.ex-son { position: absolute; right: 10px; top: 10px; padding: 6px 10px; font-size: 13px; background: rgba(23, 23, 26, 0.78); color: #fff; border: 0; border-radius: var(--r-champ); }
+.ex-son:hover:not(:disabled) { background: rgba(23, 23, 26, 0.92); }
+
+.ex-texte { display: flex; flex-direction: column; gap: 8px; max-width: 62ch; }
+.ex-texte h2 { font-size: 20px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ex-fictive { font-size: 12px; font-weight: 500; color: var(--second); border: 1px solid var(--filet-fort); border-radius: 999px; padding: 1px 8px; }
+.ex-meta { color: var(--second); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ex-preuve { font-variant-numeric: tabular-nums; padding-left: 12px; border-left: 2px solid var(--encre); }
+.ex-details { font-size: 13px; color: var(--second); }
+.ex-details summary { cursor: pointer; color: var(--encre); font-weight: 550; padding: 2px 0; }
+.ex-details ul { margin: 6px 0 0; padding-left: 18px; }
+.ex-details h3 { margin: 12px 0 4px; font-size: 13px; }
+.ex-details pre { margin: 4px 0 0; padding: 10px; background: var(--panneau); border: 1px solid var(--filet); border-radius: var(--r-champ); font: 12px/1.5 ui-monospace, "SF Mono", monospace; white-space: pre-wrap; word-break: break-word; color: var(--encre); }
+.ex-texte > .bouton { align-self: flex-start; margin-top: 6px; }
+
+/* Vedette de l'accueil (composant ExempleVedette) */
+.ex-vedette { margin: 0; display: grid; gap: 12px; }
+.ex-vedette .ex-video { box-shadow: 0 8px 24px -8px rgba(23, 23, 26, 0.18); }
+.ex-vedette video { cursor: auto; }
+.ex-vedette p { color: var(--second); font-size: 13px; }
+.ex-vedette .ex-legende { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+  .exemples-page { padding: 20px 16px 48px; }
+  .ex-tete { grid-template-columns: 1fr; gap: 8px; }
+  .ex-grille { grid-template-columns: 1fr; gap: 40px; }
+  .ex-fiche, .ex-fiche.ex-16x9, .ex-fiche.ex-9x16, .ex-fiche.ex-4x5, .ex-fiche.ex-1x1 { grid-column: 1; }
+  .ex-fiche.ex-premier, .ex-fiche.ex-dernier { display: flex; flex-direction: column; gap: 14px; }
+}

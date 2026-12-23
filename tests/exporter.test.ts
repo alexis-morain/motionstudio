@@ -10,37 +10,30 @@ describe("exports en plus (lot 5.2)", () => {
   });
 });
 
-// Retour du checker (lot 1.3) : un export du forfait gratuit porte toujours le filigrane ; sur tout échec, rien n'est
-// laissé sur le disque.
-describe("fin d'un export (filigrane)", () => {
+// Retour du checker (lot 1.3) : sur tout échec d'un export, rien n'est laissé sur le disque.
+describe("fin d'un export", () => {
   const { finaliserExport } = require("../src/rendu/exporter") as typeof import("../src/rendu/exporter");
   const fichier = () => { const f = require("node:path").join(require("node:fs").mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "ms-export-")), "scene-2.webm"); require("node:fs").writeFileSync(f, "x"); return f; };
   const existe = (f: string) => require("node:fs").existsSync(f);
 
-  test("scène libre en erreur : le filigrane est quand même posé, puis le fichier supprimé", async () => {
+  test("scène libre en erreur : fichier supprimé, sans contrôle", () => {
     const f = fichier();
-    let pose = 0;
-    const p = await finaliserExport(f, { filigrane: true, problemes: ["scène libre : boom"], poser: async () => { pose++; return null; }, controler: () => [] });
-    expect(pose).toBe(1);
-    expect(p).toEqual(["scène libre : boom"]);
+    let controle = 0;
+    expect(finaliserExport(f, { problemes: ["scène libre : boom"], controler: () => { controle++; return []; } })).toEqual(["scène libre : boom"]);
+    expect(controle).toBe(0);
     expect(existe(f)).toBe(false);
   });
-  test("incrustation qui lève ou contrôle manqué : fichier supprimé, raison rendue", async () => {
+  test("contrôle manqué ou qui lève : fichier supprimé", () => {
     const a = fichier();
-    expect(await finaliserExport(a, { filigrane: true, problemes: [], poser: async () => { throw new Error("ffmpeg absent"); }, controler: () => [] })).toEqual(["filigrane impossible : ffmpeg absent"]);
+    expect(finaliserExport(a, { problemes: [], controler: () => ["images : 10 au lieu de 12"] })).toEqual(["images : 10 au lieu de 12"]);
     expect(existe(a)).toBe(false);
-    const b = fichier();
-    expect(await finaliserExport(b, { filigrane: true, problemes: [], poser: async () => "filigrane absent ou altéré", controler: () => [] })).toEqual(["filigrane absent ou altéré"]);
-    expect(existe(b)).toBe(false);
     const c = fichier();
-    expect(await finaliserExport(c, { filigrane: true, problemes: [], poser: async () => null, controler: () => { throw new Error("ffprobe"); } }).catch((e) => String(e))).toMatch(/ffprobe/);
+    expect(() => finaliserExport(c, { problemes: [], controler: () => { throw new Error("ffprobe"); } })).toThrow(/ffprobe/);
     expect(existe(c)).toBe(false);
   });
-  test("tout va bien : fichier gardé ; forfait payant : rien n'est incrusté", async () => {
+  test("tout va bien : fichier gardé", () => {
     const f = fichier();
-    let pose = 0;
-    expect(await finaliserExport(f, { filigrane: false, problemes: [], poser: async () => { pose++; return null; }, controler: () => [] })).toEqual([]);
-    expect(pose).toBe(0);
+    expect(finaliserExport(f, { problemes: [], controler: () => [] })).toEqual([]);
     expect(existe(f)).toBe(true);
   });
 });

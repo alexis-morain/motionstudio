@@ -3,7 +3,7 @@
 // disque, est dans boucle.ts (partagée avec le studio web, lot W7).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ajouterPoste, ecrireCouts, lireCouts } from "../couts";
+import { noterCouts } from "../couts";
 import type { Film, Format } from "../film/schema";
 import type { EtudeLibre as Etude } from "../prompts/libre";
 import type { Claude } from "../claude/types";
@@ -26,6 +26,6 @@ export async function ecrireSceneLibre(dossier: string, f: Film, index: number, 
   return boucleSceneLibre(f, index, {
     outils, dossier, contexte: lireContexte(dossier), formats: options.formats, journal: options.journal, modification: options.modification,
     ecrireCode: (fichier, code) => { mkdirSync(dirname(join(dossier, fichier)), { recursive: true }); writeFileSync(join(dossier, fichier), code); },
-    noter: (l) => ecrireCouts(dossier, ajouterPoste(lireCouts(dossier), { ...l, poste: "claude", devise: "USD" })),
+    noter: (l) => noterCouts(dossier, { ...l, poste: "claude", devise: "USD" }),
   });
 }

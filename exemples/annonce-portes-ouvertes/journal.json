@@ -1,0 +1,30 @@
+[
+  {
+    "etape": "storyboard depuis le brief",
+    "commande": "bun scripts/ms.ts film --sans-site films/ex-annonce-portes-ouvertes --modele annonce --format 1:1 --duree 15 --titre \"Brasserie de la Fermette\" --brief \"Brasserie de la Fermette, brasserie artisanale près de Laval (marque inventée pour l'exemple). Portes ouvertes le samedi 13 mars 2027, de 10 h à 18 h. Visite des cuves à 11 h et à 15 h, dégustation des trois bières de printemps, entrée libre. Inscription pour la visite à l'accueil de la brasserie.\"",
+    "debut": "2026-12-22T23:40:50.729Z",
+    "secondes": 32.4,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-annonce-portes-ouvertes --musique daily-beetle --bruitages",
+    "debut": "2026-12-22T23:41:23.203Z",
+    "secondes": 12.9,
+    "code": 0
+  },
+  {
+    "etape": "scène libre",
+    "commande": "bun scripts/ms.ts libre films/ex-annonce-portes-ouvertes 2 \"Une grande page de calendrier détachable occupe le cadre : « Samedi » en haut, « 13 » énorme au centre, « mars » dessous, puis « Portes ouvertes » qui s'imprime en bas comme un tampon ; la page tombe en place d'un léger mouvement, dans les couleurs de la charte.\"",
+    "debut": "2026-12-22T23:41:49.561Z",
+    "secondes": 40.1,
+    "code": 0
+  },
+  {
+    "etape": "rendu",
+    "commande": "bun scripts/ms.ts rendre films/ex-annonce-portes-ouvertes --musique daily-beetle --bruitages",
+    "debut": "2026-12-22T23:42:29.724Z",
+    "secondes": 13.6,
+    "code": 0
+  }
+]

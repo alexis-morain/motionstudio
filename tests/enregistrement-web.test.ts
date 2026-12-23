@@ -1,6 +1,6 @@
 // Lot W6 : clics d'un enregistrement fait dans la page, ramenés dans le repère de la vidéo, et route du studio web qui
 // range la vidéo convertie et son journal (zoom au rendu, comme une visite filmée sur le Mac).
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { journalClicsPage } from "../src/zoom/clics-page";
 import { imagesClesZoom } from "../src/zoom/zoom";
 import { creerApiWeb } from "../src/stockage/api-web";
@@ -8,6 +8,8 @@ import { stockageMemoire } from "../src/stockage/stockage";
 import { preparerRenduWeb } from "../src/film/preparation";
 import { lireTexte } from "../src/stockage/stockage";
 import { adresseFilmable, lireClicPage, SCRIPT_CLICS } from "../src/zoom/page-filmee";
+
+setDefaultTimeout(60_000); // ffmpeg et SQLite peuvent dépasser 5 s sur une machine chargée
 
 describe("clics notés dans la page", () => {
   test("datés depuis la première image, placés en pixels de la vidéo (zone découpée, écran Retina)", () => {

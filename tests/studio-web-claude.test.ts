@@ -103,12 +103,12 @@ async function creerFilmSansSite(page: Page, titre: string) {
   await page.click("form.formulaire-nouveau button.principal.grand");
   await page.waitForURL((u) => /#\/[a-z0-9-]+$/.test(u.hash) && !u.hash.endsWith("/nouveau"), { timeout: 15_000 });
   const nom = page.url().split("#/")[1];
-  await page.waitForSelector("text=Écrire le storyboard avec Claude", { timeout: 15_000 });
+  await page.waitForSelector("button:has-text('Écrire le storyboard')", { timeout: 15_000 });
   return nom;
 }
 
 async function ecrireStoryboard(page: Page, nom: string) {
-  await page.click("button:has-text('Écrire le storyboard avec Claude')");
+  await page.click("button:has-text('Écrire le storyboard')");
   // En échec : bandeau, détail du projet et appels reçus, pour savoir où le travail s'est arrêté.
   await page.waitForSelector("text=Fini : storyboard.", { timeout: 120_000 }).catch(async (e) => {
     console.error("travail du storyboard non fini :", await page.locator(".bandeau").allInnerTexts(), JSON.stringify(await page.evaluate(async (n) => (await fetch(`/api/films/${n}`)).json(), nom)).slice(0, 1500), directs.length);

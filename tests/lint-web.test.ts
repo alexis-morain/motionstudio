@@ -44,7 +44,7 @@ describe("lint, partie pure", () => {
 describe("protocole du cadre : contrôle de mise en page", () => {
   test("demande de contrôle validée ; réponse réduite", () => {
     const j = tirerJeton();
-    const ok = { ms: "controle", demande: { jeton: j, textes: { "storyboard.json": "{}" }, fichiers: { "a.png": new ArrayBuffer(2) }, filigrane: true } };
+    const ok = { ms: "controle", demande: { jeton: j, textes: { "storyboard.json": "{}" }, fichiers: { "a.png": new ArrayBuffer(2) } } };
     expect(lireVersRendu(ok)).toEqual(ok as never);
     expect(lireVersRendu({ ...ok, demande: { ...ok.demande, jeton: "x" } })).toBeNull();
     expect(lireVersRendu({ ...ok, demande: { ...ok.demande, fichiers: { a: "texte" } } })).toBeNull();

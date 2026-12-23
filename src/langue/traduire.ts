@@ -114,7 +114,7 @@ export async function traduireAvec(claude: Claude, f: Film, source: Langue, cibl
     let traductions: Traductions = [];
     try {
       const r = await claude.appeler("doublage", { film: f, source, cible, ...(refus ? { refus } : {}) });
-      await noter?.({ quoi: `doublage ${source} → ${cible} (essai ${essai})`, poste: "claude", route: "doublage", fournisseur: r.fournisseur, modele: r.modele, jetons: r.jetons, cout: r.cout, devise: "USD" });
+      await noter?.({ quoi: `doublage ${source} → ${cible} (essai ${essai})`, poste: "claude", route: "doublage", fournisseur: r.fournisseur, modele: r.modele, jetons: r.jetons, cout: r.cout, ...(r.coutConnu === false ? { coutConnu: false } : {}), ...(r.appelPaye ? { appelPaye: r.appelPaye } : {}), devise: "USD" });
       const texte = r.texte;
       ({ problemes, traductions } = controlerTraduction(f, extraireJson(texte), source, cible));
     } catch (e) {

@@ -153,7 +153,7 @@ describe("app de bureau MotionStudio", { skip: !pret }, () => {
     assert.match(rendu.navigateur, /Electron\/45\./);
     assert.equal(rendu.images, 858);
     // Sans compte : aucun filigrane, aucune limite (la qualité demandée n'est pas ramenée à 720p).
-    assert.equal(rendu.forfait?.filigrane, false, JSON.stringify(rendu.forfait));
+    assert.equal(rendu.forfait, undefined, JSON.stringify(rendu.forfait));
     assert.notEqual(rendu.qualite, undefined);
     assert.ok(existsSync(join(FILM, "planche.png")));
     console.log(`rendu dans l'app : ${rendu.secondesDeCalcul} s de calcul`);
@@ -182,10 +182,10 @@ describe("app de bureau MotionStudio", { skip: !pret }, () => {
     assert.match(journalApp, /rendu : (navigation|requête|fenêtre) refusée/);
   });
 
-  test("réglages : trois modes Claude, « Fonctionne avec Claude Code », clé refusée si mal formée, mode enregistré", { timeout: 60_000 }, async () => {
+  test("réglages : quatre modes d'IA, « Fonctionne avec Claude Code », clé refusée si mal formée, mode enregistré", { timeout: 60_000 }, async () => {
     const reglages = await attendre(() => pages().find((p) => p.url().endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
     await reglages.waitForSelector("#commande-mcp", { state: "attached" });
-    assert.equal(await reglages.locator('input[name="mode"]').count(), 3);
+    assert.equal(await reglages.locator('input[name="mode"]').count(), 4);
     assert.match(await reglages.textContent("body") ?? "", /Fonctionne avec Claude Code/);
     await reglages.check('input[value="cle"]');
     await reglages.fill("#cle", "pas-une-cle");

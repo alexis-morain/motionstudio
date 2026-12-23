@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, normalize } from "node:path";
-import { ajouterPoste, ecrireCouts, lireCouts, verifierPlafond } from "../couts";
+import { lireCouts, noterCouts, verifierPlafond } from "../couts";
 import { dureePlanValide, ErreurLotPartiel, fournisseurMediaParDefaut, type FormatMedia, type FournisseurMedia } from "./fournisseur";
 import { programme } from "../chemins";
 
@@ -26,7 +26,7 @@ export function prochainIndice(dossierGenere: string, empreinte: string): number
 }
 
 function enregistrerCout(dossier: string, quoi: string, fournisseur: string, cout: number): void {
-  ecrireCouts(dossier, ajouterPoste(lireCouts(dossier), { quoi, poste: "images", fournisseur, cout, devise: "EUR" }));
+  noterCouts(dossier, { quoi, poste: "images", fournisseur, cout, devise: "EUR" });
 }
 
 /** Ré-encode avec une image clé toutes les 15 images : sinon le rendu d'une scène vidéo est très lent (CLAUDE.md). */

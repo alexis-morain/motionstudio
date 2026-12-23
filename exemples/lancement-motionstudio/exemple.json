@@ -1,0 +1,47 @@
+{
+  "titre": "MotionStudio",
+  "modele": "lancement",
+  "format": "16:9",
+  "source": {
+    "type": "site",
+    "url": "https://motionstudio.morain.fr"
+  },
+  "montre": {
+    "fr": "Le film de lancement de MotionStudio, tiré de son propre site : captures réelles, couleurs et police relevées sur la page, accroche et fin sur fond orange, musique et bruitages.",
+    "en": "MotionStudio’s own launch film, made from its website: real screenshots, colours and typeface picked up from the page, opening and ending on an orange background, music and sound effects."
+  },
+  "fonctions": [
+    "captures du site",
+    "charte relevée sur le site",
+    "temps forts",
+    "musique du catalogue",
+    "bruitages"
+  ],
+  "retouches": [
+    {
+      "fr": "Scène 6 : « Avec ton Claude » remplacé par « Avec ton modèle d’IA », demandé en une phrase (ms demande), parce que le site étudié ne parlait encore que de Claude.",
+      "en": "Scene 6: “Avec ton Claude” (with your Claude) replaced by “with your AI model”, asked in one sentence (ms demande), because the website still only mentioned Claude."
+    },
+    {
+      "fr": "Scène 3 : « Storyboard par Claude » remplacé par « Storyboard par ton IA », même raison (ms demande).",
+      "en": "Scene 3: “Storyboard by Claude” replaced by “Storyboard by your AI”, same reason (ms demande)."
+    },
+    {
+      "fr": "Une apostrophe droite remplacée par une apostrophe courbe dans storyboard.json, à la main.",
+      "en": "One straight apostrophe replaced by a curly one in storyboard.json, by hand."
+    }
+  ],
+  "gabarit": {
+    "modele": "lancement",
+    "format": "16:9",
+    "duree": "auto",
+    "source": "site",
+    "brief": "Lancement de mon produit : ce qu’il fait, pour qui, où le trouver.",
+    "briefGuide": {
+      "histoire": "Le problème en une phrase, le produit à l’écran, deux faits concrets, l’adresse.",
+      "rythme": "Nerveux, 25 à 30 s.",
+      "look": "Les couleurs du site, captures réelles.",
+      "fin": "L’adresse du site et une phrase d’appel."
+    }
+  }
+}

@@ -359,7 +359,11 @@ export const Citation = ({ s }: { s: De<"citation"> }) => {
   return (
     <Fond dureeScene={s.duree}>
       <div style={{ ...plein, right: c.vertical ? c.marge : c.marge + 100 }}>
-        <div aria-hidden="true" style={{ fontSize: 220, lineHeight: 0.6, fontWeight: 700, color: da.accent, opacity: g, transform: `translateY(${(1 - g) * 30}px)`, height: 120 }}>«</div>
+        {/* Guillemet dessiné (23/12) : le glyphe « de certaines polices (Fraunces) descend sous sa boîte et mordait la
+            première ligne ; le dessin garde la même place quelle que soit la police. */}
+        <svg aria-hidden="true" width={132} height={96} viewBox="0 0 132 96" style={{ display: "block", marginBottom: 28, opacity: g, transform: `translateY(${(1 - g) * 30}px)` }}>
+          <path d="M52 0h22L38 48l36 48H52L16 48Z M110 0h22L96 48l36 48h-22L74 48Z" fill={da.accent} />
+        </svg>
         <MotAMot texte={s.texte} debut={ENTREE} style={{ ...titre, fontSize: taille, fontWeight: 600, lineHeight: 1.2, maxWidth: 1450 }} />
         {s.auteur ? (
           <SortDuFlou debut={ENTREE + dureeLecture(s.texte) * 0.6} style={{ display: "flex", alignItems: "center", gap: 20, marginTop: 40 }}>

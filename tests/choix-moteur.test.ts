@@ -32,10 +32,8 @@ describe("demande de fenêtre de rendu à l'app", () => {
     expect(d.init.method).toBe("POST");
     expect((d.init.headers as Record<string, string>)["x-ms-bureau"]).toBe("j".repeat(32));
     expect(JSON.parse(String(d.init.body))).toEqual({ page: "http://127.0.0.1:6000/?auto=1&qualite=4k" });
-    // Lot 1.3 : témoin du serveur de rendu, page de référence du filigrane, page durcie.
-    const r = demandeFenetre({ MS_BUREAU: "http://127.0.0.1:5000" }, "http://127.0.0.1:6000", "720p", { temoin: "a".repeat(48), mode: "reference" });
-    expect(JSON.parse(String(r.init.body))).toEqual({ page: "http://127.0.0.1:6000/?reference=1&qualite=720p", temoin: "a".repeat(48) });
-    const g = demandeFenetre({ MS_BUREAU: "http://127.0.0.1:5000" }, "http://127.0.0.1:6000", "720p", { durcir: true });
-    expect(JSON.parse(String(g.init.body)).page).toBe("http://127.0.0.1:6000/?auto=1&qualite=720p&durcir=1");
+    // Lot 1.3 : témoin du serveur de rendu.
+    const r = demandeFenetre({ MS_BUREAU: "http://127.0.0.1:5000" }, "http://127.0.0.1:6000", "720p", { temoin: "a".repeat(48) });
+    expect(JSON.parse(String(r.init.body))).toEqual({ page: "http://127.0.0.1:6000/?auto=1&qualite=720p", temoin: "a".repeat(48) });
   });
 });

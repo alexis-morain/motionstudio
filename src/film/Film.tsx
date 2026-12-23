@@ -6,6 +6,7 @@ import { rideau } from "./rideau";
 import { linearTiming, TransitionSeries, type TransitionPresentation } from "@remotion/transitions";
 import { raccord } from "./raccords";
 import { transitionsDuFilm } from "./raccord";
+import { appliquerTheme, couleurRideau, fondsDeTransition, themeDeScene } from "./temps-fort";
 import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import { insecablesScene } from "./typographie";
 import { useRemotionEnvironment, getRemotionEnvironment, Sequence, useDelayRender, useVideoConfig } from "remotion";
@@ -63,10 +64,12 @@ export const RacineFluide = ({ actif, children }: { actif: boolean; children: Re
 };
 
 // Transition d'entrée d'une scène : rideau d'accent, glissement (la suivante pousse la précédente) ou raccord.
-function presentation(t: Transition, da: TFilm["da"]): TransitionPresentation<Record<string, unknown>> {
-  if (t === "rideau") return rideau({ couleur: da.accent }) as TransitionPresentation<Record<string, unknown>>;
+// `avant` et `apres` : fonds des deux scènes (clair ou fort) ; le rideau évite la couleur de l'un ou l'autre.
+function presentation(t: Transition, da: TFilm["da"], avant: string, apres: string): TransitionPresentation<Record<string, unknown>> {
+  if (t === "rideau") return rideau({ couleur: couleurRideau(da, avant, apres) }) as TransitionPresentation<Record<string, unknown>>;
   if (t === "glissement") return slide({ direction: "from-right" }) as TransitionPresentation<Record<string, unknown>>;
-  return raccord({ direction: t, fond: da.fond }) as TransitionPresentation<Record<string, unknown>>;
+  const f = fondsDeTransition(avant, apres);
+  return raccord({ direction: t, fondSortant: f.sortant, fondEntrant: f.entrant }) as TransitionPresentation<Record<string, unknown>>;
 }
 
 // Charge la police de la DA avant la première image ; famille préfixée pour ne jamais prendre une police système.
@@ -116,9 +119,7 @@ function useFermetureEval(scenes: Scene[], moteur: MoteurRendu) {
 // `transparent` : sans fond (WebM avec canal alpha) ; `calque: "sous-titres"` : seulement les sous-titres (lot 5.2).
 // `moteur` : « web » pour @remotion/web-renderer (médias de @remotion/media, sans anti-tremblement) ; `pistesBruitages` :
 // pistes de bruitage jouées dans la composition (rendu web ; le rendu serveur les mixe encore par ffmpeg).
-// `filigrane` : forfait gratuit (lot 1.3). Le filigrane n'est pas dans le film : il est posé sur les images après la
-// composition (src/film/filigrane-dessin.ts) ; ici, la sonde vérifie seulement qu'aucun texte ne passe dessous.
-export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?: number[]; transparent?: boolean; calque?: "sous-titres"; moteur?: MoteurRendu; captureHtml?: boolean; pistesBruitages?: PisteBruitage[]; filigrane?: boolean }) => {
+export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?: number[]; transparent?: boolean; calque?: "sous-titres"; moteur?: MoteurRendu; captureHtml?: boolean; pistesBruitages?: PisteBruitage[] }) => {
   const moteur = f.moteur ?? "serveur";
   const { Audio } = composantsMedias(moteur);
   const fluide = fluideActif(f);
@@ -137,6 +138,13 @@ export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?:
     if (s.voix?.duree) intervallesVoix.push({ debut: debutScene + DECALAGE_VOIX, fin: debutScene + DECALAGE_VOIX + Math.round(s.voix.duree * fps) });
     debutScene += Math.round(s.duree * fps) - TRANSITION_IMAGES;
   }
+  // Temps forts : DA remplacée des scènes à fond fort (celle du film ailleurs, et partout en WebM transparent).
+  const transparent = !!f.transparent || f.calque === "sous-titres";
+  const daFilm = useMemo(() => ({ ...f.da, famille: `${familleCss(famille)}, sans-serif`, maquettes: f.maquettes ?? "plat", transparent }), [f.da, famille, f.maquettes, transparent]);
+  const daScenes = useMemo(() => f.scenes.map((_, i) => {
+    const th = themeDeScene(f, i, { transparent });
+    return th ? { ...daFilm, ...appliquerTheme(f.da, th) } : daFilm;
+  }), [f, daFilm, transparent]);
   const st = parametresSousTitres(cadreDe(width, height).forme, height);
   const cartons = (mots: MotTemps[]) => lignesDeSousTitres(mots, { caracteresMax: st.caracteresMax });
   // Sous-titres : les gabarits gardent leurs textes au-dessus de la pastille (deux lignes et sa marge).
@@ -145,7 +153,7 @@ export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?:
   return (
     <MoteurContexte.Provider value={moteur}>
     <CadreContexte.Provider value={cadreDe(width, height, basLibre)}>
-    <DAContexte.Provider value={{ ...f.da, famille: `${familleCss(famille)}, sans-serif`, maquettes: f.maquettes ?? "plat", transparent: !!f.transparent || f.calque === "sous-titres" }}>
+    <DAContexte.Provider value={daFilm}>
       {f.musique ? <Audio src={media(f.musique.chemin)} volume={(i) => volumeMusique(i, durationInFrames, fps, intervallesVoix)} /> : null}
       {f.pistesBruitages?.map((p, k) => (
         <Sequence key={`b${k}`} from={p.image} layout="none"><Audio src={bruitage(p.fichier)} volume={p.volume} /></Sequence>
@@ -154,9 +162,10 @@ export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?:
         {f.scenes.map((s, i) => (
           <Fragment key={i}>
             {i > 0 ? (
-              <TransitionSeries.Transition presentation={f.calque || f.transparent ? (fade() as TransitionPresentation<Record<string, unknown>>) : presentation(transitions[i]!, f.da)} timing={linearTiming({ durationInFrames: TRANSITION_IMAGES })} />
+              <TransitionSeries.Transition presentation={f.calque || f.transparent ? (fade() as TransitionPresentation<Record<string, unknown>>) : presentation(transitions[i]!, f.da, daScenes[i - 1].fond, daScenes[i].fond)} timing={linearTiming({ durationInFrames: TRANSITION_IMAGES })} />
             ) : null}
             <TransitionSeries.Sequence durationInFrames={Math.round(s.duree * fps)}>
+              <DAContexte.Provider value={daScenes[i]}>
               {f.calque === "sous-titres" ? null : <RacineFluide actif={fluide}><SceneDe s={affichees[i]} /></RacineFluide>}
               {s.voix?.fichier ? (
                 <Sequence from={DECALAGE_VOIX} layout="none">
@@ -171,11 +180,12 @@ export const Film = (f: TFilm & { lint?: boolean; fluide?: boolean; imagesLint?:
                   <RacineFluide actif={fluide}><SousTitres cartons={cartons(s.voix.mots)} /></RacineFluide>
                 </Sequence>
               ) : null}
+              </DAContexte.Provider>
             </TransitionSeries.Sequence>
           </Fragment>
         ))}
       </TransitionSeries>
-      {f.lint ? <SondeMiseEnPage images={f.imagesLint ?? controlesParScene(f, fps).flat()} filigrane={f.filigrane === true} /> : null}
+      {f.lint ? <SondeMiseEnPage images={f.imagesLint ?? controlesParScene(f, fps).flat()} /> : null}
     </DAContexte.Provider>
     </CadreContexte.Provider>
     </MoteurContexte.Provider>

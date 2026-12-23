@@ -1,6 +1,6 @@
 // Service Cloudflare (lot 0.2) : grand livre des crédits, connexion par lien, mandataire Anthropic avec prompts côté
 // serveur, plafonds. D1 simulé sur bun:sqlite, Anthropic simulé par fetch ; aucun appel réel.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { d1Simule } from "./aides/d1-bun";
 import { creerService } from "../service/src/index";
 import { crediter, depenseMois, ouvrirCompte, rembourser, reserver, sommeMouvements, sqlCrediter, terminer } from "../service/src/grand-livre";
@@ -8,6 +8,8 @@ import { IP_INCONNUE } from "../service/src/connexion";
 import { CREDITS_PAR_ROUTE, type Env } from "../service/src/config";
 import { construirePrompt } from "../src/prompts";
 import { claudeWorker } from "../src/claude/worker";
+
+setDefaultTimeout(60_000); // ffmpeg et SQLite peuvent dépasser 5 s sur une machine chargée
 
 const CHARTE = { titre: "Menuiserie Dubois", brief: "artisan à Tours" };
 
@@ -135,7 +137,7 @@ describe("mandataire Anthropic (route Claude)", () => {
 
   test("modèle hors de la route ou route inconnue : refus, rien n'est débité", async () => {
     const s = await preparer({ credits: 10 });
-    await expect(s.moteur.appeler("charte", CHARTE, { modele: "opus" })).rejects.toMatchObject({ code: "modele" });
+    await expect(s.moteur.appeler("charte", CHARTE, { modele: "fort" })).rejects.toMatchObject({ code: "modele" });
     const r = await s.post("/v1/claude/libre", { donnees: {}, modele: "claude-fable-5-1", idempotence: "abcdefgh12" }, s.session);
     expect(r.status).toBe(400);
     expect((await s.post("/v1/claude/brut", { donnees: { prompt: "x" }, idempotence: "abcdefgh12" }, s.session)).status).toBe(404);
@@ -225,12 +227,21 @@ function anthropicRetenu() {
   return { f, recues: a.recues, liberer };
 }
 
+// Attend que chaque appel lancé soit en cours ou refusé : l'état contrôlé ne dépend pas de la vitesse de la machine.
+async function tousDecides(s: Awaited<ReturnType<typeof preparer>>, appels: Promise<unknown>[]) {
+  let refuses = 0;
+  for (const a of appels) a.catch(() => { refuses++; });
+  const enCours = () => (s.db.sqlite.query("SELECT COUNT(*) AS n FROM appels WHERE etat = 'en_cours'").get() as { n: number }).n;
+  for (const fin = Date.now() + 20_000; enCours() + refuses < appels.length && Date.now() < fin;) await Bun.sleep(10);
+}
+
 describe("plafonds sous concurrence (retour du checker, point 1)", () => {
   test("N appels simultanés près du plafond mensuel : le plafond n'est jamais dépassé, même au coût maximal", async () => {
     const retenu = anthropicRetenu();
     const s = await preparer({ credits: 1000, anthropic: retenu, env: { PLAFOND_ORGANISATION_USD: "0.05" } });
-    const reponses = Promise.allSettled(Array.from({ length: 6 }, () => s.moteur.appeler("charte", CHARTE)));
-    await Bun.sleep(20);
+    const appels = Array.from({ length: 6 }, () => s.moteur.appeler("charte", CHARTE));
+    const reponses = Promise.allSettled(appels);
+    await tousDecides(s, appels);
     // Chaque appel en cours compte au pire (entrée estimée + 1 500 jetons de sortie à 10 $/M) : 3 tiennent dans 0,05 $.
     const enCours = s.db.sqlite.query("SELECT COUNT(*) AS n, SUM(cout_reserve_usd) AS r FROM appels WHERE etat = 'en_cours'").get() as { n: number; r: number };
     expect(enCours.n).toBe(3);
@@ -247,8 +258,9 @@ describe("plafonds sous concurrence (retour du checker, point 1)", () => {
   test("même chose pour le plafond par compte et par jour", async () => {
     const retenu = anthropicRetenu();
     const s = await preparer({ credits: 1000, anthropic: retenu, env: { PLAFOND_JOUR_COMPTE_USD: "0.035" } });
-    const reponses = Promise.allSettled(Array.from({ length: 5 }, () => s.moteur.appeler("charte", CHARTE)));
-    await Bun.sleep(20);
+    const appels = Array.from({ length: 5 }, () => s.moteur.appeler("charte", CHARTE));
+    const reponses = Promise.allSettled(appels);
+    await tousDecides(s, appels);
     retenu.liberer();
     const r = await reponses;
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(2);
@@ -375,8 +387,9 @@ describe("second retour du checker", () => {
     const a = fauxAnthropic(ok({ input_tokens: 1000, output_tokens: 100 }));
     const lent = (async (u: string, i: RequestInit) => { await attente; return a.f(u, i); }) as unknown as typeof fetch;
     const s = await preparer({ credits: 10, anthropic: { f: lent, recues: a.recues } });
-    const reponse = s.moteur.appeler("charte", CHARTE, { idempotence: "appel-lent-1" }).catch((e) => e);
-    await Bun.sleep(20);
+    const appel = s.moteur.appeler("charte", CHARTE, { idempotence: "appel-lent-1" });
+    const reponse = appel.catch((e) => e);
+    await tousDecides(s, [appel]);
     // Le Worker tarde : l'appel est expiré par la tâche planifiée pendant qu'Anthropic répond encore.
     s.db.sqlite.query("UPDATE appels SET date = ?1").run(new Date(Date.now() - 11 * 60_000).toISOString());
     await s.service.scheduled({} as ScheduledController, s.env);

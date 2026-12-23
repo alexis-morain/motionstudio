@@ -1,12 +1,11 @@
-// Interface Claude (lot 0.1 de l'app publique) : prix, branches locale, clé personnelle, Worker, MCP, CLI du client,
-// choix de la branche, coûts notés dans couts.json. Aucun appel réel : CLI, fetch et fichiers simulés.
+// Interface Claude (lot 0.1 de l'app publique) : prix, branches clé personnelle, Worker, MCP, choix de la branche, coûts
+// notés dans couts.json. Aucun appel réel : fetch et fichiers simulés. Claude Code (local, cli-client) : claude-sdk.test.ts.
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import PRIX from "../src/claude/prix.json";
 import { coutDe, identifiantModele } from "../src/claude/prix";
-import { analyserSortieClaudeP, claudeCliClient, claudeLocal, MENTION_CLAUDE_CODE } from "../src/claude/local";
 import { appelerMessages } from "../src/claude/messages";
 import { claudeCle } from "../src/claude/cle";
 import { claudeWorker } from "../src/claude/worker";
@@ -40,49 +39,6 @@ describe("prix des modèles", () => {
   });
   test("modèle inconnu : erreur plutôt qu'un coût nul", () => {
     expect(() => coutDe("claude-inconnu", { entree: 1, sortie: 1 })).toThrow(/prix/);
-  });
-});
-
-describe("branche locale (claude -p)", () => {
-  const sortie = {
-    type: "result", is_error: false, result: '{"ok": true}', total_cost_usd: 0.1234,
-    usage: { input_tokens: 10, output_tokens: 500, cache_read_input_tokens: 9000, cache_creation_input_tokens: 2000 },
-    modelUsage: {
-      "claude-sonnet-5-5": { inputTokens: 10, outputTokens: 500, cacheReadInputTokens: 9000, cacheCreationInputTokens: 2000, costUSD: 0.12 },
-      "claude-haiku-5-5": { inputTokens: 300, outputTokens: 20, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.0034 },
-    },
-  };
-  test("lit texte, coût annoncé, jetons de tous les modèles et modèle principal", () => {
-    const r = analyserSortieClaudeP(JSON.stringify(sortie), "", 0);
-    expect(r.texte).toBe('{"ok": true}');
-    expect(r.cout).toBe(0.1234);
-    expect(r.modele).toBe("claude-sonnet-5-5");
-    expect(r.jetons).toEqual({ entree: 310, sortie: 520, cacheLecture: 9000, cacheEcriture: 2000 });
-  });
-  test("quota atteint : erreur définitive", () => {
-    try {
-      analyserSortieClaudeP(JSON.stringify({ is_error: true, result: "limit", api_error: "usage_limit_reached" }), "", 1);
-      throw new Error("pas d'erreur");
-    } catch (e) {
-      expect(e).toBeInstanceOf(ErreurClaude);
-      expect((e as ErreurClaude).definitive).toBe(true);
-      expect((e as ErreurClaude).quota).toBe(true);
-    }
-  });
-  test("le prompt de la route part sur stdin ; Read seulement quand la route montre des images", async () => {
-    const vus: { args: string[]; stdin: string }[] = [];
-    const c = claudeLocal({ executer: async (args, stdin) => { vus.push({ args, stdin }); return { code: 0, stdout: JSON.stringify(sortie), stderr: "" }; } });
-    const r = await c.appeler("charte", CHARTE);
-    expect(r.fournisseur).toBe("claude -p (Max)");
-    expect(vus[0].stdin).toBe(construirePrompt("charte", CHARTE));
-    expect(vus[0].args).toEqual(["claude", "-p", "--model", "sonnet", "--output-format", "json"]);
-    await c.appeler("relecture", { images: [{ format: "16:9", part: 0.6, chemin: "/a.png" }], intention: "x" });
-    expect(vus[1].args).toEqual(["claude", "-p", "--model", "sonnet", "--output-format", "json", "--allowedTools", "Read"]);
-    expect(vus[1].stdin).toContain("/a.png");
-  });
-  test("modèle refusé pour la route : erreur avant l'appel", async () => {
-    const c = claudeLocal({ executer: async () => { throw new Error("ne doit pas être appelé"); } });
-    await expect(c.appeler("charte", CHARTE, { modele: "opus" })).rejects.toThrow(/modèle « opus » non permis/);
   });
 });
 
@@ -215,38 +171,6 @@ describe("branche MCP (le Claude du client répond)", () => {
   });
 });
 
-describe("branche CLI du client (activée en v1, conditions publiées d'Anthropic)", () => {
-  const sortieOk = JSON.stringify({ result: '{"fond": "#fff"}', total_cost_usd: 0.01, modelUsage: { "claude-sonnet-5-5": { inputTokens: 10, outputTokens: 5, costUSD: 0.01 } } });
-  test("lance le claude installé par l'utilisateur, avec son environnement intact sauf nos secrets", async () => {
-    const vus: { args: string[]; env?: Record<string, string | undefined> }[] = [];
-    const c = claudeCliClient({
-      env: { PATH: "/usr/bin", ANTHROPIC_API_KEY: "sa-cle", CLAUDE_CONFIG_DIR: "/chez/lui", MS_CLE_ANTHROPIC: "notre-cle", MS_WORKER_JETON: "notre-jeton", MS_BUREAU_JETON: "jeton-du-pont" },
-      executer: async (args, _stdin, env) => { vus.push({ args, env }); return { code: 0, stdout: sortieOk, stderr: "" }; },
-    });
-    const r = await c.appeler("charte", CHARTE);
-    expect(vus[0].args[0]).toBe("claude");
-    expect(vus[0].args).toContain("-p");
-    expect(vus[0].env).toMatchObject({ PATH: "/usr/bin", ANTHROPIC_API_KEY: "sa-cle", CLAUDE_CONFIG_DIR: "/chez/lui" });
-    expect(vus[0].env).not.toHaveProperty("MS_CLE_ANTHROPIC");
-    expect(vus[0].env).not.toHaveProperty("MS_WORKER_JETON");
-    expect(vus[0].env).not.toHaveProperty("MS_BUREAU_JETON");
-    expect(r.fournisseur).toContain("facturé à l'utilisateur");
-    expect(c.branche).toBe("cli-client");
-  });
-  test("choisie par MS_CLAUDE, sans réglage caché", () => {
-    expect(choisirClaude(undefined, { MS_CLAUDE: "cli-client" }).branche).toBe("cli-client");
-  });
-  test("Claude Code absent ou non connecté : erreur définitive qui dit quoi faire", async () => {
-    const absent = claudeCliClient({ env: {}, executer: async () => { throw Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }); } });
-    await expect(absent.appeler("charte", CHARTE)).rejects.toMatchObject({ definitive: true, code: "claude-absent" });
-    const deconnecte = claudeCliClient({ env: {}, executer: async () => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: "Invalid API key · Please run /login" }), stderr: "" }) });
-    await expect(deconnecte.appeler("charte", CHARTE)).rejects.toMatchObject({ definitive: true, code: "claude-connexion", message: expect.stringContaining("/login") });
-  });
-  test("mention permise : en texte, sans marque Anthropic dans le nom du produit", () => {
-    expect(MENTION_CLAUDE_CODE).toBe("Fonctionne avec Claude Code");
-  });
-});
-
 describe("choix de la branche", () => {
   test("projet.json d'abord, puis MS_CLAUDE, sinon locale", () => {
     const d = tmp();
@@ -280,19 +204,20 @@ describe("coûts notés", () => {
 });
 
 describe("coûts du studio", () => {
-  test("claude -p : coût indicatif (abonnement) ; API et Worker : vraie dépense", async () => {
+  test("Claude Code, et claude -p dans les anciens films : coût indicatif (abonnement) ; API et Worker : vraie dépense", async () => {
     const { coutsDesFilms } = await import("../src/serveur/listes");
     const r = tmp();
     mkdirSync(join(r, "demo"));
     writeFileSync(join(r, "demo", "couts.json"), JSON.stringify({ postes: [
       { date: "2026-12-08T10:00:00Z", quoi: "storyboard", poste: "claude", fournisseur: "claude -p (Max)", cout: 0.1, devise: "USD" },
+      { date: "2026-12-23T10:00:00Z", quoi: "storyboard", poste: "claude", fournisseur: "Claude Code (abonnement)", cout: 0.2, devise: "USD" },
       { date: "2026-12-08T10:00:00Z", quoi: "storyboard", poste: "claude", fournisseur: "Worker Motion-Studio (crédits)", cout: 0.03, devise: "USD" },
       { date: "2026-12-08T10:00:00Z", quoi: "relecture", poste: "claude", fournisseur: "API Anthropic (clé personnelle)", cout: 0.02, devise: "USD" },
       { date: "2026-12-08T10:00:00Z", quoi: "retouche", poste: "claude", fournisseur: "Claude Code de l'utilisateur (facturé à l'utilisateur)", cout: 0.5, devise: "USD" },
     ] }));
     const c = coutsDesFilms(r);
-    // Le Claude Code de l'utilisateur passe par son abonnement : indicatif, comme claude -p.
-    expect(c.films[0].claude).toEqual({ USD: 0.6 });
+    // Le Claude Code de l'utilisateur passe par son abonnement : indicatif aussi.
+    expect(c.films[0].claude!.USD).toBeCloseTo(0.8, 10);
     expect(c.films[0].total).toEqual({ USD: 0.05 });
     expect(c.mois[0]).toEqual({ mois: "2026-12", total: { USD: 0.05 } });
   });

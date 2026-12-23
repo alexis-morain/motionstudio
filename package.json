@@ -11,6 +11,7 @@
     "studio:deployer": "cd ui/web/worker && ../../../service/node_modules/.bin/wrangler deploy"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.357",
     "@diffusionstudio/piper-wasm": "1.0.0",
     "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "^1.32.2",

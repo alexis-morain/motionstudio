@@ -1,9 +1,8 @@
 // Rendu d'un film depuis sa source de fichiers, dans la page (lots W2 et W3). Même chemin pour le studio web (source
 // OPFS) et pour la page pilotée par le CLI et le MCP (source HTTP, `rendrePourLeServeur`) : préparation commune
 // (src/film/preparation.ts), médias chargés en blob:, rendu par rendreFilmWeb. Navigateur seulement.
-import { preparerFilm, preparerRenduWeb, type CatalogueBruitages, type LecteurFilm } from "../film/preparation";
-import { dimensions, dureeFilmImages, type Film } from "../film/schema";
-import { dessinerFiligrane, pngFiligrane } from "../film/filigrane-dessin";
+import { preparerRenduWeb, type CatalogueBruitages, type LecteurFilm } from "../film/preparation";
+import { dureeFilmImages, type Film } from "../film/schema";
 import { PREFIXE_LIBRE } from "../libre/prefixe";
 import { controleWeb, imagesFixesWeb, rendreFilmWeb, type RenduWeb } from "./rendre";
 import { lireLigneLint, type LigneLint } from "../film/lint-commun";
@@ -61,9 +60,8 @@ export type OptionsSource = {
   conteneur?: "mp4" | "webm";
   captureHtml?: boolean;
   transparent?: boolean;
-  durcir?: boolean; // compte gratuit (lot 1.3) : intrinsèques gelés avant les scènes
-  // Sonde de mise en page pendant le rendu (avertissement, comme le rendu du Mac) ; `filigrane` : forfait gratuit.
-  lint?: { filigrane: boolean };
+  // Sonde de mise en page pendant le rendu (avertissement, comme le rendu du Mac).
+  lint?: boolean;
   catalogue: CatalogueBruitages | null;
   bruitage: (fichier: string) => string;
   onProgress?: (p: number) => void;
@@ -94,8 +92,8 @@ export async function rendreDepuisSource(src: SourceFilm, o: OptionsSource): Pro
     abandon.catch(() => {});
     try {
       r = await Promise.race([abandon, rendreFilmWeb({
-        film, pistesBruitages: pistes, bruitage: o.bruitage, conteneur: o.conteneur, captureHtml: o.captureHtml, transparent: o.transparent, durcir: o.durcir, echelle: echelleWeb(o.qualite ?? "1080p"), signal: arret.signal,
-        ...(o.lint ? { lint: { filigrane: o.lint.filigrane } } : {}),
+        film, pistesBruitages: pistes, bruitage: o.bruitage, conteneur: o.conteneur, captureHtml: o.captureHtml, transparent: o.transparent, echelle: echelleWeb(o.qualite ?? "1080p"), signal: arret.signal,
+        ...(o.lint ? { lint: {} } : {}),
         resoudre: (c) => { const u = urls[c]; if (!u) throw new Error(`fichier non chargé : « ${c} »`); return u; },
         onProgress: o.onProgress, onEtape: o.onEtape,
       })]);
@@ -147,7 +145,7 @@ export async function imagesDepuisSource(src: SourceFilm, images: number[]): Pro
  * Contrôle de mise en page d'un film (finitions web) : images de contrôle de chaque scène mesurées par la sonde. Rend
  * les mesures et les erreurs des scènes (une scène en erreur n'est pas mesurée : la raison revient).
  */
-export async function controleDepuisSource(src: SourceFilm, o: { filigrane: boolean; onProgress?: (p: number) => void }): Promise<{ mesures: LigneLint[]; erreurs: string[]; ignorees: number }> {
+export async function controleDepuisSource(src: SourceFilm, o: { onProgress?: (p: number) => void } = {}): Promise<{ mesures: LigneLint[]; erreurs: string[]; ignorees: number }> {
   const { film, fichiers } = await preparerRenduWeb(src, null);
   const urls: Record<string, string> = {};
   const arret = new AbortController();
@@ -162,7 +160,7 @@ export async function controleDepuisSource(src: SourceFilm, o: { filigrane: bool
     const abandon = new Promise<never>((_, rejeter) => arret.signal.addEventListener("abort", () => setTimeout(() => rejeter(new Error("contrôle arrêté")), 5000)));
     abandon.catch(() => {});
     try {
-      await Promise.race([abandon, controleWeb({ film, filigrane: o.filigrane, onProgress: o.onProgress, signal: arret.signal, resoudre: (c) => { const u = urls[c]; if (!u) throw new Error(`fichier non chargé : « ${c} »`); return u; } })]);
+      await Promise.race([abandon, controleWeb({ film, onProgress: o.onProgress, signal: arret.signal, resoudre: (c) => { const u = urls[c]; if (!u) throw new Error(`fichier non chargé : « ${c} »`); return u; } })]);
       if (!surveillance.erreurs.length) return { mesures: sonde.mesures(), erreurs: [], ignorees: sonde.ignorees() };
     } catch (e) {
       if (!surveillance.erreurs.length) return { mesures: sonde.mesures(), erreurs: [String((e as Error)?.message ?? e).slice(0, 1000)], ignorees: sonde.ignorees() };
@@ -181,7 +179,7 @@ export function sourceHttp(base: string): SourceFilm {
   return { texte: async (c) => (await lire(c))?.text() ?? null, blob: async (c) => (await lire(c))?.blob() ?? null };
 }
 
-export type DemandeRendu = { film: string; bruitages: string; sortie: string; qualite?: QualiteWeb; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; durcir?: boolean; progression?: string };
+export type DemandeRendu = { film: string; bruitages: string; sortie: string; qualite?: QualiteWeb; conteneur?: "mp4" | "webm"; captureHtml?: boolean; transparent?: boolean; progression?: string };
 
 // Envois au serveur local du CLI (quatrième retour du checker) : `fetch` d'origine pris au chargement du module (une
 // scène qui remplacerait le global ne voit pas passer les envois) et jeton d'envoi gardé dans ce module, jamais dans un
@@ -196,20 +194,6 @@ export async function armerEnvoi(origine: string): Promise<void> {
 const avecJeton = (u: string) => `${u}${u.includes("?") ? "&" : "?"}jeton=${encodeURIComponent(jetonEnvoi)}`;
 export const envoyer = (u: string, corps?: BodyInit) => fetchNatif(avecJeton(u), { method: "POST", body: corps });
 
-/**
- * Image de référence du filigrane (retour du checker) : dessinée par une page de rendu NEUVE qui ne charge aucune
- * scène (`?reference=…`), jamais par la page qui rend le film ; le CLI la compare ensuite au MP4 (ffmpeg, côté Bun).
- */
-export async function imageDeReference(base: string, qualite: QualiteWeb): Promise<Blob> {
-  const brut = await (await fetch(`${base}/storyboard.json`)).json();
-  const { film } = preparerFilm(brut);
-  const { largeur, hauteur } = dimensions(film.format);
-  const e = echelleWeb(qualite);
-  const d = await dessinerFiligrane({ largeur: Math.round(largeur * e), hauteur: Math.round(hauteur * e), base: { largeur, hauteur }, da: film.da });
-  const png = await pngFiligrane(d);
-  if (!png) throw new Error("image du filigrane non produite");
-  return png;
-}
 export type BilanPage = {
   ok: boolean; erreur?: string; images?: number; octets?: number; son?: RenduWeb["son"]; couleur?: RenduWeb["couleur"];
   secondes?: { rendu: number; son: number; total: number }; ajustements?: string[]; agent: string;
@@ -225,9 +209,9 @@ export async function rendrePourLeServeur(d: DemandeRendu): Promise<BilanPage> {
     const catalogue = await fetch(`${d.bruitages}/bruitages.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     let palier = -1;
     const r = await rendreDepuisSource(sourceHttp(d.film), {
-      qualite: d.qualite, conteneur: d.conteneur, captureHtml: d.captureHtml, transparent: d.transparent, durcir: d.durcir, catalogue, bruitage: (f) => `${d.bruitages}/${encodeURIComponent(f)}`,
+      qualite: d.qualite, conteneur: d.conteneur, captureHtml: d.captureHtml, transparent: d.transparent, catalogue, bruitage: (f) => `${d.bruitages}/${encodeURIComponent(f)}`,
       // Sonde de mise en page pendant le rendu, comme le moteur serveur : avertissement dans rendu.json.
-      lint: { filigrane: d.durcir === true },
+      lint: true,
       onProgress: d.progression ? (p) => { const k = Math.floor(p * 20); if (k > palier) { palier = k; envoyer(`${d.progression}?p=${k * 5}`).catch(() => {}); } } : undefined,
     });
     const envoi = await envoyer(d.sortie, r.blob);

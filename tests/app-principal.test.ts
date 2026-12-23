@@ -57,8 +57,8 @@ describe("moteur lancé par l'app", () => {
 });
 
 describe("réglages de Claude dans l'app", () => {
-  test("trois modes ; aucun service par défaut ; mode par défaut selon Claude Code détecté", () => {
-    expect(MODES).toEqual(["cle", "mcp", "cli-client"]);
+  test("quatre modes ; aucun service par défaut ; mode par défaut selon Claude Code détecté", () => {
+    expect(MODES).toEqual(["cli-client", "chatgpt", "cle", "mcp"]);
     expect(SERVICE_PAR_DEFAUT).toBe("");
     expect(lireReglages(null, { claudeCode: true })).toEqual({ mode: "cli-client", service: "" });
     expect(lireReglages(null, { claudeCode: false })).toEqual({ mode: "cle", service: "" });
@@ -101,8 +101,8 @@ describe("pont de rendu (moteur → fenêtre de l'app)", () => {
     expect(pageDeRenduAutorisee("http://127.0.0.1/?auto=1")).toBe(false);
     expect(pageDeRenduAutorisee("file:///etc/passwd?auto=1")).toBe(false);
     expect(pageDeRenduAutorisee("pas une adresse")).toBe(false);
-    // Lot 1.3 : page neuve de référence du filigrane, permise aussi ; rien d'autre.
-    expect(pageDeRenduAutorisee("http://127.0.0.1:6000/?reference=1&qualite=720p")).toBe(true);
+    // Plus de page de référence du filigrane (phase 2 du projet libre).
+    expect(pageDeRenduAutorisee("http://127.0.0.1:6000/?reference=1&qualite=720p")).toBe(false);
     expect(pageDeRenduAutorisee("http://127.0.0.1:6000/entree?reference=1")).toBe(false);
   });
 
@@ -180,5 +180,70 @@ describe("connexion refusée : le texte du service", () => {
     expect(messageConnexionRefusee(400, { erreur: { message: "adresse mail invalide" } })).toBe("adresse mail invalide");
     expect(messageConnexionRefusee(502, null)).toBe("connexion refusée (502)");
     expect(messageConnexionRefusee(500, { erreur: { message: 12 } })).toBe("connexion refusée (500)");
+  });
+});
+
+describe("réglages par fournisseur et ChatGPT dans l'app (lot F3)", () => {
+  test("lireReglages : fournisseur du catalogue, adresse permise seulement, modèles sans espace ni clé", () => {
+    const r = lireReglages({ mode: "cle", fournisseur: { id: "ollama", url: "http://localhost:11434/v1/", standard: "llama3", fort: "a b" } });
+    expect(r.fournisseur).toEqual({ id: "ollama", url: "http://localhost:11434/v1", standard: "llama3" });
+    expect(lireReglages({ mode: "cle", fournisseur: { id: "inconnu" } }).fournisseur).toBeUndefined();
+    expect(lireReglages({ mode: "cle", fournisseur: { id: "openai", url: "https://evil.example/v1" } }).fournisseur).toEqual({ id: "openai" });
+    expect(lireReglages({ mode: "cle", fournisseur: { id: "openai", standard: "sk-ant-" + "a".repeat(90) } }).fournisseur?.standard).toBeUndefined();
+    expect(lireReglages({ mode: "chatgpt", chatgpt: { standard: "gpt-a" } }).chatgpt).toEqual({ standard: "gpt-a" });
+  });
+  test("envClaude : seule la clé du fournisseur choisi part, sous MS_CLE_<ID>", () => {
+    const secrets = { cle: "sk-ant-xyz", cles: { openai: "sk-openai-123456", anthropic: "sk-ant-xyz" } };
+    const e = envClaude({ mode: "cle", service: "", fournisseur: { id: "openai", standard: "gpt-x" } }, secrets);
+    expect(e).toMatchObject({ MS_CLAUDE: "fournisseur", MS_FOURNISSEUR: "openai", MS_CLE_OPENAI: "sk-openai-123456", MS_MODELE_STANDARD: "gpt-x" });
+    expect(JSON.stringify(e)).not.toContain("sk-ant-xyz");
+    expect(envClaude({ mode: "cle", service: "", fournisseur: { id: "anthropic" } }, secrets)).toEqual({ MS_CLAUDE: "cle", MS_CLE_ANTHROPIC: "sk-ant-xyz" });
+    expect(envClaude({ mode: "cle", service: "", fournisseur: { id: "ollama", url: "http://localhost:11434/v1" } }, secrets)).toMatchObject({ MS_CLAUDE: "fournisseur", MS_FOURNISSEUR: "ollama", MS_FOURNISSEUR_URL: "http://localhost:11434/v1" });
+  });
+  test("envClaude chatgpt : pont seulement si connecté, jamais de jeton", () => {
+    expect(envClaude({ mode: "chatgpt", service: "" }, {})).toEqual({ MS_CLAUDE: "chatgpt" });
+    expect(envClaude({ mode: "chatgpt", service: "", chatgpt: { fort: "gpt-b" } }, { chatgptConnecte: true })).toEqual({ MS_CLAUDE: "chatgpt", MS_CHATGPT_PONT: "1", MS_MODELE_FORT: "gpt-b" });
+  });
+});
+
+describe("abonnement ChatGPT : stockage chiffré de l'app et route du pont", () => {
+  const faireCoffre = () => {
+    let b: Buffer | null = null;
+    return {
+      coffre: { lire: () => b, ecrire: (x: Buffer | null) => { b = x; }, chiffrer: (t: string) => Buffer.from(t, "utf8").reverse(), dechiffrer: (x: Buffer) => Buffer.from(x).reverse().toString("utf8"), disponible: () => true },
+      brut: () => b,
+    };
+  };
+  test("enregistrement chiffré (aucun jeton en clair), hôte stable, compte actif, verrou en file", async () => {
+    const { stockageApp } = await import("../app/principal/chatgpt-app");
+    const { coffre, brut } = faireCoffre();
+    const s = stockageApp(coffre);
+    const hote = await s.hote();
+    expect(await s.hote()).toBe(hote);
+    await s.enregistrer({ client_id: "oaiapp_a", ext_agent_host_id: hote, subject: "u", email: "a@b.fr", jetons: { access_token: "ACCES-EN-CLAIR", refresh_token: "REFRESH-EN-CLAIR", id_token: "i", expires_at: 1, scopes: "x" } } as never, true);
+    expect(brut()!.toString("latin1")).not.toContain("ACCES-EN-CLAIR");
+    expect((await s.actif())!.client_id).toBe("oaiapp_a");
+    const ordre: number[] = [];
+    await Promise.all([s.verrou(async () => { await Bun.sleep(20); ordre.push(1); }), s.verrou(async () => { ordre.push(2); })]);
+    expect(ordre).toEqual([1, 2]);
+  });
+  test("coffre illisible : pas de compte, et on le sait ; chiffrement indisponible : écriture refusée", async () => {
+    const { stockageApp } = await import("../app/principal/chatgpt-app");
+    const { coffre } = faireCoffre();
+    coffre.ecrire(Buffer.from("n'importe quoi"));
+    coffre.dechiffrer = () => { throw new Error("illisible"); };
+    const s = stockageApp(coffre);
+    expect(await s.actif()).toBeNull();
+    expect(s.illisible()).toBe(true);
+    coffre.disponible = () => false;
+    await expect(s.hote()).rejects.toThrow(/chiffrement du système indisponible/);
+  });
+  test("route /chatgpt/jeton : jeton du pont exigé, GET seul, rejete=1", async () => {
+    const { requeteChatgpt } = await import("../app/principal/pont");
+    const q = (url: string, methode = "GET", jeton = "bon") => new Request(url, { method: methode, headers: { "x-ms-bureau": jeton } });
+    expect(requeteChatgpt(q("http://127.0.0.1:1/chatgpt/jeton"), "bon")).toEqual({ rejete: false });
+    expect(requeteChatgpt(q("http://127.0.0.1:1/chatgpt/jeton?rejete=1"), "bon")).toEqual({ rejete: true });
+    expect(requeteChatgpt(q("http://127.0.0.1:1/chatgpt/jeton", "GET", "faux"), "bon")).toEqual({ erreur: 401 });
+    expect(requeteChatgpt(q("http://127.0.0.1:1/chatgpt/jeton", "POST"), "bon")).toEqual({ erreur: 404 });
   });
 });

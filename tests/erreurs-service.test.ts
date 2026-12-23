@@ -78,19 +78,12 @@ describe("messages des voix et des médias du studio web, traduits", () => {
   });
 });
 
-describe("clients du partage et du forfait : texte écrit d'après le code (retour du checker)", () => {
+describe("client du partage : texte écrit d'après le code (retour du checker)", () => {
   const credits = () => new Response(JSON.stringify({ erreur: { code: "credits", message: "Crédits insuffisants (20 $)", details: { credits: 2, solde: 0 } } }), { status: 402 });
   test("partage : message du studio, sans dollars", async () => {
     const { clientPartage } = await import("../src/partage/client");
     const c = clientPartage("http://s", "j", (async () => credits()) as unknown as typeof fetch);
     const e = await c.envoyer(new Uint8Array([1]), { type: "rendu" }).catch((x) => x);
     expect(e.message).toBe("partage (402) : Crédits insuffisants : 2 nécessaires, 0 restant.");
-  });
-  test("forfait : session expirée dite par le studio", async () => {
-    const { lireForfaitDuService } = await import("../src/forfait/client");
-    const { neuveCleAppareil } = await import("../src/forfait/appareil");
-    const r = () => new Response(JSON.stringify({ erreur: { code: "session", message: "brut" } }), { status: 401 });
-    const e = await lireForfaitDuService("http://s", "j", await neuveCleAppareil(), (async () => r()) as unknown as typeof fetch).catch((x) => x);
-    expect(e.message).toBe("forfait illisible auprès du service (401) : Session expirée ou absente : reconnecte-toi par le lien reçu par mail.");
   });
 });
