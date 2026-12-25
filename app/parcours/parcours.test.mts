@@ -22,7 +22,7 @@ const DEPOT = join(APP, "..");
 const FILMS_ALEXIS = process.env.MS_FILMS_SOURCE ?? join(DEPOT, "films");
 const SOURCE = join(FILMS_ALEXIS, "ref-phase1");
 // Rendu serveur de ref-phase1 avec le code du lot W1 (référence des comparaisons du lot W).
-const REFERENCE = process.env.MS_REFERENCE_SERVEUR ?? join(FILMS_ALEXIS, "test-web-ref-phase1/film.mp4");
+const REFERENCE = process.env.MS_REFERENCE_SERVEUR ?? join(FILMS_ALEXIS, "ref-serveur-031/film.mp4");
 const NOM = "ref-phase1-app";
 const PIEGE = "pieges-app";
 const DONNEES = mkdtempSync(join(tmpdir(), "ms-app-"));
@@ -147,7 +147,7 @@ describe("app de bureau MotionStudio", { skip: !pret }, () => {
     await studio.getByRole("button", { name: /Exporter/ }).first().click();
     await studio.getByRole("button", { name: /Rendre le MP4/ }).click();
     // Réglages enregistrés en plein rendu : le moteur n'est relancé qu'à la fin, et la page des réglages le dit.
-    const reglages = await attendre(() => pages().find((p) => p.url().endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
+    const reglages = await attendre(() => pages().find((p) => new URL(p.url()).pathname.endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
     await attendre(() => (/rendu dans une fenêtre de l'app/.test(readFileSync(join(DONNEES, "journaux/app.log"), "utf8")) ? true : undefined), 60_000, "début du rendu");
     const jetonAvant = await studio.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="ms-jeton"]')!.content);
     await reglages.click("#enregistrer");
@@ -193,7 +193,7 @@ describe("app de bureau MotionStudio", { skip: !pret }, () => {
   });
 
   test("réglages : quatre modes d'IA, « Fonctionne avec Claude Code », clé refusée si mal formée, mode enregistré", { timeout: 60_000 }, async () => {
-    const reglages = await attendre(() => pages().find((p) => p.url().endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
+    const reglages = await attendre(() => pages().find((p) => new URL(p.url()).pathname.endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
     await reglages.waitForSelector("#commande-mcp", { state: "attached" });
     assert.equal(await reglages.locator('input[name="mode"]').count(), 4);
     assert.match(await reglages.textContent("body") ?? "", /Fonctionne avec Claude Code/);
