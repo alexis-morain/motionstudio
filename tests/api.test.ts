@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { creerApi } from "../src/serveur/api";
@@ -434,5 +434,24 @@ describe("qualité maximale (HTML-in-canvas, décision d'Alexis du 8/12)", () =>
     expect((await req("/api/films/demo/rendu", json("POST", { format: "16:9" }))).status).toBe(202);
     expect(lances.at(-1)).not.toContain("--html-in-canvas");
     expect(lances.at(-1)).not.toContain("--moteur");
+  });
+});
+
+describe("préférences réglées dans le studio", () => {
+  test("PUT écrit le fichier, GET les rend avec les valeurs d'usine ; une valeur invalide ou inconnue est refusée", async () => {
+    const f = join(racine, "preferences.json");
+    const avant = process.env.MS_PREFERENCES;
+    process.env.MS_PREFERENCES = f;
+    try {
+      const r = await req("/api/reglages/preferences", json("PUT", { plafonds: { images: 2 }, prononciations: [["n8n", "n huit n"]] }));
+      expect(r.status).toBe(200);
+      expect(JSON.parse(readFileSync(f, "utf8")).plafonds).toEqual({ images: 2 });
+      const lu = await (await req("/api/reglages")).json();
+      expect(lu.preferences).toEqual({ plafonds: { images: 2 }, prononciations: [["n8n", "n huit n"]] });
+      expect(lu.plafonds.images.max).toBe(0.5);
+      expect((await (await req("/api/films/demo")).json()).plafondImages).toBe(2);
+      for (const x of [{ plafonds: { images: -1 } }, { cleElevenLabs: "secret" }, { dossierFilms: "/tmp" }]) expect((await req("/api/reglages/preferences", json("PUT", x))).status).toBeGreaterThanOrEqual(400);
+      expect(await (await req("/api/reglages/preferences", json("PUT", { plafonds: null, prononciations: null }))).json()).toEqual({});
+    } finally { if (avant === undefined) delete process.env.MS_PREFERENCES; else process.env.MS_PREFERENCES = avant; }
   });
 });

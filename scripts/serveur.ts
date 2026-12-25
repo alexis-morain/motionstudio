@@ -4,10 +4,10 @@ import { randomBytes } from "node:crypto";
 import { existsSync, openSync, statSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { creerApi } from "../src/serveur/api";
-import { commandeMoteur, commandeOuvrir, DONNEES, RACINE, TRAVAIL } from "../src/chemins";
+import { compterTravaux } from "../src/serveur/travaux";
+import { commandeMoteur, commandeOuvrir, DONNEES, FILMS, RACINE, TRAVAIL } from "../src/chemins";
 
 // Dans l'app de bureau (lot 0.3), RACINE = ressources de l'app (interface déjà construite), films dans userData.
-const FILMS = join(DONNEES, "films");
 const UI = join(RACINE, "ui");
 const DIST = join(UI, "dist");
 
@@ -55,12 +55,12 @@ export async function demarrerStudio(port: number, ouvrir: boolean) {
     modelesVoix: [join(DONNEES, "modeles", "voix"), join(RACINE, "modeles-voix")],
     telechargerVers: join(DONNEES, "modeles", "voix"),
     sourceVoix: process.env.MS_VOIX_SOURCE ?? (process.env.MS_WORKER_URL ? `${process.env.MS_WORKER_URL.replace(/\/$/, "")}/v1/voix-modeles` : null),
-    lancer: (args, fin, env) => {
+    lancer: compterTravaux((args, fin, env) => {
       const dossier = args.find((a) => a.startsWith(FILMS)) ?? FILMS;
       const journal = openSync(join(dossier, "travail.log"), "w");
       const p = Bun.spawn([...commandeMoteur(process.env, RACINE), ...args], { cwd: TRAVAIL, stdout: journal, stderr: journal, env: { ...process.env, ...env } });
       p.exited.then((code) => fin?.(code));
-    },
+    }, (n) => { if (process.env.MS_BUREAU) console.log(`MS_TRAVAUX=${n}`); }),
   });
   // Écoute sur la boucle locale seulement (lot 0.4) : rien depuis le réseau local.
   const serveur = Bun.serve({ hostname: "127.0.0.1", port, idleTimeout: 120, maxRequestBodySize: 2 * 1024 ** 3, fetch: api });

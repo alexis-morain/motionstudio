@@ -1,7 +1,7 @@
 {
   "name": "motionstudio",
   "productName": "MotionStudio",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MotionStudio : films de lancement et d'explication à partir d'un site",
   "author": "Alexis Morain <alexis@morain.fr>",
   "license": "AGPL-3.0-or-later",

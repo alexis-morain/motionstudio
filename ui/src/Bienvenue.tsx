@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useCapacites } from "./capacites";
 import { ta } from "./i18n/aide";
 import { lancerVisite } from "./Visite";
+import { lancerTuto } from "./Tuto";
 import { estWeb } from "./web";
 import { versionPublique } from "../../src/forfait/cle";
 import { LIEN_REGLAGES_APP } from "../../src/libre";
@@ -42,6 +43,7 @@ export function Bienvenue({ vedette }: { vedette?: ReactNode }) {
         <div className="bienvenue-actions">
           <button type="button" className="principal" onClick={() => lancerVisite()}>{t.commencer}</button>
           <span className="bienvenue-liens">
+            <button type="button" className="lien" onClick={lancerTuto}>{ta().tuto.ouvrir}</button>
             <a href="#/exemples">{t.exemples}</a>
             <a href="#/aide">{t.commentCaMarche}</a>
           </span>

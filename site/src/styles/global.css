@@ -434,6 +434,10 @@ html[data-anim] .hero-fond, html[data-anim] .hero .immerge, html[data-anim] .her
 .page-texte ul { margin: 8px 0 0 1.1em; list-style: disc; }
 .page-texte li + li { margin-top: 8px; }
 .page-texte a { text-decoration: underline; text-underline-offset: 3px; }
+.page-texte .dons { list-style: none; margin: 32px 0 16px; display: flex; flex-wrap: wrap; gap: 12px; }
+.page-texte .dons li { margin: 0; }
+.page-texte .dons a { text-decoration: none; }
+.page-texte .dons li + li a:not(:hover) { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .page-texte .retour { margin-top: 56px; font-weight: 600; }
 
 /* ───────── Entrées : contenu visible sans script ───────── */

@@ -9,8 +9,9 @@
 <body>
   <main>
     <h1>Réglages</h1>
-    <p class="second">Qui écrit tes films : choisis comment MotionStudio parle à un modèle d'IA. Aucun compte MotionStudio n'est nécessaire. Le changement relance le studio en une seconde.</p>
+    <p class="second">Tes comptes, tes clés et tes dossiers. Aucun compte MotionStudio n'est nécessaire. Un changement relance le studio en une seconde. La voix par défaut, les prononciations et les plafonds de dépense se règlent dans le studio, page Réglages.</p>
 
+    <h2 id="modele">Modèle d'IA : qui écrit tes films</h2>
     <form id="modes" class="modes">
       <label class="mode"><input type="radio" name="mode" value="cli-client">
         <span><strong>Abonnement Claude (Pro, Max) par Claude Code</strong><span class="second">MotionStudio lance Claude Code sur cet ordinateur : l'usage est compté sur ton abonnement Claude, ou facturé à ton compte Console.</span></span></label>
@@ -76,8 +77,28 @@
 
     <div class="ligne"><button type="button" class="principal" id="enregistrer">Enregistrer le mode</button></div>
     <p class="message" id="message"></p>
+    <p class="second cache" id="relance" role="status">Un travail est en cours dans le studio : il se termine avec les réglages d'avant. Le studio redémarre juste après, et tes nouveaux réglages s'appliquent.</p>
 
-    <div class="panneau">
+    <div class="panneau" id="elevenlabs">
+      <h2>Voix ElevenLabs (facultatif)</h2>
+      <p class="second">Avec la clé de ton compte ElevenLabs, ses voix s'ajoutent à la liste des voix off. ElevenLabs te facture au caractère. La clé reste chiffrée ici et ne part qu'à ElevenLabs.</p>
+      <p class="second" id="elevenlabs-etat" role="status"></p>
+      <label for="elevenlabs-cle">Clé API ElevenLabs</label>
+      <div class="ligne"><input type="password" id="elevenlabs-cle" placeholder="clé API" autocomplete="off"><button type="button" class="principal" id="elevenlabs-poser">Enregistrer</button></div>
+      <div class="ligne"><button type="button" id="elevenlabs-tester">Tester la clé</button><button type="button" id="elevenlabs-retirer">Retirer la clé</button><a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">Créer une clé sur ElevenLabs</a></div>
+      <p class="message" id="elevenlabs-message" role="status"></p>
+    </div>
+
+    <div class="panneau" id="films">
+      <h2>Dossier des films</h2>
+      <p class="second">Où l'app range tes films et leurs rendus.</p>
+      <code id="films-dossier"></code>
+      <p class="message erreur cache" id="films-absent" role="status"></p>
+      <div class="ligne"><button type="button" id="films-choisir">Choisir un dossier…</button><button type="button" id="films-ouvrir">Ouvrir</button><button type="button" id="films-defaut" class="cache">Revenir au dossier de l'app</button></div>
+      <p class="message" id="films-message" role="status"></p>
+    </div>
+
+    <div class="panneau" id="bloc-service">
       <h2>Service (facultatif)</h2>
       <p class="second" id="service-etat">Facultatif : pour qui héberge son propre service (dossier service/ du code source). Il sert à la sauvegarde, au partage, à l'étude de site en ligne et aux images, plans et musiques générés. Aucun compte n'est nécessaire pour faire un film.</p>
       <label for="service">Adresse du service</label>
@@ -91,7 +112,7 @@
       <div class="ligne"><button type="button" id="deconnexion" class="cache">Se déconnecter</button></div>
     </div>
 
-    <div class="panneau">
+    <div class="panneau" id="bloc-whisper">
       <h2>Sous-titres et face caméra</h2>
       <p class="second" id="whisper-etat">Le modèle de transcription (466 Mo) se télécharge une fois.</p>
       <div class="barre cache" id="whisper-barre"><div id="whisper-avance"></div></div>
@@ -100,6 +121,7 @@
 
     <p class="second"><span id="version"></span> · <button type="button" id="journaux">Ouvrir les journaux</button></p>
   </main>
+  <script src="textes.js"></script>
   <script src="claude-code.js"></script>
   <script src="reglages.js"></script>
 </body>

@@ -59,7 +59,38 @@ export const aideEn: TextesAide = {
       demandee: (d: string) => `asked: ${d} s`,
     },
   },
+  tuto: {
+    compte: (n: number, total: number) => `${n} of ${total}`,
+    suivant: "Next", precedent: "Back", passer: "Skip", fermer: "Close", commencer: "Make my first film", ouvrir: "Watch the tour",
+    etapes: [
+      { titre: "Start from a website or an idea", texte: "Paste an address: the studio picks up its colors, logo, screenshots and figures. No website? One sentence is enough." },
+      { titre: "Your AI model writes the scenes", texte: "In about a minute you get a storyboard that reads like a strip: one block per scene, as wide as it is long." },
+      { titre: "Change whatever you want", texte: "Click a scene to edit its text, or ask for the change in one sentence. You can always undo." },
+      { titre: "Get your MP4", texte: "Pick the format, some music if you like, then render the film. The scenes adapt to each format." },
+    ],
+    etapesWeb: [
+      { titre: "Start from an idea", texte: "Describe the film in one sentence and add your images if you have some. Studying a website is done in the desktop app." },
+      { titre: "Your AI model writes the scenes", texte: "In about a minute you get a storyboard that reads like a strip: one block per scene, as wide as it is long." },
+      { titre: "Change whatever you want", texte: "Click a scene to edit its text, or ask for the change in one sentence. You can always undo." },
+      { titre: "Get your MP4", texte: "Pick the format, some music if you like, then render the film in this browser. The scenes adapt to each format." },
+    ],
+    dessin: { brief: "Workshop open day, March 14", scenes: ["Hook", "Product", "Figures", "End"], avant: "Discover our brand new range of staircases", demande: "shorter title", apres: "Your stairs, made to measure" },
+  },
+  credits: {
+    titre: "Credits", lien: "Credits and support",
+    intro: "MotionStudio is free and open source. Here is who makes it, who supports it and what it is built with.",
+    soutenirTitre: "Support the project", soutenirTexte: "A donation helps pay for the time spent on the project. It unlocks nothing: everything is already there, for everyone.",
+    soutenir: "Donate", soutenirAide: "GitHub Sponsors: monthly or one-time, 0% fees. Voluntary support, nothing in return. No tax receipt.",
+    sponsors: "Sponsors", aucunSponsor: "Nobody yet. Public sponsors are named here with each new version.",
+    auteur: "Author", auteurTexte: ", who designs and develops MotionStudio.",
+    code: "Code", codeTexte: (l: string) => `Open source software, licensed under ${l}.`, voirCode: "View the source code",
+    briques: "Built with", briquesAide: "Remotion and the Claude Agent SDK are not open source.", voirLicences: "All licenses",
+    roles: { rendu: "film rendering", video: "video reading and writing", etude: "website study", voix: "free voices", phonetique: "voice phonetics", inference: "voice computing in the page", interface: "interface", controle: "storyboard checks", bureau: "desktop app", claude: "Claude subscription sign-in", police: "interface typeface" },
+    musiquesVoix: "Music and voices",
+    marques: "Claude is a trademark of Anthropic, ChatGPT a trademark of OpenAI. MotionStudio is an independent project, not affiliated with Anthropic, OpenAI or Remotion.",
+  },
   page: {
+    tuto: "Watch the tour",
     titre: "How it works",
     intro: "MotionStudio makes short launch and explainer films from a website or a brief. Your AI model writes, the studio checks and renders. No account, no watermark.",
     sections: [

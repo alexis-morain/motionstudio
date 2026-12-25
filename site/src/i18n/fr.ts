@@ -310,6 +310,31 @@ const fr = {
       },
     ],
   },
+  soutenir: {
+    titre: "Soutenir MotionStudio",
+    description: "MotionStudio est gratuit et libre, fait et maintenu par une seule personne. Quatre façons de le soutenir, et ce que ça paie.",
+    h1: "Soutenir MotionStudio",
+    intro: [
+      "MotionStudio fait des films de lancement et d'explication à partir d'un site ou d'un brief. Il est gratuit et libre, sans publicité ni traceur.",
+      "Je le fais et je le maintiens seul, sur mon temps libre. Si tu t'en sers et que tu veux que ça continue, tu peux y mettre un peu d'argent.",
+    ],
+    dons: "Faire un don",
+    donsAide: "GitHub Sponsors : par mois ou une seule fois, 0 % de frais.",
+    argentTitre: "Où va l'argent",
+    argent: [
+      "Le compte Apple Developer, qui sert à signer et notariser l'app du Mac.",
+      "L'hébergement chez Cloudflare : cette page, le studio web et le relais de la voix gratuite.",
+    ],
+    aiderTitre: "Aider sans payer",
+    aider: [
+      { texte: "Mettre une étoile au dépôt GitHub", href: DEPOT },
+      { texte: "Signaler un problème", href: `${DEPOT}/issues` },
+      { texte: "Contribuer au code", href: DEPOT },
+      { texte: "En parler à quelqu'un qui a un produit à montrer", href: "" },
+    ],
+    legal: "Soutien volontaire, sans contrepartie. Pas de reçu fiscal.",
+    retour: "Retour à l'accueil",
+  },
   pied: {
     nav: "Pied de page",
     liens: [
@@ -319,6 +344,7 @@ const fr = {
       { href: "/confidentialite/", texte: "Confidentialité" },
       { href: STUDIO, texte: "Studio web" },
       { href: DEPOT, texte: "Code source" },
+      { href: "/soutenir/", texte: "Soutenir" },
       { href: "/en/", texte: "English", lang: "en" },
     ],
     haut: "Revoir le film",

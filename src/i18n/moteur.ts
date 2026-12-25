@@ -105,6 +105,11 @@ const REGLES: Regle[] = [
   [/^candidat introuvable dans le projet : (.+)$/, (m) => `option not found in the project: ${m[1]}`],
   [/^plafond de [\d.]+ (?:USD|EUR) par film atteint pour « (.+) » \(.+\)$/, (m) => `this film reached its spending cap for "${m[1]}"`],
   [/^Rendu annulé : la musique originale n’a pas été générée\.$/, () => "Rendering cancelled: the original music wasn't generated."],
+  // Réglages (src/preferences-commun.ts).
+  [/^préférence invalide : montant du plafond \((.+) à (.+)\)$/, (m) => `invalid setting: cap amount (${m[1]} to ${m[2]})`],
+  [/^préférence invalide : prononciations \((\d+) au plus\)$/, (m) => `invalid setting: pronunciations (${m[1]} at most)`],
+  [/^préférence invalide : prononciation : un mot et sa lecture$/, () => "invalid setting: a pronunciation needs a word and how to say it"],
+  [/^préférence invalide : (.+)$/, (m) => `invalid setting: ${m[1]}`],
   [/^chemin du candidat attendu$/, () => "candidate path expected"],
   [/^le storyboard a changé ailleurs depuis son ouverture \(MCP, CLI ou autre fenêtre\) : recharge la page avant d’enregistrer$/,
     () => "the storyboard was changed elsewhere since you opened it (MCP, CLI or another window): reload the page before saving"],

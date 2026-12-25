@@ -1,7 +1,8 @@
-// Dossiers de l'app de bureau (lot 0.3), sans effet de bord : partagés par le moteur (src/chemins.ts) et par le
+// Dossiers de l'app de bureau (lot 0.3), sans effet de bord à l'import : partagés par le moteur (src/chemins.ts) et par le
 // processus principal d'Electron (app/principal/moteur.ts).
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 type Env = Record<string, string | undefined>;
 
@@ -27,4 +28,15 @@ export function environnementApp(racine: string, donnees: string): Record<string
     MS_MOTEUR: join(racine, "scripts", "ms.js"),
     MS_MCP: join(racine, "scripts", "mcp.js"),
   };
+}
+
+/**
+ * Dossier des films : celui choisi dans la fenêtre de réglages de l'app (`dossier-films.txt`, écrit par le seul processus
+ * principal : l'API du studio ne peut pas le changer), sinon « films » dans les données. Disparu (disque débranché) : le défaut.
+ */
+export const FICHIER_DOSSIER_FILMS = "dossier-films.txt";
+export function dossierDesFilms(env: Env, donnees: string): string {
+  const f = join(donnees, FICHIER_DOSSIER_FILMS);
+  const choisi = (env.MS_FILMS || undefined) ?? (existsSync(f) ? readFileSync(f, "utf8").trim() : "");
+  return choisi && isAbsolute(choisi) && existsSync(choisi) ? choisi : join(donnees, "films");
 }

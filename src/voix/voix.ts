@@ -1,5 +1,5 @@
 // Voix off : synthèse des textes de voix du storyboard, par les voix du Mac (say, gratuit, local) ou par ElevenLabs
-// (si ELEVENLABS_API_KEY est dans le .env du projet). Un fichier par texte, nommé par son empreinte : un texte inchangé
+// (avec la clé saisie dans les réglages de l'app, ou ELEVENLABS_API_KEY depuis les sources). Un fichier par texte, nommé par son empreinte : un texte inchangé
 // n'est pas resynthétisé. La durée de chaque voix est écrite dans le storyboard, et les scènes s'allongent si besoin.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -37,21 +37,29 @@ export function commandeSay(texte: string, voix: string, sortie: string): string
 }
 
 
-export function cleElevenLabs(): string | null {
-  if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY;
-  const env = join(RACINE, ".env");
-  if (!existsSync(env)) return null;
-  const m = readFileSync(env, "utf8").match(/^ELEVENLABS_API_KEY=(.+)$/m);
+/**
+ * Clé ElevenLabs de l'utilisateur : celle saisie dans les réglages de l'app (MS_CLE_ELEVENLABS, posée par le processus
+ * principal). Depuis les sources seulement, ELEVENLABS_API_KEY de l'environnement ou du .env.
+ */
+export function cleElevenLabs(env: Record<string, string | undefined> = process.env): string | null {
+  if (env.MS_CLE_ELEVENLABS) return env.MS_CLE_ELEVENLABS;
+  if (modePublic(env)) return null;
+  if (env.ELEVENLABS_API_KEY) return env.ELEVENLABS_API_KEY;
+  const fichier = join(RACINE, ".env");
+  if (!existsSync(fichier)) return null;
+  const m = readFileSync(fichier, "utf8").match(/^ELEVENLABS_API_KEY=(.+)$/m);
   return m?.[1].trim().replace(/^["']|["']$/g, "") || null;
 }
+
+export const SANS_CLE_ELEVENLABS = "ElevenLabs : aucune clé enregistrée. Ajoute la tienne dans Réglages › Voix, ou choisis une autre voix.";
 
 export async function listerVoix(): Promise<{ mac: VoixDispo[]; elevenlabs: { id: string; nom: string }[] }> {
   // `say` n'existe que sur le Mac : ailleurs (Windows, lot 0.6), pas de voix du système, la voix gratuite prend le relais.
   const mac = process.platform === "darwin" ? lireVoixMac(Bun.spawnSync(["say", "-v", "?"]).stdout.toString()) : [];
   const cle = cleElevenLabs();
   let elevenlabs: { id: string; nom: string }[] = [];
-  // Version publique (lot 0.5) : les voix ElevenLabs du compte du service, jamais une clé locale.
-  if (modePublic()) {
+  // Sans clé à soi, en version publique : les voix ElevenLabs du compte du service, s'il y en a un.
+  if (!cle && modePublic()) {
     const { MS_WORKER_URL: url, MS_WORKER_JETON: jeton } = process.env;
     const r = url && jeton ? await fetch(`${url.replace(/\/$/, "")}/v1/voix`, { headers: { authorization: `Bearer ${jeton}` } }).catch(() => null) : null;
     if (r?.ok) elevenlabs = (((await r.json()) as { voix?: { id: string; nom: string }[] }).voix ?? []).map((v) => ({ id: v.id, nom: v.nom }));
@@ -82,9 +90,9 @@ async function synthetiser(texte: string, moteur: MoteurVoix, voix: string, sort
     if (c.exitCode !== 0) throw new Error("conversion de la voix impossible");
     return;
   }
-  if (modePublic()) return synthetiserParService(texte, voix, sortie);
   const cle = cleElevenLabs();
-  if (!cle) throw new Error("ElevenLabs : ajoute ELEVENLABS_API_KEY dans Motion-Studio/.env");
+  if (!cle && modePublic() && process.env.MS_WORKER_URL) return synthetiserParService(texte, voix, sortie);
+  if (!cle) throw new Error(SANS_CLE_ELEVENLABS);
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voix}?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "xi-api-key": cle, "content-type": "application/json" },
@@ -119,7 +127,7 @@ async function synthetiserParService(texte: string, voix: string, sortie: string
 /** Coût d'une voix ElevenLabs dans couts.json (prix au caractère, le même que celui que compte le service). */
 export function noterCoutVoix(dossier: string, texte: string): void {
   noterCouts(dossier, {
-    quoi: `voix ${texte.length} caractères`, poste: "voix", fournisseur: modePublic() ? `service:${MODELE_ELEVENLABS}` : `elevenlabs:${MODELE_ELEVENLABS}`,
+    quoi: `voix ${texte.length} caractères`, poste: "voix", fournisseur: !cleElevenLabs() && modePublic() ? `service:${MODELE_ELEVENLABS}` : `elevenlabs:${MODELE_ELEVENLABS}`,
     cout: coutVoixUsd(texte), devise: "USD",
   });
 }

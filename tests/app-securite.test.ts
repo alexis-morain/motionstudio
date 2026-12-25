@@ -59,11 +59,11 @@ describe("branchement sur la fenêtre (faux Electron)", () => {
       verif?: () => boolean; ouverture?: (d: { url: string; referrer?: { url: string } }) => { action: string } } = {};
     const ouverts: string[] = [];
     const refus: string[] = [];
-    const reglages: number[] = [];
+    const reglages: (number | string)[] = [];
     brancherSecurite(
       { on: (n, f) => { ecouteurs[n] = f; }, setWindowOpenHandler: (f) => { r.ouverture = f; } },
       { webRequest: { onBeforeRequest: (f) => { r.avant = f; } }, setPermissionRequestHandler: (f) => { r.permission = f; }, setPermissionCheckHandler: (f) => { r.verif = f; } },
-      O, { openExternal: (u) => ouverts.push(u) }, (q) => refus.push(q), () => reglages.push(1),
+      O, { openExternal: (u) => ouverts.push(u) }, (q) => refus.push(q), (panneau) => reglages.push(panneau ?? 1),
     );
     return { ecouteurs, r, ouverts, refus, reglages };
   }
@@ -100,6 +100,10 @@ describe("branchement sur la fenêtre (faux Electron)", () => {
     expect(reglages).toEqual([1]);
     expect(r.ouverture!({ url: LIEN_REGLAGES_APP, referrer: { url: `${O}/bac-a-sable/` } })).toEqual({ action: "deny" });
     expect(reglages).toEqual([1]);
+    // Un panneau précis : seulement ceux de la liste.
+    for (const fin of ["/elevenlabs", "/films", "/inconnu", "/films/../x"]) r.ouverture!({ url: `${LIEN_REGLAGES_APP}${fin}`, referrer: { url: `${O}/` } });
+    r.ouverture!({ url: `${LIEN_REGLAGES_APP}/films`, referrer: { url: `${O}/bac-a-sable/` } });
+    expect(reglages).toEqual([1, "elevenlabs", "films"]);
     expect(ouverts).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ta } from "./i18n/aide";
 
-export function AideBulle({ sujet, children }: { sujet: string; children: ReactNode }) {
+export function AideBulle({ sujet, libelle, children }: { sujet: string; libelle?: string; children: ReactNode }) {
   const [ouvert, setOuvert] = useState(false);
   const id = useId();
   const racine = useRef<HTMLSpanElement>(null);
@@ -17,8 +17,8 @@ export function AideBulle({ sujet, children }: { sujet: string; children: ReactN
   }, [ouvert]);
   return (
     <span className="aide-bulle" ref={racine}>
-      <button type="button" className="aide-bouton" aria-expanded={ouvert} aria-controls={id} aria-label={ta().contexte.ouvrir(sujet)}
-        title={ta().contexte.ouvrir(sujet)} onClick={() => setOuvert(!ouvert)}>?</button>
+      <button type="button" className={libelle ? "lien" : "aide-bouton"} aria-expanded={ouvert} aria-controls={id} aria-label={libelle ? undefined : ta().contexte.ouvrir(sujet)}
+        title={ta().contexte.ouvrir(sujet)} onClick={() => setOuvert(!ouvert)}>{libelle ?? "?"}</button>
       <span id={id} role="status" className="aide-texte" hidden={!ouvert}>{ouvert ? children : null}</span>
     </span>
   );

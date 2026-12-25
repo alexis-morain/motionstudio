@@ -33,12 +33,14 @@ export function envMoteur(o: {
   };
 }
 
-export type LigneMoteur = { studio?: string; progres?: { quoi: string; part: number }; chrome?: string };
+export type LigneMoteur = { studio?: string; progres?: { quoi: string; part: number }; chrome?: string; travaux?: number };
 
-// Lignes du moteur que l'app lit : adresse du studio (boucle locale seulement), progression, chemins installés.
+// Lignes du moteur que l'app lit : adresse du studio (boucle locale seulement), travaux en cours, progression, chemins installés.
 export function lireLigneMoteur(ligne: string): LigneMoteur {
   const studio = ligne.match(/^MS_STUDIO=(http:\/\/127\.0\.0\.1:\d+)$/);
   if (studio) return { studio: studio[1] };
+  const travaux = ligne.match(/^MS_TRAVAUX=(\d+)$/);
+  if (travaux) return { travaux: Number(travaux[1]) };
   const progres = ligne.match(/^PROGRES (\w+) ([\d.]+)$/);
   if (progres) return { progres: { quoi: progres[1], part: Number(progres[2]) } };
   const chrome = ligne.match(/^CHROME=(.+)$/);

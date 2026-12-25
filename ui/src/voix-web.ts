@@ -2,6 +2,7 @@
 // voix gratuite (réglage de src/voix/gratuite.ts, vide tant qu'Alexis n'a pas choisi), mots des sous-titres par whisper
 // en WebGPU, Workers AI en repli, puis film.srt et film.vtt. Le service est celui de la connexion (même réglage que la
 // sauvegarde : adresse et session).
+import { preferences } from "../../src/preferences-commun";
 import lexique from "../../src/voix/prononciation.txt?raw";
 import type { Film } from "../../src/film/schema";
 import { fichiersSousTitres } from "../../src/film/sous-titres-film";
@@ -94,5 +95,5 @@ export async function listeVoixWeb() {
     const r = await fetch(`${c.service.replace(/\/$/, "")}/v1/voix`, { headers: { authorization: `Bearer ${c.session}` } }).catch(() => null);
     if (r?.ok) elevenlabs = ((await r.json()) as { voix: { id: string; nom: string }[] }).voix;
   }
-  return { mac: [], elevenlabs, gratuite: VOIX_GRATUITE !== null, service: !!c };
+  return { mac: [], elevenlabs, gratuite: VOIX_GRATUITE !== null, service: !!c, ...(preferences().voix ? { defaut: preferences().voix } : {}) };
 }

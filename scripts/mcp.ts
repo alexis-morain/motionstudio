@@ -13,13 +13,12 @@ import { genererStoryboard, storyboardMarkdown } from "../src/storyboard/generer
 import { lireMusiques } from "../src/musiques";
 import { lireFicheRendu } from "../src/rendu/fiche";
 import { dossierDuFilm } from "../src/dossier-film";
-import { commandeMoteur, DONNEES, RACINE, TRAVAIL } from "../src/chemins";
+import { commandeMoteur, DONNEES, FILMS, RACINE, TRAVAIL } from "../src/chemins";
 
 // stdout porte le protocole : tout journal part sur stderr.
 console.log = (...a: unknown[]) => console.error(...a);
 
 // Dans l'app de bureau (lot 0.3) : films dans userData (MS_DONNEES), moteur regroupé lancé par le Bun embarqué.
-const FILMS = join(DONNEES, "films");
 const MOTEUR = commandeMoteur(process.env, RACINE);
 // Lot 0.4 : un outil MCP ne lit ni n'écrit hors du dossier d'un film, sous films/ (refus clair sinon).
 const dossierDe = (d: string) => dossierDuFilm(d, FILMS);

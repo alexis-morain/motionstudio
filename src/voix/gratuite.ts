@@ -3,6 +3,8 @@
 // en_US-john-medium (domaine public). Bibliothèque, WASM et modèles viennent de nos fichiers (src/web/piper.ts,
 // src/voix/piper-modeles.ts), jamais d'un CDN public. MeloTTS (Workers AI, déprécié par Cloudflare) reste possible
 // par le service, non choisi.
+import { preferences } from "../preferences-commun";
+
 export type ReglageVoixGratuite =
   | { moteur: "piper"; voix: Record<string, string> }
   | { moteur: "melotts" };
@@ -33,9 +35,11 @@ export function voixPiper(r: Extract<ReglageVoixGratuite, { moteur: "piper" }>, 
 export type VoixOff = { moteur: "mac" | "elevenlabs" | "gratuite"; voix: string };
 
 /**
- * Voix off par défaut d'une plateforme (lot 0.6) : sous Windows, la voix gratuite (Piper, dans la fenêtre de l'app),
+ * Voix off par défaut : celle réglée par l'utilisateur, sinon celle de la plateforme (lot 0.6) : sous Windows, la voix gratuite (Piper, dans la fenêtre de l'app),
  * car `say` n'y existe pas ; ailleurs (Mac), la voix du Mac, la voix gratuite restant au choix.
  */
 export function voixParDefaut(plateforme: string = process.platform): VoixOff {
+  const reglee = preferences().voix;
+  if (reglee && !(reglee.moteur === "mac" && plateforme !== "darwin")) return reglee;
   return plateforme === "win32" ? { moteur: "gratuite", voix: "defaut" } : { moteur: "mac", voix: "Thomas" };
 }

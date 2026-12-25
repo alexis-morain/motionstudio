@@ -2,7 +2,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { PLAFONDS } from "../couts";
-import { DONNEES, programmePresent } from "../chemins";
+import { PLAFOND_MODELE_DEFAUT } from "../claude/plafond";
+import { preferences } from "../preferences";
+import { cleElevenLabs } from "../voix/voix";
+import { lexiqueFourni } from "../voix/prononciation";
+import { DONNEES, FILMS, programmePresent } from "../chemins";
 import { etatConnexion, trouverClaudeCode } from "../claude/claude-code";
 import { FOURNISSEUR_LOCAL } from "../claude/local";
 import { chatgptConnecte } from "../claude/chatgpt-fichier";
@@ -116,6 +120,9 @@ async function claudeCodePret(trouve: ReturnType<typeof trouverClaudeCode>): Pro
   return connecte !== false;
 }
 
+export const commandeMcp = (script: string, bun: string) =>
+  `claude mcp add --scope user motionstudio -- "${bun}" ${script.endsWith(".js") ? "--no-install " : ""}"${script}"`;
+
 export async function reglages(racineProjet: string) {
   const claudeCode = trouverClaudeCode(process.env, racineProjet);
   const parClaudeCode = ["local", "cli-client"].includes(process.env.MS_CLAUDE || "local");
@@ -127,12 +134,16 @@ export async function reglages(racineProjet: string) {
       claude: claudeCode !== null, treg: present("treg"), ffmpeg: present("ffmpeg"), whisper: present("whisper-cli"), ytdlp: present("yt-dlp"),
       clics: existsSync(join(racineProjet, "outils/clics/bin/clics")),
     },
-    elevenlabs: !!process.env.ELEVENLABS_API_KEY,
+    elevenlabs: cleElevenLabs() !== null,
     // Service facultatif (celui qu'on héberge soi-même) branché : médias générés et voix ElevenLabs par le service.
     service: !!process.env.MS_WORKER_URL && !!process.env.MS_WORKER_JETON,
     claude: etatClaude(process.env, parClaudeCode && await claudeCodePret(claudeCode), chatgptConnecte()),
-    plafonds: PLAFONDS,
-    mcp: process.env.MS_MCP ?? join(racineProjet, "scripts/mcp.ts"),
-    dossiers: { films: join(DONNEES, "films"), marques: join(DONNEES, "marques"), bibliotheque: join(DONNEES, "bibliotheque") },
+    // Réglages de l'utilisateur (preferences.json) et valeurs d'usine à côté : la page montre et modifie les premiers.
+    preferences: preferences(),
+    plafonds: { modele: { max: PLAFOND_MODELE_DEFAUT, devise: "USD" }, ...PLAFONDS },
+    prononciations: lexiqueFourni(),
+    // Commande prête à coller : dans l'app, le Bun embarqué et le serveur regroupé ; depuis les sources, bun et le script.
+    mcp: commandeMcp(process.env.MS_MCP ?? join(racineProjet, "scripts/mcp.ts"), process.execPath),
+    dossiers: { films: FILMS, marques: join(DONNEES, "marques"), bibliotheque: join(DONNEES, "bibliotheque") },
   };
 }

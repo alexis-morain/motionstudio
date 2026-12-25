@@ -2,8 +2,13 @@
 // défaut, le moteur web sur demande (`--moteur web`, W2). Dans l'app de bureau, qui pose MS_MOTEUR_RENDU=web et
 // MS_NAVIGATEUR=electron : la page de rendu dans une fenêtre de l'app (Chromium d'Electron), le moteur serveur en
 // secours si le rendu web échoue. Pur, pour les tests.
+import { preferences } from "../preferences-commun";
+
 type Env = Record<string, string | undefined>;
 export type Choix = { moteur: "serveur" | "web"; navigateur: string; secours: boolean };
+
+/** L'environnement du rendu avec le moteur choisi par l'utilisateur (Réglages › Génération), s'il en a choisi un. */
+export const envDuRendu = (env: Env): Env => { const r = preferences().rendu; return r ? { ...env, MS_MOTEUR_RENDU: r } : env; };
 
 export function choisirMoteur(o: { moteur?: string; navigateur?: string }, env: Env): Choix {
   const moteur = o.moteur ?? env.MS_MOTEUR_RENDU ?? "serveur";

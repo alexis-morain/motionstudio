@@ -8,6 +8,9 @@ const Base = ({ children, ...p }: SVGProps<SVGSVGElement>) => (
 );
 
 export const IconeRetour = () => <Base><path d="M10 3 5 8l5 5" /></Base>;
+export const IconeCoeur = () => <Base><path d="M8 13 3.2 8.3a2.9 2.9 0 0 1 4.1-4.1l.7.7.7-.7a2.9 2.9 0 0 1 4.1 4.1Z" /></Base>;
+export const IconeAnnuler = () => <Base><path d="M5.5 3 2.5 6l3 3M2.5 6H9a3.5 3.5 0 0 1 0 7H6" /></Base>;
+export const IconeRetablir = () => <Base><path d="m10.5 3 3 3-3 3M13.5 6H7a3.5 3.5 0 0 0 0 7h3" /></Base>;
 export const IconePlus = () => <Base><path d="M8 3v10M3 8h10" /></Base>;
 export const IconeCorbeille = () => <Base><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></Base>;
 export const IconeCopie = () => <Base><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5" /><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5" /></Base>;

@@ -2,6 +2,7 @@
 // premier film et mène aux exemples.
 import { ta } from "../i18n/aide";
 import { lancerVisite } from "../Visite";
+import { lancerTuto } from "../Tuto";
 
 export function Aide() {
   const t = ta().page;
@@ -19,6 +20,7 @@ export function Aide() {
       </dl>
       <div className="bienvenue-actions">
         <button type="button" className="principal" onClick={() => lancerVisite()}>{t.relancer}</button>
+        <button type="button" onClick={lancerTuto}>{t.tuto}</button>
         <a href="#/exemples">{t.exemples}</a>
       </div>
     </div>

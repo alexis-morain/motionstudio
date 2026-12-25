@@ -1,23 +1,32 @@
 import { useEffect, useState } from "react";
 import { api, type Modele, type Resume } from "./api";
-import { IconeCopie, IconeCorbeille, IconePlus } from "./icones";
+import { IconeCopie, IconeCorbeille, IconeEnvoi, IconePlus } from "./icones";
 import { ilYa, message, travail, tx } from "./i18n";
 import { Bienvenue } from "./Bienvenue";
 import { ExempleVedette } from "./exemples/ExempleVedette";
 import { noterPremierLancement } from "./Visite";
+import { proposerTuto } from "./Tuto";
 
 // Lot W3 : un projet arrive par un zip exporté (app de bureau, studio web, autre machine).
-function Importer({ agir }: { agir: (f: () => Promise<unknown>) => Promise<void> }) {
+export function Importer({ rafraichir }: { rafraichir: () => void }) {
+  const [erreur, setErreur] = useState("");
+  const importer = async (f: File) => {
+    setErreur("");
+    try { const r = await api.importer(f); rafraichir(); location.hash = `#/${r.nom}`; } catch (e) { setErreur(message((e as Error).message)); }
+  };
   return (
-    <label className="bouton">
-      {tx().accueil.importer}
-      <input type="file" accept=".zip,application/zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) agir(async () => { const r = await api.importer(f); location.hash = `#/${r.nom}`; }); e.target.value = ""; }} />
-    </label>
+    <>
+      <label className="bouton importer">
+        <IconeEnvoi /> {tx().accueil.importer}
+        <input type="file" accept=".zip,application/zip" className="visuellement-cache" onChange={(e) => { const f = e.target.files?.[0]; if (f) importer(f); e.target.value = ""; }} />
+      </label>
+      {erreur ? <p className="erreur" role="alert">{erreur}</p> : null}
+    </>
   );
 }
 
 // Lanceur (lot 5.8) : un lien ou un brief, puis les départs possibles ; le détail se règle dans « Nouveau film ».
-function Lanceur() {
+function Lanceur({ rafraichir }: { rafraichir: () => void }) {
   const t = tx().accueil;
   const [texte, setTexte] = useState("");
   const lien = /^https?:\/\/\S+$/.test(texte.trim());
@@ -35,6 +44,7 @@ function Lanceur() {
         <button type="button" onClick={() => aller("site")}>{t.depuisSite}</button>
         <button type="button" onClick={() => aller("brief")}>{t.sansSite}</button>
         <button type="button" onClick={() => aller("marque")}>{t.depuisMarque}</button>
+        <Importer rafraichir={rafraichir} />
       </div>
     </form>
   );
@@ -51,14 +61,14 @@ export function Accueil({ films, rafraichir, lanceur, sansEntete, charge = true 
   };
   // Premier lancement (prise en main) : l'accueil explique d'abord le studio, le lanceur vient ensuite.
   const premier = !!lanceur && charge && films.length === 0;
-  useEffect(() => { if (premier) noterPremierLancement(); }, [premier]);
+  useEffect(() => { if (premier) { noterPremierLancement(); proposerTuto(); } }, [premier]);
   return (
     <div className={sansEntete ? undefined : "accueil"}>
       {premier ? <Bienvenue vedette={<ExempleVedette />} /> : null}
       {sansEntete ? null : lanceur ? (
         <>
           {premier ? <h2 className="titre-accueil second">{t.accueil.titre}</h2> : <h1 className="titre-accueil">{t.accueil.titre}</h1>}
-          <Lanceur />
+          <Lanceur rafraichir={rafraichir} />
           <nav className="onglets-accueil" role="tablist">
             <button role="tab" aria-selected={onglet === "recents"} className={onglet === "recents" ? "actif" : ""} onClick={() => setOnglet("recents")}>{t.accueil.recents}</button>
             <a role="tab" href="#/films">{t.accueil.films}</a>
@@ -72,7 +82,6 @@ export function Accueil({ films, rafraichir, lanceur, sansEntete, charge = true 
         </header>
       )}
       {onglet === "modeles" ? <Modeles /> : null}
-      <div className="rangee"><Importer agir={agir} /></div>
       {erreur ? <p className="erreur">{erreur}</p> : null}
       {onglet === "modeles" || premier || !charge ? null : films.length === 0 ? (
         <div className="vide-accueil">

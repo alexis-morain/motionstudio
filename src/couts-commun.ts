@@ -1,6 +1,7 @@
 // Coûts d'un film, partie pure (lot W7) : schéma de couts.json, ajout d'une ligne, plafonds. Partagée par le moteur
 // (couts.ts, disque) et le studio web (src/stockage/couts.ts, OPFS).
 import { z } from "zod";
+import { preferences } from "./preferences-commun";
 
 export const POSTES = ["musique", "images", "claude", "voix"] as const;
 export type Poste = (typeof POSTES)[number];
@@ -34,6 +35,14 @@ export const PLAFONDS: Partial<Record<Poste, { max: number; devise: string }>> =
   images: { max: 0.5, devise: "EUR" },
 };
 
+/** Plafond d'un poste par film : celui réglé par l'utilisateur, sinon PLAFONDS ; null : sans plafond (réglé à 0, ou poste sans plafond). */
+export function plafondDuPoste(poste: Poste): { max: number; devise: string } | null {
+  const defaut = PLAFONDS[poste];
+  if (!defaut) return null;
+  const regle = preferences().plafonds?.[poste as "musique" | "images"];
+  return regle === undefined ? defaut : regle === 0 ? null : { ...defaut, max: regle };
+}
+
 /** Contenu de couts.json lu ; fichier abîmé ou absent : aucune ligne (on repart de zéro plutôt que de bloquer un film). */
 export function lireCoutsTexte(texte: string | null): Couts {
   if (texte === null) return { postes: [] };
@@ -64,13 +73,13 @@ export function cumul(c: Couts, poste: Poste): number {
 
 // Tolérance de 1e-9 : 3 × 0,08 + 0,01 doit valoir 0,25 malgré les flottants.
 export function peutDepenser(c: Couts, poste: Poste, cout: number): boolean {
-  const plafond = PLAFONDS[poste];
+  const plafond = plafondDuPoste(poste);
   return !plafond || cumul(c, poste) + cout <= plafond.max + 1e-9;
 }
 
 export function verifierPlafond(c: Couts, poste: Poste, cout: number): void {
   if (peutDepenser(c, poste, cout)) return;
-  const p = PLAFONDS[poste]!;
+  const p = plafondDuPoste(poste)!;
   throw new Error(
     `plafond de ${p.max} ${p.devise} par film atteint pour « ${poste} » (déjà ${cumul(c, poste).toFixed(2)}, appel de ${cout.toFixed(2)})`,
   );

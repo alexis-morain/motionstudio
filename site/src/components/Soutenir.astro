@@ -1,0 +1,27 @@
+---
+// Page de soutien, dans les deux langues : quatre liens simples, aucun widget, rien de chargé depuis un autre serveur.
+import type { Textes } from "../i18n/fr";
+import { DONS } from "../i18n/liens";
+interface Props { t: Textes }
+const { t } = Astro.props;
+const s = t.soutenir;
+---
+<header class="barre"><a class="marque" href={t.base}>MotionStudio</a></header>
+<main id="contenu" class="texte-long">
+  <h1>{s.h1}</h1>
+  {s.intro.map((x) => <p>{x}</p>)}
+  <ul class="dons" aria-label={s.dons}>
+    {DONS.map((d) => <li><a class="bouton" href={d.lien} target="_blank" rel="noopener">{d.nom}</a></li>)}
+  </ul>
+  <p class="maj">{s.donsAide}</p>
+  <section>
+    <h2>{s.argentTitre}</h2>
+    <ul>{s.argent.map((x) => <li>{x}</li>)}</ul>
+  </section>
+  <section>
+    <h2>{s.aiderTitre}</h2>
+    <ul>{s.aider.map((x) => <li>{x.href ? <a href={x.href} target="_blank" rel="noopener">{x.texte}</a> : x.texte}</li>)}</ul>
+  </section>
+  <p class="retour"><a href={t.base}>{s.retour}</a></p>
+  <p class="maj">{s.legal}</p>
+</main>

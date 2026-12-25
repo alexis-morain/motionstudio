@@ -1,6 +1,6 @@
 // Bloc « Claude Code » des réglages et du premier lancement : absent (Installer), à connecter (abonnement ou Console), prêt.
 // La page ne reçoit que l'état ; la connexion se passe dans le navigateur, sur la page d'Anthropic.
-const messageDe = (e) => String(e?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+const messageDe = (e) => t(String(e?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
 
 window.blocClaudeCode = function blocClaudeCode(racine, surEtat) {
   racine.innerHTML = `
@@ -15,20 +15,21 @@ window.blocClaudeCode = function blocClaudeCode(racine, surEtat) {
     </div>
     <p class="message erreur" id="claude-erreur"></p>
     <p class="second">Claude Code est édité par Anthropic et suit <a href="https://code.claude.com/docs/en/legal-and-compliance" target="_blank" rel="noopener">ses conditions</a>. MotionStudio le lance tel quel : il ne voit ni ne garde tes identifiants.</p>`;
+  window.traduirePage(racine);
   const $ = (id) => racine.querySelector(`#claude-${id}`);
   const boutons = (...vus) => { for (const b of ["installer", "abonnement", "console", "annuler"]) $(b).classList.toggle("cache", !vus.includes(b)); };
 
   function montrer(e) {
     $("barre").classList.add("cache");
     if (e.etat === "absent") {
-      $("etat").textContent = "Claude Code n'est pas sur cet ordinateur. MotionStudio peut l'installer pour toi : environ 170 Mo à télécharger, 340 Mo sur le disque.";
+      $("etat").textContent = t("Claude Code n'est pas sur cet ordinateur. MotionStudio peut l'installer pour toi : environ 170 Mo à télécharger, 340 Mo sur le disque.");
       boutons("installer");
     } else if (e.etat === "a-connecter") {
-      $("etat").textContent = "Claude Code est installé. Il reste à te connecter, dans ton navigateur, sur la page d'Anthropic.";
+      $("etat").textContent = t("Claude Code est installé. Il reste à te connecter, dans ton navigateur, sur la page d'Anthropic.");
       boutons("abonnement", "console");
     } else {
-      $("etat").textContent = e.illisible ? "Claude Code est installé. Son état de connexion n'a pas pu être lu : il sera essayé au premier film."
-        : `Claude Code est prêt : connecté${e.abonnement ? `, abonnement ${e.abonnement}` : ""}.`;
+      $("etat").textContent = e.illisible ? t("Claude Code est installé. Son état de connexion n'a pas pu être lu : il sera essayé au premier film.")
+        : (e.abonnement ? t("Claude Code est prêt : connecté, abonnement {a}.", { a: e.abonnement }) : t("Claude Code est prêt : connecté."));
       boutons();
     }
     surEtat?.(e);
@@ -41,9 +42,9 @@ window.blocClaudeCode = function blocClaudeCode(racine, surEtat) {
       $("erreur").textContent = messageDe(e);
     }
   }
-  $("installer").addEventListener("click", () => agir(() => { boutons(); $("etat").textContent = "Téléchargement de Claude Code…"; }, () => window.msApp.installerClaudeCode()));
+  $("installer").addEventListener("click", () => agir(() => { boutons(); $("etat").textContent = t("Téléchargement de Claude Code…"); }, () => window.msApp.installerClaudeCode()));
   for (const methode of ["abonnement", "console"]) {
-    $(methode).addEventListener("click", () => agir(() => { boutons("annuler"); $("etat").textContent = "Ton navigateur s'ouvre : termine la connexion sur la page d'Anthropic, puis reviens ici."; },
+    $(methode).addEventListener("click", () => agir(() => { boutons("annuler"); $("etat").textContent = t("Ton navigateur s'ouvre : termine la connexion sur la page d'Anthropic, puis reviens ici."); },
       () => window.msApp.connecterClaudeCode(methode)));
   }
   $("annuler").addEventListener("click", () => window.msApp.annulerClaudeCode());
@@ -51,7 +52,7 @@ window.blocClaudeCode = function blocClaudeCode(racine, surEtat) {
     if (quoi !== "claude") return;
     $("barre").classList.remove("cache");
     $("avance").style.width = `${Math.round(part * 100)}%`;
-    $("etat").textContent = part >= 0.97 ? "Vérification et installation…" : `Claude Code : ${Math.round(part * 100)} % téléchargés`;
+    $("etat").textContent = part >= 0.97 ? t("Vérification et installation…") : t("Claude Code : {n} % téléchargés", { n: Math.round(part * 100) });
   });
   return { montrer };
 };

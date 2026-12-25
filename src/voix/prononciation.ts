@@ -4,10 +4,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RACINE } from "../chemins";
-import { lireLexique, type Lexique } from "./prononciation-pure";
+import "../preferences"; // prononciations de l'utilisateur
+import { avecPrononciations, lireLexique, type Lexique } from "./prononciation-pure";
 
 export * from "./prononciation-pure";
 export const FICHIER_LEXIQUE = join(RACINE, "src/voix/prononciation.txt");
 
-export const lexiqueParDefaut = (fichier = FICHIER_LEXIQUE): Lexique => (existsSync(fichier) ? lireLexique(readFileSync(fichier, "utf8")) : []);
+export const lexiqueFourni = (fichier = FICHIER_LEXIQUE): Lexique => (existsSync(fichier) ? lireLexique(readFileSync(fichier, "utf8")) : []);
 
+/** Lexique appliqué aux voix : celui de l'utilisateur (Réglages › Voix), puis celui fourni. */
+export const lexiqueParDefaut = (fichier = FICHIER_LEXIQUE): Lexique => avecPrononciations(lexiqueFourni(fichier));

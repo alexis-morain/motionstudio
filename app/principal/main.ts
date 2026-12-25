@@ -25,6 +25,13 @@ import { testerChatgpt } from "../../src/claude/chatgpt";
 import { testerFournisseur } from "../../src/claude/fournisseur-commun";
 import { CATALOGUE, fournisseurDe, variablesCle } from "../../src/claude/fournisseurs";
 import { enregistrerEcranApp } from "./ecran";
+import { creerRelance } from "./relance";
+import { lirePreferences } from "../../src/preferences-commun";
+import { dossierDesFilms, FICHIER_DOSSIER_FILMS } from "../../src/chemins-app";
+import { langueDuSysteme } from "../../src/i18n/langue";
+import type { PanneauReglagesApp } from "../../src/libre";
+import { changerDossierFilms, etatFilms, lireCleElevenLabs, nombreDeFilms, testerElevenLabs } from "./reglages-voix";
+import { texteApp } from "./textes";
 import { envClaude, envService, lireReglages, lireSecretChiffre, MESSAGE_CLE_ILLISIBLE, messageConnexionRefusee, type Reglages } from "./reglages";
 import { cheminDeConnexion, commandeCheminDeConnexion } from "./systeme";
 
@@ -54,6 +61,7 @@ let fenetrePremier: BrowserWindow | null = null;
 let moteur: ChildProcess | null = null;
 // Port du studio gardé d'un redémarrage du moteur à l'autre : la sécurité de la fenêtre est liée à son origine.
 let portStudio = 0;
+let travauxEnCours = 0;
 let pont: { url: string; jeton: string } | null = null;
 let chemin = process.env.PATH ?? "";
 
@@ -61,14 +69,14 @@ let chemin = process.env.PATH ?? "";
 
 const FICHIER_REGLAGES = join(DONNEES, "reglages.json");
 // Secrets chiffrés : « cle » (Anthropic, fichier historique), « session » (service), « cle-<fournisseur> », une clé par fournisseur.
-type NomSecret = "cle" | "session" | `cle-${string}`;
+type NomSecret = "cle" | "session" | "elevenlabs" | `cle-${string}`;
 const fichierSecret = (nom: NomSecret) => join(DONNEES, `${nom}.chiffre`);
 const nomCleFournisseur = (id: string): NomSecret => (id === "anthropic" ? "cle" : `cle-${id}`);
 // Claude Code, celui de la machine (PATH de l'utilisateur) ou celui que l'app a téléchargé : le mode par défaut en dépend.
 const claudeCode = claudeCodeApp({
   env: () => ({ ...process.env, PATH: chemin, MS_TRAVAIL: lancement().travail }), racine: () => lancement().env.MS_RACINE,
   installer: () => executerMoteur(["installer", "claude"], relayerProgres),
-  change: async () => { if (!enDemarrage) await relancerStudio(); },
+  change: async () => { if (!enDemarrage) await relance.demander(); },
 });
 const lireReglagesApp = (): Reglages => lireReglages(existsSync(FICHIER_REGLAGES) ? JSON.parse(readFileSync(FICHIER_REGLAGES, "utf8")) : null, { claudeCode: claudeCode.present() });
 function etatSecret(nom: NomSecret) {
@@ -99,6 +107,29 @@ async function secretsClaude() {
   return { cle: lireSecret("cle"), cles, session: lireSecret("session"), chatgptConnecte: await chatgptConnecteApp() };
 }
 
+// Langue des fenêtres natives et des menus : celle choisie dans le studio (preferences.json), sinon celle du système.
+function langueApp(): "fr" | "en" {
+  try {
+    const choisie = lirePreferences(JSON.parse(readFileSync(join(DONNEES, "preferences.json"), "utf8"))).langue;
+    if (choisie) return choisie;
+  } catch { /* pas encore de préférences */ }
+  return langueDuSysteme(app.getPreferredSystemLanguages());
+}
+const T = (texte: string) => texteApp(texte, langueApp());
+const dossierFilmsChoisi = () => { const f = join(DONNEES, FICHIER_DOSSIER_FILMS); return existsSync(f) ? readFileSync(f, "utf8").trim() : null; };
+
+// Même port d'un lancement à l'autre : ce que le studio garde dans la fenêtre (langue, tuto déjà vu) est lié à son adresse.
+const FICHIER_PORT = join(DONNEES, "port.txt");
+async function portHabituel(): Promise<number> {
+  const p = existsSync(FICHIER_PORT) ? Number(readFileSync(FICHIER_PORT, "utf8")) : 0;
+  if (!Number.isInteger(p) || p < 1024 || p > 65535) return 0;
+  return new Promise((r) => {
+    const essai = createServer();
+    essai.once("error", () => r(0)); // pris par un autre programme : le système en choisit un
+    essai.listen(p, "127.0.0.1", () => essai.close(() => r(p)));
+  });
+}
+
 // ---------- moteur ----------
 
 function lancement(): LancementMoteur {
@@ -115,7 +146,7 @@ const argsRuntime = (l: LancementMoteur) => (l.script.endsWith(".js") ? ["--no-i
 let secretsMoteur: Awaited<ReturnType<typeof secretsClaude>> = { cles: {} };
 function envProcessus(l: LancementMoteur): NodeJS.ProcessEnv {
   const chrome = existsSync(join(DONNEES, "chrome.txt")) ? readFileSync(join(DONNEES, "chrome.txt"), "utf8").trim() : "";
-  return { ...process.env, PATH: chemin, ...l.env, ...envService(lireReglagesApp(), { session: lireSecret("session") }), ...envClaude(lireReglagesApp(), { ...secretsMoteur, session: lireSecret("session") }), ...(etatSecret("cle").illisible ? { MS_CLE_ILLISIBLE: "1" } : {}), ...(chrome && !process.env.MS_CHROME ? { MS_CHROME: chrome, MS_CHROME_AUTO: "1" } : {}) };
+  return { ...process.env, PATH: chemin, ...l.env, ...envService(lireReglagesApp(), { session: lireSecret("session") }), ...envClaude(lireReglagesApp(), { ...secretsMoteur, session: lireSecret("session") }), ...(lireSecret("elevenlabs") ? { MS_CLE_ELEVENLABS: lireSecret("elevenlabs")! } : {}), ...(etatSecret("cle").illisible ? { MS_CLE_ILLISIBLE: "1" } : {}), ...(chrome && !process.env.MS_CHROME ? { MS_CHROME: chrome, MS_CHROME_AUTO: "1" } : {}) };
 }
 
 // Commande du moteur à part (installations) : lignes de progression relayées.
@@ -152,11 +183,12 @@ async function demarrerMoteur(): Promise<string> {
       for (const ligne of lignes) {
         journal(`[moteur] ${ligne}`);
         const lu = lireLigneMoteur(ligne.trim());
-        if (lu.studio) { portStudio = Number(new URL(lu.studio).port); resoudre(lu.studio); }
+        if (lu.travaux !== undefined && moteur === p) { travauxEnCours = lu.travaux; relance.travaux(lu.travaux); }
+        if (lu.studio) { portStudio = Number(new URL(lu.studio).port); writeFileSync(FICHIER_PORT, String(portStudio)); resoudre(lu.studio); }
       }
     });
     p.stderr!.on("data", (d: Buffer) => journal(`[moteur] ${d.toString().trim()}`));
-    p.on("exit", (code) => { if (moteur === p) moteur = null; rejeter(new Error(`le moteur s'est arrêté (code ${code}) : voir ${join(JOURNAUX, "app.log")}`)); });
+    p.on("exit", (code) => { if (moteur === p) { moteur = null; travauxEnCours = 0; relance.travaux(0); } rejeter(new Error(`le moteur s'est arrêté (code ${code}) : voir ${join(JOURNAUX, "app.log")}`)); });
   });
 }
 
@@ -211,7 +243,7 @@ function demarrerPont(): Promise<{ url: string; jeton: string }> {
     // arrive à la fin de l'enregistrement : le moteur attend, puis convertit la vidéo et lit le journal des clics.
     if (req.url === "/ecran") {
       if (process.platform !== "win32") { res.writeHead(501).end(); return; }
-      const e = await requeteEcran(demande(), jeton, join(DONNEES, "films"));
+      const e = await requeteEcran(demande(), jeton, dossierDesFilms({}, DONNEES));
       if ("erreur" in e) { res.writeHead(e.erreur).end(); return; }
       try {
         journal(`enregistrement de l'écran : ${e.secondes} s`);
@@ -269,13 +301,13 @@ function sessionDesPages() {
   return s;
 }
 
-function fenetreDePage(page: string, o: { largeur: number; hauteur: number; titre: string }) {
+function fenetreDePage(page: string, o: { largeur: number; hauteur: number; titre: string; ancre?: string }) {
   const w = new BrowserWindow({ width: o.largeur, height: o.hauteur, title: o.titre, show: false, backgroundColor: "#ffffff", resizable: true,
     webPreferences: { ...PREFERENCES_FENETRE, preload: PRELOAD, session: sessionDesPages() } });
   w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
   w.webContents.on("will-navigate", (e) => e.preventDefault());
   w.once("ready-to-show", () => w.show());
-  w.loadFile(join(PAGES, page));
+  w.loadFile(join(PAGES, page), { query: { langue: langueApp() }, ...(o.ancre ? { hash: o.ancre } : {}) });
   return w;
 }
 
@@ -292,13 +324,24 @@ async function ouvrirStudio() {
     fenetre.once("ready-to-show", () => fenetre?.show());
     fenetre.on("closed", () => { fenetre = null; });
   }
+  // Moteur relancé à la même adresse : recharger la page garde le film ouvert (loadURL ramènerait à l'accueil).
+  const contenu = fenetre.webContents;
+  if (contenu.getURL().startsWith(`${origine}/`)) {
+    await new Promise<void>((r) => { contenu.once("did-stop-loading", () => r()); contenu.reload(); });
+    return;
+  }
   await fenetre.loadURL(adresse);
 }
 
-async function relancerStudio() {
-  await arreterMoteur();
-  await ouvrirStudio();
-}
+// Un réglage ne coupe jamais un travail en cours : la relance attend sa fin, la page des réglages le dit.
+const relance = creerRelance({
+  relancer: async () => { await arreterMoteur(); await ouvrirStudio(); },
+  surAttente: (enAttente) => {
+    journal(enAttente ? "réglage enregistré, relance du moteur à la fin du travail en cours" : "moteur relancé après le travail en cours");
+    if (fenetreReglages && !fenetreReglages.isDestroyed()) fenetreReglages.webContents.send("relance", enAttente);
+  },
+  surErreur: (e) => journal(`relance du moteur impossible : ${(e as Error)?.message ?? e}`),
+});
 
 async function premierLancement(): Promise<void> {
   if (existsSync(join(DONNEES, "chrome.txt"))) return;
@@ -329,9 +372,9 @@ async function premierLancement(): Promise<void> {
   fenetrePremier = null;
 }
 
-function ouvrirReglages() {
-  if (fenetreReglages && !fenetreReglages.isDestroyed()) { fenetreReglages.focus(); return; }
-  fenetreReglages = fenetreDePage("reglages.html", { largeur: 720, hauteur: 760, titre: "Réglages de MotionStudio" });
+function ouvrirReglages(panneau?: PanneauReglagesApp) {
+  if (fenetreReglages && !fenetreReglages.isDestroyed()) { fenetreReglages.focus(); if (panneau) fenetreReglages.webContents.send("panneau", panneau); return; }
+  fenetreReglages = fenetreDePage("reglages.html", { largeur: 720, hauteur: 760, titre: T("Réglages de MotionStudio"), ancre: panneau });
   fenetreReglages.on("closed", () => { fenetreReglages = null; });
 }
 
@@ -351,13 +394,15 @@ function brancherReglages() {
       reglages: lireReglagesApp(), cle: !!lireSecret("cle"), session: !!lireSecret("session"), chiffrement: safeStorage.isEncryptionAvailable(),
       cleIllisible: etatSecret("cle").illisible ? MESSAGE_CLE_ILLISIBLE : null, sessionIllisible: !!etatSecret("session").illisible,
       mcp: `claude mcp add --scope user motionstudio -- "${l.runtime}" ${l.env.MS_MCP.endsWith(".js") ? "--no-install " : ""}"${l.env.MS_MCP}"`,
-      claudeCode: await claudeCode.etat(),
+      elevenlabs: { cle: !!lireSecret("elevenlabs"), illisible: !!etatSecret("elevenlabs").illisible },
+      films: etatFilms(DONNEES, dossierFilmsChoisi()),
+      claudeCode: await claudeCode.etat(), relanceEnAttente: relance.enAttente(),
       whisper: existsSync(join(l.env.MS_MODELES, "ggml-small.bin")), version: app.getVersion(),
     };
   }));
   ipcMain.handle("reglages:enregistrer", garde(async (r: unknown) => {
     writeFileSync(FICHIER_REGLAGES, JSON.stringify(lireReglages(r, { claudeCode: claudeCode.present() }), null, 2));
-    await relancerStudio();
+    await relance.demander();
     return lireReglagesApp();
   }));
   // Une clé par fournisseur du catalogue (hors local), chiffrée à part ; Anthropic garde son fichier d'avant.
@@ -368,9 +413,39 @@ function brancherReglages() {
     if (v !== null && (v.length < 8 || v.length > 400 || /\s/.test(v))) throw new Error("clé invalide : une seule ligne, sans espace");
     if (v !== null && f.id === "anthropic" && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(v)) throw new Error("clé Anthropic attendue (sk-ant-…)");
     ecrireSecret(nomCleFournisseur(f.id), v);
-    await relancerStudio();
+    await relance.demander();
     return !!lireSecret(nomCleFournisseur(f.id));
   }));
+  // Voix ElevenLabs : la clé du compte de l'utilisateur, chiffrée, passée au seul moteur local.
+  ipcMain.handle("reglages:elevenlabs", garde(async (cle: unknown) => {
+    ecrireSecret("elevenlabs", lireCleElevenLabs(cle));
+    await relance.demander();
+    return !!lireSecret("elevenlabs");
+  }));
+  ipcMain.handle("reglages:elevenlabs-tester", garde(() => testerElevenLabs(lireSecret("elevenlabs"))));
+  // Dossier des films : choisi dans la boîte du système, donc jamais un chemin envoyé par une page.
+  const changerFilms = async (nouveau: string | null) => {
+    if (travauxEnCours > 0) throw new Error("un travail est en cours : change de dossier quand il est fini");
+    const n = nombreDeFilms(dossierDesFilms({}, DONNEES));
+    let copier = false;
+    if (n > 0 && nouveau !== dossierFilmsChoisi()) {
+      const o = { type: "question" as const, message: T("Copier aussi tes films dans ce dossier ?"), detail: T("Les originaux restent où ils sont. Sans copie, tes films actuels n'apparaissent plus dans le studio tant que tu n'es pas revenu à l'ancien dossier."),
+        buttons: [T("Copier mes films"), T("Changer sans copier"), T("Annuler")], defaultId: 0, cancelId: 2 };
+      const { response } = fenetreReglages ? await dialog.showMessageBox(fenetreReglages, o) : await dialog.showMessageBox(o);
+      if (response === 2) return false;
+      copier = response === 0;
+    }
+    await changerDossierFilms(DONNEES, nouveau, copier);
+    await relance.demander();
+    return true;
+  };
+  ipcMain.handle("reglages:films-choisir", garde(async () => {
+    const o = { properties: ["openDirectory" as const, "createDirectory" as const], defaultPath: dossierDesFilms({}, DONNEES) };
+    const r = fenetreReglages ? await dialog.showOpenDialog(fenetreReglages, o) : await dialog.showOpenDialog(o);
+    return r.canceled || !r.filePaths[0] ? false : changerFilms(r.filePaths[0]);
+  }));
+  ipcMain.handle("reglages:films-defaut", garde(() => changerFilms(null)));
+  ipcMain.handle("reglages:films-ouvrir", garde(() => { const d = dossierDesFilms({}, DONNEES); mkdirSync(d, { recursive: true }); return shell.openPath(d); }));
   // « Tester la connexion » : un appel minuscule du processus principal, avec la clé enregistrée (la page ne la voit pas).
   ipcMain.handle("reglages:tester", garde(async (c: unknown) => {
     const o = (c ?? {}) as { mode?: string; id?: string; url?: string; standard?: string; fort?: string };
@@ -387,13 +462,13 @@ function brancherReglages() {
   // Abonnement ChatGPT : navigateur du système (jamais une fenêtre de l'app), jetons chiffrés ici.
   ipcMain.handle("chatgpt:connecter", garde(async (nouveau: unknown) => {
     const r = await connecterChatgpt({ stockage: stockageChatgpt, nouveau: nouveau === true, ouvrir: (url) => shell.openExternal(url) });
-    await relancerStudio();
+    await relance.demander();
     return { email: r.compte.email ?? "", premiere: r.premiere, lien: LIEN_USAGE };
   }));
   ipcMain.handle("chatgpt:accueil-vu", garde(async () => { await accueilVu(stockageChatgpt); return true; }));
   ipcMain.handle("chatgpt:deconnecter", garde(async () => {
     const r = await deconnecterChatgpt({ stockage: stockageChatgpt });
-    await relancerStudio();
+    await relance.demander();
     return r;
   }));
   ipcMain.handle("chatgpt:modeles", garde(async () => modelesChatgpt(await jetonChatgpt(stockageChatgpt))));
@@ -417,10 +492,10 @@ function brancherReglages() {
     if (!r.ok) throw new Error(`lien expiré ou déjà utilisé (${r.status})`);
     const { session: s, email } = await r.json() as { session: string; email: string };
     ecrireSecret("session", s);
-    await relancerStudio();
+    await relance.demander();
     return { email };
   }));
-  ipcMain.handle("reglages:deconnexion", garde(async () => { ecrireSecret("session", null); await relancerStudio(); return true; }));
+  ipcMain.handle("reglages:deconnexion", garde(async () => { ecrireSecret("session", null); await relance.demander(); return true; }));
   ipcMain.handle("reglages:whisper", garde(async () => {
     const code = await executerMoteur(["installer", "whisper"], relayerProgres);
     if (code !== 0) throw new Error("téléchargement du modèle impossible : voir le journal de l'app");
@@ -433,16 +508,16 @@ function menu() {
   const mac = process.platform === "darwin";
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ label: "MotionStudio", submenu: [
-      { role: "about" as const, label: "À propos de MotionStudio" }, { type: "separator" as const },
-      { id: "reglages", label: "Réglages…", accelerator: "Cmd+,", click: ouvrirReglages }, { type: "separator" as const },
-      { role: "hide" as const, label: "Masquer MotionStudio" }, { role: "hideOthers" as const, label: "Masquer les autres" }, { type: "separator" as const },
-      { role: "quit" as const, label: "Quitter MotionStudio" },
-    ] }] : [{ label: "Fichier", submenu: [{ id: "reglages", label: "Réglages…", accelerator: "Ctrl+,", click: ouvrirReglages }, { role: "quit" as const, label: "Quitter" }] }]),
-    { label: "Édition", submenu: [{ role: "undo" as const, label: "Annuler" }, { role: "redo" as const, label: "Rétablir" }, { type: "separator" as const },
-      { role: "cut" as const, label: "Couper" }, { role: "copy" as const, label: "Copier" }, { role: "paste" as const, label: "Coller" }, { role: "selectAll" as const, label: "Tout sélectionner" }] },
-    { label: "Présentation", submenu: [{ role: "reload" as const, label: "Recharger" }, { role: "togglefullscreen" as const, label: "Plein écran" },
-      ...(!app.isPackaged || process.env.MS_OUTILS === "1" ? [{ role: "toggleDevTools" as const, label: "Outils de développement" }] : [])] },
-    { role: "windowMenu" as const, label: "Fenêtre" },
+      { role: "about" as const, label: T("À propos de MotionStudio") }, { type: "separator" as const },
+      { id: "reglages", label: T("Réglages…"), accelerator: "Cmd+,", click: () => ouvrirReglages() }, { type: "separator" as const },
+      { role: "hide" as const, label: T("Masquer MotionStudio") }, { role: "hideOthers" as const, label: T("Masquer les autres") }, { type: "separator" as const },
+      { role: "quit" as const, label: T("Quitter MotionStudio") },
+    ] }] : [{ label: T("Fichier"), submenu: [{ id: "reglages", label: T("Réglages…"), accelerator: "Ctrl+,", click: () => ouvrirReglages() }, { role: "quit" as const, label: T("Quitter") }] }]),
+    { label: T("Édition"), submenu: [{ role: "undo" as const, label: langueApp() === "en" ? "Undo" : "Annuler" }, { role: "redo" as const, label: T("Rétablir") }, { type: "separator" as const },
+      { role: "cut" as const, label: T("Couper") }, { role: "copy" as const, label: T("Copier") }, { role: "paste" as const, label: T("Coller") }, { role: "selectAll" as const, label: T("Tout sélectionner") }] },
+    { label: T("Présentation"), submenu: [{ role: "reload" as const, label: T("Recharger") }, { role: "togglefullscreen" as const, label: T("Plein écran") },
+      ...(!app.isPackaged || process.env.MS_OUTILS === "1" ? [{ role: "toggleDevTools" as const, label: T("Outils de développement") }] : [])] },
+    { role: "windowMenu" as const, label: T("Fenêtre") },
   ]));
 }
 
@@ -450,12 +525,12 @@ app.on("second-instance", () => { if (fenetre) { if (fenetre.isMinimized()) fene
 // Entre la fenêtre du premier lancement et celle du studio, aucune fenêtre n'est ouverte : l'app ne se ferme pas là.
 let enDemarrage = true;
 app.on("window-all-closed", () => { if (!enDemarrage) app.quit(); });
-app.on("before-quit", () => { claudeCode.annuler(); void arreterMoteur(); });
+app.on("before-quit", () => { relance.abandonner(); claudeCode.annuler(); void arreterMoteur(); });
 app.on("activate", () => { if (!fenetre && app.isReady()) ouvrirStudio().catch(erreurFatale); });
 
 function erreurFatale(e: unknown) {
   journal(`erreur : ${(e as Error)?.stack ?? e}`);
-  dialog.showErrorBox("MotionStudio ne démarre pas", `${(e as Error)?.message ?? e}\n\nJournal : ${join(JOURNAUX, "app.log")}`);
+  dialog.showErrorBox(T("MotionStudio ne démarre pas"), `${(e as Error)?.message ?? e}\n\n${T("Journal")} : ${join(JOURNAUX, "app.log")}`);
   app.quit();
 }
 
@@ -467,6 +542,7 @@ app.whenReady().then(async () => {
     const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 5000 });
     chemin = cheminDeConnexion(r.stdout ?? "", process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin");
   }
+  portStudio = await portHabituel();
   menu();
   brancherReglages();
   pont = await demarrerPont();

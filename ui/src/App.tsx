@@ -13,6 +13,8 @@ import { Studio } from "./Studio";
 import { useLangue } from "./i18n";
 import { Aide } from "./pages/Aide";
 import { Visite } from "./Visite";
+import { Tuto } from "./Tuto";
+import { Credits } from "./pages/Credits";
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -48,7 +50,7 @@ function Routes() {
   const [page, sous] = chemin.split("/");
   const params = new URLSearchParams(requete);
   // Guide du premier film (prise en main) : monté sur toutes les pages, il se montre là où son étape se joue.
-  const dans = (x: ReactNode) => <><Coque route={chemin}>{x}</Coque><Visite page={page} /></>;
+  const dans = (x: ReactNode) => <><Coque route={chemin}><Tuto />{x}</Coque><Visite page={page} /></>;
   if (page === "exemples") return dans(<Exemples />);
   if (page === "nouveau") return dans(<Nouveau cree={(n) => { rafraichir(); location.hash = `#/${n}`; }} depart={params} />);
   if (page === "films") return dans(<Films films={films} rafraichir={rafraichir} />);
@@ -57,6 +59,7 @@ function Routes() {
   if (page === "medias") return dans(<Medias />);
   if (page === "reglages") return dans(<Reglages section={sous} />);
   if (page === "aide") return dans(<Aide />);
+  if (page === "credits") return dans(<Credits />);
   if (page) return <><Studio key={page} nom={page} musiques={musiques} rafraichirListe={rafraichir} /><Visite page={page} /></>;
   return dans(<Accueil films={films} rafraichir={rafraichir} lanceur charge={charge} />);
 }

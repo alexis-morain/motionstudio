@@ -1,0 +1,21 @@
+---
+import "../styles/global.css";
+import Soutenir from "../components/Soutenir.astro";
+import fr from "../i18n/fr";
+---
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{fr.soutenir.titre}</title>
+  <meta name="description" content={fr.soutenir.description}>
+  <link rel="canonical" href="https://motionstudio.morain.fr/soutenir/">
+  <link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/support/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/polices/big-shoulders-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body class="page-404 page-texte">
+  <Soutenir t={fr} />
+</body>
+</html>

@@ -11,7 +11,7 @@
 // Branchement (lot 0.3) : `avantPret(app)` avant `app.whenReady()`, puis `brancherSecurite(fenetre.webContents,
 // session.defaultSession, origine, shell)` à la création de la fenêtre, avec `webPreferences: PREFERENCES_FENETRE`.
 
-import { LIEN_REGLAGES_APP } from "../src/libre";
+import { LIEN_REGLAGES_APP, lienReglagesApp, PANNEAUX_REGLAGES_APP, type PanneauReglagesApp } from "../src/libre";
 
 export const PREFERENCES_FENETRE = {
   contextIsolation: true,
@@ -87,7 +87,7 @@ type Shell = { openExternal: (url: string) => unknown };
 
 export { LIEN_REGLAGES_APP };
 
-export function brancherSecurite(wc: WebContents, session: Session, origine: string, shell: Shell, refus: (quoi: string) => void = () => undefined, ouvrirReglages: () => void = () => undefined) {
+export function brancherSecurite(wc: WebContents, session: Session, origine: string, shell: Shell, refus: (quoi: string) => void = () => undefined, ouvrirReglages: (panneau?: PanneauReglagesApp) => void = () => undefined) {
   session.webRequest.onBeforeRequest((d, rappel) => {
     const ok = requeteAutorisee(d.url, origine);
     if (!ok) refus(`requête refusée : ${d.url}`);
@@ -107,6 +107,8 @@ export function brancherSecurite(wc: WebContents, session: Session, origine: str
   wc.setWindowOpenHandler((d) => {
     const principal = !d.referrer?.url || new URL(d.referrer.url).pathname !== "/bac-a-sable/";
     if (principal && d.url === LIEN_REGLAGES_APP) { ouvrirReglages(); return { action: "deny" }; }
+    const panneau = principal ? PANNEAUX_REGLAGES_APP.find((p) => d.url === lienReglagesApp(p)) : undefined;
+    if (panneau) { ouvrirReglages(panneau); return { action: "deny" }; }
     const lien = lienExterne(d.url, principal);
     if (lien) shell.openExternal(lien);
     return { action: "deny" };

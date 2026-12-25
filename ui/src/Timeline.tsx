@@ -15,6 +15,8 @@ import { useImageLecteur } from "./lecteur";
 import { avecJeton } from "./api";
 
 const sec = secondes;
+/** Gouttière des noms de pistes, à gauche : rien n'y est posé, les noms ne recouvrent plus le début du film. */
+const GOUTTIERE = 92;
 
 function Onde({ nom, fichier, largeur, hauteur }: { nom: string; fichier: string; largeur: number; hauteur: number }) {
   const [c, setC] = useState<number[]>([]);
@@ -44,7 +46,7 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
   const [tete, setTete] = useState(0);
   const places = useMemo(() => placerScenes(f), [f]);
   const total = places.at(-1)?.fin ?? 1;
-  const pps = Math.max(18, (largeurZone - 64) / total);
+  const pps = Math.max(18, (largeurZone - GOUTTIERE - 24) / total);
   // Un bloc s'arrête où la scène suivante commence (le chevauchement de la transition se lit sur la piste
   // des transitions) : aucun bloc n'en cache un autre.
   const largeurBloc = (i: number) => ((i < places.length - 1 ? places[i + 1].debut : places[i].fin) - places[i].debut) * pps - 4;
@@ -82,14 +84,14 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     lecteur.current?.seekTo(Math.max(0, Math.round(((e.clientX - r.left) / pps) * FPS)));
   };
-  const x = (t: number) => 16 + t * pps;
-  const largeur = Math.max(largeurZone, x(total) + 40);
+  const x = (t: number) => GOUTTIERE + t * pps;
+  const largeur = Math.max(largeurZone, x(total) + 16);
   const pas = pps > 60 ? 1 : pps > 25 ? 2 : 5;
 
   return (
     <div ref={zone} className="timeline" aria-label={t.aria}>
       <div className="timeline-contenu" style={{ width: largeur }}>
-        <div className="piste regle" onClick={chercher} style={{ marginLeft: 16, width: total * pps }} title={t.regle}>
+        <div className="piste regle" onClick={chercher} style={{ marginLeft: GOUTTIERE, width: total * pps }} title={t.regle}>
           {Array.from({ length: Math.floor(total / pas) + 1 }, (_, k) => <span key={k} style={{ left: k * pas * pps }}>{k * pas} s</span>)}
         </div>
         <div className="piste scenes" role="list">
@@ -109,6 +111,7 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
                 }} />
             </div>
           ))}
+          <span className="nom-piste" aria-hidden="true">{t.scenes}</span>
         </div>
         <div className="piste fine" aria-label={t.transitions}>
           <span className="nom-piste">{t.transitions}</span>

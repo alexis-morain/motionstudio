@@ -14,7 +14,7 @@ import { EnregistrerWeb } from "./EnregistrerWeb";
 import { useImageLecteur } from "./lecteur";
 import { Champ, ChampsScene, nomsScenes, resumeScene, sceneParDefaut, typesDisponibles } from "./Editeur";
 import { credit, dateCourte, langue, ligneJournal, message as traduire, montant, secondes, travail, tx } from "./i18n";
-import { IconeBas, IconeCamera, IconeCopie, IconeCorbeille, IconeEcran, IconeEnvoi, IconeExport, IconeGlobe, IconeHaut, IconePlume, IconePlus, IconeRetour } from "./icones";
+import { IconeAnnuler, IconeBas, IconeCamera, IconeCopie, IconeCorbeille, IconeEcran, IconeEnvoi, IconeExport, IconeGlobe, IconeHaut, IconePlume, IconePlus, IconeRetablir, IconeRetour } from "./icones";
 import { Segmente } from "./Nouveau";
 import { useCapacites } from "./capacites";
 import { creditsGeneration, creditsMusique } from "../../src/fournisseurs/medias-commun";
@@ -23,6 +23,7 @@ import { DepensesFilm } from "./DepensesFilm";
 import { ta } from "./i18n/aide";
 import { ecartDuree } from "./visite-etapes";
 import { signalerEditeur } from "./Visite";
+import { annuler, historiqueVide, noter, raccourci, retablir, type Historique } from "./historique";
 
 type Onglet = "scene" | "style" | "audio" | "medias" | "export";
 const ONGLETS: Onglet[] = ["scene", "style", "audio", "medias", "export"];
@@ -97,7 +98,26 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   const codes = d?.codes;
   const apercu = useMemo(() => (valide && codes ? { ...valide, scenes: valide.scenes.map((s) => (s.type === "libre" && s.fichier && codes[s.fichier] ? { ...s, code: codes[s.fichier] } : s)) } : valide), [valide, codes]);
 
-  const maj = (f: Film) => { setBrouillon(f); setModifie(true); setMessage(null); };
+  // Annuler et rétablir (24/12). Un storyboard réécrit ailleurs (modèle d'IA, version reprise) vide l'historique : on
+  // n'annule pas par-dessus. Notre propre enregistrement le garde.
+  const [histo, setHisto] = useState<Historique<Film>>(historiqueVide);
+  const dateVue = useRef(0);
+  const enregistreIci = useRef(false);
+  useEffect(() => {
+    const date = d?.dateStoryboard ?? 0;
+    if (date === dateVue.current) return;
+    if (dateVue.current && !enregistreIci.current) setHisto(historiqueVide());
+    dateVue.current = date;
+    enregistreIci.current = false;
+  }, [d?.dateStoryboard]);
+  const revenir = (pas: typeof annuler) => {
+    const r = brouillon && pas(histo, brouillon);
+    if (!r) return;
+    setHisto(r.h); setBrouillon(r.etat); setModifie(true); setMessage(null);
+    setSelection((i) => Math.min(i, r.etat.scenes.length - 1));
+  };
+
+  const maj = (f: Film) => { if (brouillon) setHisto(noter(histo, brouillon, Date.now())); setBrouillon(f); setModifie(true); setMessage(null); };
   const agir = async (f: () => Promise<unknown>, ok?: string) => {
     setMessage(null);
     try { await f(); if (ok) setMessage({ ton: "ok", texte: ok }); charger(); } catch (e) { setMessage({ ton: "erreur", texte: traduire((e as Error).message) }); }
@@ -106,15 +126,26 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     if (!brouillon) return;
     await agir(async () => {
       const r = await api.enregistrer(nom, brouillon, d?.dateStoryboard);
+      enregistreIci.current = true;
       setBrouillon(r.film);
       setModifie(false);
       if (r.ajustements.length) setMessage({ ton: "ok", texte: `${t.commun.enregistreOk} ${r.ajustements.map(traduire).join(t.commun.joindre)}` });
     }, t.commun.enregistreOk);
   };
 
-  // Raccourci : Cmd+S enregistre.
+  // Raccourcis : Cmd+S enregistre, Cmd+Z et Maj+Cmd+Z annulent et rétablissent, Espace lit ou met en pause.
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); if (modifie && validation?.success) enregistrer(); } };
+    const f = (e: KeyboardEvent) => {
+      const cible = e.target as HTMLElement | null;
+      const quoi = e.defaultPrevented ? null : raccourci(e, cible);
+      // Le lecteur a déjà son Espace quand il a le focus.
+      if (!quoi || (quoi === "lecture" && (!lecteur.current || cible?.closest?.(".zone-apercu")))) return;
+      e.preventDefault();
+      if (quoi === "enregistrer" && modifie && validation?.success) enregistrer();
+      if (quoi === "annuler") revenir(annuler);
+      if (quoi === "retablir") revenir(retablir);
+      if (quoi === "lecture") lecteur.current?.toggle();
+    };
     addEventListener("keydown", f);
     return () => removeEventListener("keydown", f);
   });
@@ -169,6 +200,12 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
           {brouillon ? (
             <Segmente nom={t.commun.format} valeur={brouillon.format} maj={(format) => maj({ ...brouillon, format })}
               options={[{ v: "16:9", l: "16:9" }, { v: "4:5", l: "4:5" }, { v: "1:1", l: "1:1" }, { v: "9:16", l: "9:16" }]} />
+          ) : null}
+          {brouillon ? (
+            <span className="outils">
+              <button type="button" className="icone" title={`${t.studio.defaire} (Cmd+Z)`} aria-label={t.studio.defaire} disabled={!histo.passe.length} onClick={() => revenir(annuler)}><IconeAnnuler /></button>
+              <button type="button" className="icone" title={`${t.studio.refaire} (⇧+Cmd+Z)`} aria-label={t.studio.refaire} disabled={!histo.futur.length} onClick={() => revenir(retablir)}><IconeRetablir /></button>
+            </span>
           ) : null}
           {modifie ? <button type="button" disabled={!validation?.success} onClick={enregistrer} title="Cmd+S">{t.commun.enregistrer}</button> : <span className="etat-enregistre">{t.commun.enregistre}</span>}
           <button type="button" className="principal" data-visite="exporter" disabled={!brouillon} onClick={() => setOnglet("export")}><IconeExport /> {t.studio.exporter}</button>
@@ -288,8 +325,8 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
             <div className="bande-entete">
               <span className="rangee">
                 {t.studio.nbScenes(brouillon.scenes.length, valide ? `${sec(dureeFilmImages(valide) / FPS)} s` : "…")}
-                <EcartDuree d={d} f={valide} />
                 <AideBulle sujet={ta().contexte.timeline.sujet}>{ta().contexte.timeline.texte}</AideBulle>
+                <EcartDuree d={d} f={valide} />
               </span>
               <span className="rangee">
                 <label className="ajout-scene">
@@ -314,13 +351,14 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
 
 type Agir = (f: () => Promise<unknown>, ok?: string) => Promise<void>;
 
-// Images et plans générés (lot 5.4) : 3 candidats d'après la scène et la charte, plafond de 0,50 € par film.
+// Images et plans générés (lot 5.4) : 3 candidats d'après la scène et la charte, plafond par film réglable.
 function Generer({ d, s, position, agir, modifie }: { d: Detail; s: Extract<Scene, { type: "image" | "video" }>; position: number; agir: Agir; modifie: boolean }) {
   const type = s.type === "image" ? "image" : "plan";
   const candidats = d.generes[String(position - 1)];
   const actuel = s.type === "image" ? s.image : s.fichier;
   const prix = type === "image" ? 0.09 : 0.25;
-  const reste = 0.5 - d.coutImages;
+  const plafond = d.plafondImages; // réglable : Réglages › Coûts
+  const reste = (plafond ?? Infinity) - d.coutImages;
   const t = tx().generer;
   const image = type === "image";
   // Studio web : prix en unités du service, confirmé avant la génération ; le plafond par film reste
@@ -341,11 +379,11 @@ function Generer({ d, s, position, agir, modifie }: { d: Detail; s: Extract<Scen
         </div>
       ) : (
         <div className="rangee">
-          <button type="button" disabled={!!d.travail || modifie || reste < prix} title={reste < prix ? t.plafond(montant(0.5, "EUR")) : undefined}
+          <button type="button" disabled={!!d.travail || modifie || reste < prix} title={reste < prix ? t.plafond(montant(plafond ?? 0, "EUR")) : undefined}
             onClick={() => agir(() => api.generer(d.nom, position, type), t.lancee(image, montant(prix, "EUR")))}>
             {t.bouton(image)}
           </button>
-          <span className="aide">{t.depense(montant(d.coutImages, "EUR"), montant(0.5, "EUR"))}</span>
+          <span className="aide">{t.depense(montant(d.coutImages, "EUR"), plafond === null ? null : montant(plafond, "EUR"))}</span>
         </div>
       )}
       {d.travail?.type === "génération" ? <p className="aide">{derniere(d)}</p> : null}
@@ -723,7 +761,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
         <IconeExport /> {enCours || progresWeb ? t.enCours : modifie ? t.enregistreAvant : t.rendre}
       </button>
       {progresWeb ? <p className="aide" role="status">{t.progresWeb(travail(progresWeb.etape), Math.round(progresWeb.progression * 100))}</p> : null}
-      <button type="button" onClick={() => agir(() => api.exporter(d.nom))}><IconeExport /> {t.exporterProjet}</button>
+      <button type="button" className="second-export" onClick={() => agir(() => api.exporter(d.nom))}><IconeExport /> {t.exporterProjet}</button>
       {d.sousTitres?.length ? (
         <p className="aide">{t.sousTitres} {d.sousTitres.map((c) => (
           <button key={c} type="button" className="lien" onClick={() => agir(() => api.telecharger(`/media/${d.nom}/${c}`, `${d.nom}.${c.split(".").pop()}`))}>{c.split(".").pop()!.toUpperCase()}</button>
@@ -766,10 +804,7 @@ function EcartDuree({ d, f }: { d: Detail; f: Film | null }) {
   const a = ta().contexte.duree;
   const dem = sec(e.demandee);
   return (
-    <>
-      <span className="aide">({a.demandee(dem)})</span>
-      <AideBulle sujet={a.sujet}>{e.sens === "plus" ? a.plus(dem, e.raison) : a.moins(dem, e.raison)}</AideBulle>
-    </>
+    <AideBulle sujet={a.sujet} libelle={a.demandee(dem)}>{e.sens === "plus" ? a.plus(dem, e.raison) : a.moins(dem, e.raison)}</AideBulle>
   );
 }
 

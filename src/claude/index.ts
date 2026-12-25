@@ -11,6 +11,7 @@ import { claudeChatgptDeEnv } from "./chatgpt";
 import { claudeFournisseurDeEnv } from "./fournisseur";
 import { claudeCliClient, claudeLocal } from "./local";
 import { avecPlafond, lirePlafondTexte } from "./plafond";
+import "../preferences"; // plafond réglé par l'utilisateur
 import { modeleDeLaRoute } from "./routes";
 import { BRANCHES, ErreurClaude, type Branche, type Claude, type OptionsAppel, type ReponseClaude } from "./types";
 import { claudeWorker } from "./worker";

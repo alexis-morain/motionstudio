@@ -187,8 +187,9 @@ async function cmdRendre(dossier: string) {
   const { lireQualite } = await import("../src/rendu/qualite");
   // Moteur serveur (@remotion/renderer) par défaut ; --moteur web : la page de rendu dans Chrome (lot W2, décision W-9).
   // App de bureau (lot 0.3) : le web dans une fenêtre de l'app par défaut, le serveur en secours.
-  const { choisirMoteur } = await import("../src/rendu/choix-moteur");
-  const { moteur, navigateur, secours } = choisirMoteur({ moteur: option("moteur"), navigateur: option("navigateur") }, process.env);
+  const { choisirMoteur, envDuRendu } = await import("../src/rendu/choix-moteur");
+  await import("../src/preferences"); // moteur choisi par l'utilisateur
+  const { moteur, navigateur, secours } = choisirMoteur({ moteur: option("moteur"), navigateur: option("navigateur") }, envDuRendu(process.env));
   let ok = false;
   if (moteur === "web") {
     const { rendreParLeWeb, lireNavigateur } = await import("../src/rendu/rendre-web");

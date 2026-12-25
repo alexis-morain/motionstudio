@@ -147,6 +147,14 @@ restent sur ton disque. Détail : https://motionstudio.morain.fr/confidentialite
 | `site/` | La page de présentation |
 | `tests/` | Près de 1 500 tests |
 
+## Soutenir le projet
+
+MotionStudio est gratuit et le reste. Si tu veux aider à payer le temps passé dessus :
+[GitHub Sponsors](https://github.com/sponsors/alexis-morain) (par mois ou une seule fois, 0 % de frais),
+[Ko-fi](https://ko-fi.com/alexismorain), [Buy Me a Coffee](https://buymeacoffee.com/alexismorain) ou
+[PayPal](https://paypal.me/alexmorain2612). Un don n'ouvre aucune fonction. Les sponsors GitHub publics sont cités dans la
+page « Crédits » du studio.
+
 ## Licence
 
 Le code de MotionStudio est sous [AGPL-3.0-or-later](LICENSE) : tu peux t'en servir, le modifier et le redistribuer
@@ -191,6 +199,11 @@ above.
 
 Six example films made by the engine, with how long each took, how many model attempts and what was edited, are listed
 in [`docs/exemples.md`](docs/exemples.md) (in French) and shown in the studio under “Examples”.
+
+MotionStudio is free and stays free. To help pay for the time spent on it, you can
+donate on [GitHub Sponsors](https://github.com/sponsors/alexis-morain) (monthly or one-time, 0% fees),
+[Ko-fi](https://ko-fi.com/alexismorain), [Buy Me a Coffee](https://buymeacoffee.com/alexismorain) or
+[PayPal](https://paypal.me/alexmorain2612). Public GitHub sponsors are named on the studio's Credits page.
 
 ### First film in five minutes (from source)
 

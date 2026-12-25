@@ -1,6 +1,6 @@
 // Tous les films : recherche, filtres par format et par état, ouverture, duplication, corbeille.
 import { useMemo, useState } from "react";
-import { Accueil } from "../Accueil";
+import { Accueil, Importer } from "../Accueil";
 import type { Resume } from "../api";
 import { tx } from "../i18n";
 
@@ -13,7 +13,7 @@ export function Films({ films, rafraichir }: { films: Resume[]; rafraichir: () =
     && (!format || f.format === format) && (!etat || f.etat === etat)), [films, q, format, etat]);
   return (
     <div className="page">
-      <header className="barre-accueil"><h1>{t.accueil.films}</h1><span className="aide">{t.films.surTotal(vus.length, films.length)}</span></header>
+      <header className="barre-accueil"><h1>{t.accueil.films}</h1><span className="aide">{t.films.surTotal(vus.length, films.length)}</span><span className="pousse" /><Importer rafraichir={rafraichir} /></header>
       <div className="filtres">
         <input type="search" placeholder={t.films.rechercher} aria-label={t.films.rechercher} value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label={t.commun.format} value={format} onChange={(e) => setFormat(e.target.value)}>
@@ -23,7 +23,9 @@ export function Films({ films, rafraichir }: { films: Resume[]; rafraichir: () =
           <option value="">{t.films.tousEtats}</option><option value="film">{t.accueil.etats.film}</option><option value="storyboard">{t.accueil.etats.storyboard}</option><option value="etude">{t.accueil.etats.etude}</option>
         </select>
       </div>
-      <Accueil films={vus} rafraichir={rafraichir} sansEntete />
+      {films.length && !vus.length ? (
+        <div className="vide-page"><p>{t.films.aucun}</p><button type="button" onClick={() => { setQ(""); setFormat(""); setEtat(""); }}>{t.films.effacer}</button></div>
+      ) : <Accueil films={vus} rafraichir={rafraichir} sansEntete />}
     </div>
   );
 }

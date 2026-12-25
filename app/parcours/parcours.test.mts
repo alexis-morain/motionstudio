@@ -146,7 +146,17 @@ describe("app de bureau MotionStudio", { skip: !pret }, () => {
     await studio.click(`a[href="#/${NOM}"]`);
     await studio.getByRole("button", { name: /Exporter/ }).first().click();
     await studio.getByRole("button", { name: /Rendre le MP4/ }).click();
+    // Réglages enregistrés en plein rendu : le moteur n'est relancé qu'à la fin, et la page des réglages le dit.
+    const reglages = await attendre(() => pages().find((p) => p.url().endsWith("/pages/reglages.html")), 20_000, "fenêtre des réglages");
+    await attendre(() => (/rendu dans une fenêtre de l'app/.test(readFileSync(join(DONNEES, "journaux/app.log"), "utf8")) ? true : undefined), 60_000, "début du rendu");
+    const jetonAvant = await studio.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="ms-jeton"]')!.content);
+    await reglages.click("#enregistrer");
+    await reglages.waitForSelector("#relance:not(.cache)", { timeout: 20_000 });
     const rendu = await attendreRendu(FILM, 240_000);
+    await reglages.waitForSelector("#relance", { state: "hidden", timeout: 60_000 });
+    // Nouveau moteur (nouveau jeton), et le studio est resté sur le film.
+    await studio.waitForFunction((avant) => { const j = document.querySelector<HTMLMetaElement>('meta[name="ms-jeton"]')?.content; return !!j && j !== avant; }, jetonAvant, { timeout: 20_000 });
+    assert.equal(new URL(studio.url()).hash.split("?")[0].startsWith(`#/${NOM}`), true, studio.url());
     const journal = existsSync(join(FILM, "travail.log")) ? readFileSync(join(FILM, "travail.log"), "utf8") : "";
     assert.deepEqual(rendu.problemes, [], journal);
     assert.equal(rendu.moteur, "web");

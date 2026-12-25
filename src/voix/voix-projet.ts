@@ -8,7 +8,7 @@ import type { Film } from "../film/schema";
 import { storyboardMarkdown } from "../storyboard/markdown";
 import { lireJson, type Stockage } from "../stockage/stockage";
 import { motsDeVoixProjet, type Ecouteur } from "./ecoute";
-import { appliquerLexique, lireLexique, type Lexique } from "./prononciation-pure";
+import { appliquerLexique, avecPrononciations, lireLexique, type Lexique } from "./prononciation-pure";
 import type { Mot } from "./recaler";
 import { dureeWav } from "../son/wav";
 import { coutVoixUsd, creditsVoix, MODELE_ELEVENLABS } from "./elevenlabs";
@@ -59,7 +59,7 @@ async function langueEtLexique(s: Stockage, projet: string, texteLexique?: strin
   const p = await lireJson<{ langue?: string }>(s, projet, "projet.json");
   const e = await lireJson<{ langue?: string }>(s, projet, "etude.json");
   const langue = String(p?.langue ?? e?.langue ?? "fr").slice(0, 2);
-  return { langue, lexique: langue === "fr" && texteLexique ? lireLexique(texteLexique) : [] };
+  return { langue, lexique: langue === "fr" && texteLexique ? avecPrononciations(lireLexique(texteLexique)) : [] };
 }
 
 /**

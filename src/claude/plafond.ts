@@ -1,4 +1,4 @@
-// Plafond de dépense du modèle d'IA, par film (projet.json « plafondModele », sinon MS_PLAFOND_FILM, sinon 2 USD ; 0 = sans
+// Plafond de dépense du modèle d'IA, par film (projet.json « plafondModele », sinon MS_PLAFOND_FILM, sinon la préférence de l'utilisateur, sinon 2 USD ; 0 = sans
 // plafond). Vérifié AVANT chaque appel payé à l'appel : une seule enveloppe autour de l'interface Claude, posée par
 // choisirClaude (moteur) et claudeDuStudio (studio web). Une branche payée à l'appel se reconnaît à sa méthode `prevoir`
 // (clé Anthropic, fournisseur en ligne) ; les autres (Claude Code, ChatGPT, MCP, service, Ollama, LM Studio) passent telles
@@ -6,6 +6,7 @@
 // ni process.env.
 import type { Couts, LigneCout } from "../couts-commun";
 import { construirePrompt, imagesDe, type Route } from "../prompts";
+import { preferences } from "../preferences-commun";
 import { estimerJetonsEntree } from "./routes";
 import { ErreurClaude, type Claude } from "./types";
 
@@ -25,7 +26,7 @@ export function lirePlafond(projet: unknown, env?: string): number {
     return v;
   }
   const e = env?.trim();
-  if (!e) return PLAFOND_MODELE_DEFAUT;
+  if (!e) return preferences().plafonds?.modele ?? PLAFOND_MODELE_DEFAUT;
   if (!/^\d+(\.\d+)?$/.test(e)) throw invalide("MS_PLAFOND_FILM", e);
   return Number(e);
 }

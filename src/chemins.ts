@@ -10,9 +10,9 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { donneesApp, environnementApp } from "./chemins-app";
+import { donneesApp, dossierDesFilms, environnementApp } from "./chemins-app";
 
-export { donneesApp, environnementApp, NOM_APP } from "./chemins-app";
+export { donneesApp, dossierDesFilms, environnementApp, FICHIER_DOSSIER_FILMS, NOM_APP } from "./chemins-app";
 
 type Env = Record<string, string | undefined>;
 export type Programme = "ffmpeg" | "ffprobe" | "yt-dlp" | "whisper-cli";
@@ -61,6 +61,7 @@ if (!process.env.MS_RACINE && existsSync(join(racineParDefaut, "app.json"))) {
 
 export const RACINE = racineMoteur(process.env, racineParDefaut);
 export const DONNEES = dossierDonnees(process.env, RACINE);
+export const FILMS = dossierDesFilms(process.env, DONNEES);
 export const dansLApp = () => !!process.env.MS_RACINE;
 
 // Dossier de travail des processus du moteur : Remotion y cherche son Chrome (node_modules/.remotion) et y met le

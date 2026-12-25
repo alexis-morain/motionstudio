@@ -24,4 +24,16 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/confidentialite/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/privacy/"/>
   </url>
+  <url>
+    <loc>https://motionstudio.morain.fr/soutenir/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/soutenir/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/support/"/>
+  </url>
+  <url>
+    <loc>https://motionstudio.morain.fr/en/support/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://motionstudio.morain.fr/soutenir/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://motionstudio.morain.fr/en/support/"/>
+  </url>
 </urlset>

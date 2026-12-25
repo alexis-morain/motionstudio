@@ -16,7 +16,7 @@ afterAll(async () => { await Promise.race([navigateur?.close(), Bun.sleep(10_000
 // Le même catalogue que celui que le processus principal envoie (app/principal/main.ts › reglages:lire).
 const catalogue = CATALOGUE.map((f) => ({ id: f.id, nom: f.nom, local: f.local, adresseLibre: f.local || !f.urlBase, adresseObligatoire: !f.urlBase, adresse: f.urlBase ?? "", standard: f.modeles.standard ?? "", fort: f.modeles.fort ?? "", variables: variablesCle(f) }));
 
-async function ouvrir(etat: Record<string, unknown>, fichier = "reglages.html"): Promise<Page> {
+async function ouvrir(etat: Record<string, unknown>, fichier = "reglages.html", suite = ""): Promise<Page> {
   const onglet = await (await navigateur.newContext({ viewport: { width: 900, height: 1100 }, locale: "fr-FR" })).newPage();
   await onglet.addInitScript((e) => {
     const appels: [string, unknown[]][] = [];
@@ -44,21 +44,39 @@ async function ouvrir(etat: Record<string, unknown>, fichier = "reglages.html"):
       })),
       annulerClaudeCode: tracer("annulerClaudeCode", () => (window as any).__annuler()),
       continuer: tracer("continuer", true), reessayer: tracer("reessayer", true),
-      surProgres: (f: (p: unknown) => void) => { const avant = (window as any).__progres; (window as any).__progres = (p: unknown) => { avant?.(p); f(p); }; }, surInstallation: (f: unknown) => { (window as any).__installation = f; }, journaux: tracer("journaux", true),
+      surProgres: (f: (p: unknown) => void) => { const avant = (window as any).__progres; (window as any).__progres = (p: unknown) => { avant?.(p); f(p); }; }, surPanneau: (f: unknown) => { (window as any).__panneau = f; },
+      poserCleElevenLabs: tracer("poserCleElevenLabs", (c: string | null) => { etatCourant.elevenlabs = { cle: c !== null, illisible: false }; return c !== null; }),
+      testerElevenLabs: tracer("testerElevenLabs", { voix: 12 }),
+      choisirDossierFilms: tracer("choisirDossierFilms", () => { etatCourant.films = { dossier: "/Volumes/Films", parDefaut: false, absent: null }; return true; }),
+      dossierFilmsParDefaut: tracer("dossierFilmsParDefaut", () => { etatCourant.films = { dossier: "/app/films", parDefaut: true, absent: null }; return true; }),
+      ouvrirDossierFilms: tracer("ouvrirDossierFilms", ""),
+      surRelance: (f: unknown) => { (window as any).__relance = f; }, surInstallation: (f: unknown) => { (window as any).__installation = f; }, journaux: tracer("journaux", true),
     };
   }, etat);
-  await onglet.goto(page(fichier));
+  await onglet.goto(page(fichier) + suite);
   await onglet.waitForSelector(fichier === "reglages.html" ? "#modes" : "#claude-etat");
   return onglet;
 }
 const base = { catalogue, cles: Object.fromEntries(CATALOGUE.filter((f) => !f.local).map((f) => [f.id, false])), chatgpt: { connecte: false, email: "", accueil: false, illisible: null, lien: "https://chatgpt.com/settings/usage" },
-  reglages: { mode: "cli-client", service: "" }, cle: false, session: false, chiffrement: true, claudeCode: { etat: "pret", abonnement: "max" }, mcp: "bun scripts/mcp.ts", whisper: true, version: "0.2.0" };
+  reglages: { mode: "cli-client", service: "" }, cle: false, session: false, chiffrement: true, elevenlabs: { cle: false, illisible: false }, films: { dossier: "/app/films", parDefaut: true, absent: null }, claudeCode: { etat: "pret", abonnement: "max" }, mcp: "bun scripts/mcp.ts", whisper: true, version: "0.2.0" };
 const visible = (p: Page, id: string) => p.locator(`#${id}`).isVisible();
 const appels = (p: Page) => p.evaluate(() => (window as any).__appels as [string, unknown[]][]);
 const dossier = process.env.MS_CAPTURES;
 if (dossier) mkdirSync(dossier, { recursive: true });
 
 describe("réglages de l'app : modèle d'IA", () => {
+  test("réglage enregistré pendant un rendu : la page dit que le studio attend la fin, puis retire le message", async () => {
+    const p = await ouvrir({ ...base, relanceEnAttente: true });
+    await p.click("#enregistrer");
+    await p.waitForSelector("#message.ok");
+    expect(await p.locator("#relance").innerText()).toContain("Un travail est en cours");
+    if (dossier) await p.screenshot({ path: `${dossier}/app-reglages-relance.png`, fullPage: true });
+    await p.evaluate(() => (window as any).__relance(false));
+    expect(await visible(p, "relance")).toBe(false);
+    const q = await ouvrir(base);
+    expect(await visible(q, "relance")).toBe(false);
+  });
+
   test("quatre modes dans l'ordre, Claude Code d'abord avec sa mention", async () => {
     const p = await ouvrir(base);
     const libelles = await p.locator("#modes .mode strong").allInnerTexts();
@@ -182,5 +200,52 @@ describe("Claude Code dans l'app", () => {
     if (dossier) await p.screenshot({ path: `${dossier}/app-premier-lancement.png`, fullPage: true });
     await p.click("#sans-claude");
     expect((await appels(p)).map(([n]) => n)).toEqual(["continuer"]);
+  });
+});
+
+describe("réglages de l'app : ElevenLabs, dossier des films, langue", () => {
+  test("clé ElevenLabs : saisie puis testée aussitôt, jamais remontrée, puis retirée", async () => {
+    const p = await ouvrir(base);
+    expect(await p.locator("#elevenlabs-tester").isDisabled()).toBe(true);
+    await p.fill("#elevenlabs-cle", "sk_0123456789abcdef");
+    await p.click("#elevenlabs-poser");
+    await p.waitForSelector("#elevenlabs-message.ok");
+    expect(await p.locator("#elevenlabs-message").innerText()).toContain("12 voix");
+    expect(await p.inputValue("#elevenlabs-cle")).toBe("");
+    if (dossier) await p.screenshot({ path: `${dossier}/app-reglages-elevenlabs.png`, fullPage: true });
+    await p.click("#elevenlabs-retirer");
+    await p.waitForSelector("#elevenlabs-message:has-text(\"Clé oubliée\")");
+    expect((await appels(p)).filter(([n]) => n === "poserCleElevenLabs").map(([, a]) => a[0])).toEqual(["sk_0123456789abcdef", null]);
+  });
+  test("dossier des films : choisi, puis remis à celui de l'app ; un disque débranché est signalé", async () => {
+    const p = await ouvrir(base);
+    expect(await visible(p, "films-defaut")).toBe(false);
+    await p.click("#films-choisir");
+    await p.waitForSelector("#films-message.ok");
+    expect(await p.locator("#films-dossier").innerText()).toBe("/Volumes/Films");
+    await p.click("#films-defaut");
+    await p.waitForSelector("#films-defaut", { state: "hidden" });
+    const q = await ouvrir({ ...base, films: { dossier: "/app/films", parDefaut: true, absent: "/Volumes/Parti" } });
+    expect(await q.locator("#films-absent").innerText()).toContain("/Volumes/Parti");
+  });
+  test("lien du studio vers un panneau : amené à l'écran, à l'ouverture ou fenêtre déjà ouverte", async () => {
+    const p = await ouvrir(base, "reglages.html", "#films");
+    await p.waitForFunction(() => scrollY > 0);
+    const haut = await p.evaluate(() => scrollY);
+    await p.evaluate(() => { scrollTo(0, 0); (window as any).__panneau("inconnu"); });
+    expect(await p.evaluate(() => scrollY)).toBe(0);
+    await p.evaluate(() => (window as any).__panneau("films"));
+    await p.waitForFunction((h) => Math.abs(scrollY - h) < 5, haut);
+  });
+  test("en anglais : aucun texte français ne reste, dans chaque mode et au premier lancement", async () => {
+    const p = await ouvrir({ ...base, reglages: { mode: "cle", service: "" }, films: { dossier: "/app/films", parDefaut: false, absent: "/x" } }, "reglages.html", "?langue=en");
+    for (const mode of ["cli-client", "chatgpt", "cle", "mcp"]) await p.check(`input[value="${mode}"]`);
+    if (dossier) await p.screenshot({ path: `${dossier}/app-reglages-anglais.png`, fullPage: true });
+    expect(await p.evaluate(() => [document.documentElement.lang, document.title])).toEqual(["en", "MotionStudio settings"]);
+    const noms = CATALOGUE.map((f) => f.nom);
+    expect((await p.evaluate(() => (window as any).sansTraduction as string[])).filter((x) => !noms.includes(x) && !/^(MotionStudio|MCP|Claude Code)$/.test(x))).toEqual([]);
+    const q = await ouvrir({ ...base, claudeCode: { etat: "absent" } }, "premier-lancement.html", "?langue=en");
+    await q.waitForSelector("#claude-installer:not(.cache)");
+    expect((await q.evaluate(() => (window as any).sansTraduction as string[])).filter((x) => x !== "MotionStudio")).toEqual([]);
   });
 });

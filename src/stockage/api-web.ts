@@ -3,7 +3,8 @@
 // le rendu, fait dans la page, passe ailleurs (ui/src/rendu-web.ts). Ce que le web ne fait pas encore (étude du site,
 // Claude, voix, enregistrements) répond 501 avec un message en clair. Pur : se teste sous Bun sur un stockage mémoire.
 import { detailProjet, dupliquerProjet, enregistrerStoryboard, ErreurProjet, exporterProjet, importerProjet, listerProjets } from "./projets";
-import { reglerPlafond } from "../claude/plafond";
+import { PLAFOND_MODELE_DEFAUT, reglerPlafond } from "../claude/plafond";
+import { PLAFONDS } from "../couts-commun";
 import { lireJson, lireTexte, verifierChemin, verifierProjet, type Stockage } from "./stockage";
 import { lireClicsVisite } from "../zoom/journal";
 import { MODELES } from "../modeles";
@@ -56,7 +57,7 @@ export function creerApiWeb(s: Stockage, o: OptionsApiWeb = {}) {
       if (methode === "GET" && m[1] === "voix") return repondre({ mac: [], elevenlabs: [] });
       if (methode === "GET" && m[1] === "medias") return repondre({ fichiers: [], musiques: {}, bruitages: {} });
       if (methode === "GET" && m[1] === "couts") return repondre({ films: [], mois: [] });
-      if (methode === "GET" && m[1] === "reglages") return repondre({ version: "web", outils: {}, elevenlabs: false, service: false, claude: { pret: true, branche: "cle" }, plafonds: {}, mcp: "", dossiers: { projets: "navigateur (OPFS)" } });
+      if (methode === "GET" && m[1] === "reglages") return repondre({ version: "web", outils: {}, elevenlabs: false, service: false, claude: { pret: true, branche: "cle" }, plafonds: { modele: { max: PLAFOND_MODELE_DEFAUT, devise: "USD" }, ...PLAFONDS }, mcp: "", dossiers: { projets: "navigateur (OPFS)" } });
       if (m[1] === "films" && m.length === 2) {
         if (methode === "GET") return repondre(await listerProjets(s));
         // Film sans site (lot W7) : projet et étude minimale ici, le storyboard est écrit ensuite par la page (Claude).
@@ -87,7 +88,7 @@ export function creerApiWeb(s: Stockage, o: OptionsApiWeb = {}) {
         const nom = verifierProjet(m[2]);
         const action = m.slice(3).join("/");
         if (action === "" && methode === "GET") {
-          const d = await detailProjet(s, nom);
+          const d = await detailProjet(s, nom, { modele: req.headers.get("x-ms-plafond-modele") ?? undefined, images: req.headers.get("x-ms-plafond-images") ?? undefined });
           return d ? repondre(d) : erreur("film inconnu", 404);
         }
         if (action === "" && methode === "DELETE") { await s.supprimer(nom); modifie(nom); return repondre({ ok: true }); }

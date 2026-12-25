@@ -4,10 +4,11 @@
 // Deux chemins : depuis un site (fr-FR, 1440 px) et depuis un brief (en-US, 390 px). Puis le guide fermé ne revient pas,
 // se relance depuis « Comment ça marche », et le studio web montre le même accueil. Captures si MS_CAPTURES est posé.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { DONS } from "../src/libre";
 import { creerApi } from "../src/serveur/api";
 import { construireUi } from "../scripts/serveur";
 import { construireStudioWeb, servirStudioWeb } from "../scripts/studio-web";
@@ -73,8 +74,10 @@ afterAll(async () => {
   await serveur?.stop(true);
 }, 30_000);
 
-async function page(locale: string, largeur: number): Promise<Page> {
+// Le tuto de bienvenue s'ouvre au premier accueil : déjà vu ici, sauf dans ses propres tests.
+async function page(locale: string, largeur: number, tutoVu = true): Promise<Page> {
   const c = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, locale, acceptDownloads: true });
+  if (tutoVu) await c.addInitScript(() => localStorage.setItem("ms-tuto", "1"));
   return c.newPage();
 }
 const capture = async (p: Page, nom: string) => { if (CAPTURES) { await p.waitForTimeout(350); await p.screenshot({ path: join(CAPTURES, `${nom}.png`) }); } };
@@ -122,6 +125,94 @@ describe("accueil : le film d'exemple en vedette", () => {
 // pas ; un état déjà posé (un test, une autre visite) l'empêche ; un lien direct vers Nouveau film ne le lance pas.
 const sansGuide = async (p: Page) => { await p.waitForTimeout(600); expect(await p.locator(".visite-bulle, .visite-pastille").count()).toBe(0); };
 const etatGuide = (p: Page) => p.evaluate(() => localStorage.getItem("ms-visite"));
+
+describe("tuto de bienvenue", () => {
+  test("s'ouvre seul au premier accueil, focus sur Suivant, clavier, puis lance le guide ; ne revient pas", async () => {
+    const p = await page("fr-FR", 1440, false);
+    await p.goto(base);
+    await p.waitForSelector(".tuto[open]");
+    expect(await p.evaluate(() => document.activeElement?.textContent)).toBe("Suivant");
+    expect(await p.textContent(".tuto h2")).toBe("Pars d’un site ou d’une idée");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowLeft");
+    expect(await p.textContent(".tuto .visite-compte")).toBe("1 sur 4");
+    for (let i = 0; i < 3; i++) await p.click(".tuto .principal");
+    await p.click(".tuto .principal"); // « Faire mon premier film »
+    await titreBulle(p, "Le point de départ");
+    expect(await p.locator(".tuto").count()).toBe(0);
+    await p.goto(base);
+    await p.waitForSelector(".bienvenue h1");
+    await p.waitForTimeout(400);
+    expect(await p.locator(".tuto").count()).toBe(0);
+    await p.context().close();
+  }, 60_000);
+
+  test("Échap le ferme pour de bon ; « Comment ça marche » le rouvre ; rien ne déborde à 390 px", async () => {
+    const p = await page("en-US", 390, false);
+    await p.goto(base);
+    await p.waitForSelector(".tuto[open]");
+    expect(await debordement(p)).toBe(0);
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".tuto", { state: "detached" });
+    expect(await p.evaluate(() => localStorage.getItem("ms-tuto"))).toBe("1");
+    await p.goto(`${base}#/aide`);
+    await p.getByRole("button", { name: "Watch the tour" }).click();
+    await p.waitForSelector(".tuto[open]");
+    await p.goto(`${base}#/nouveau`);
+    await p.waitForSelector(".choix-source");
+    expect(await p.locator(".tuto").count()).toBe(0);
+    await p.context().close();
+  }, 60_000);
+});
+
+describe("éditeur : annuler et rétablir", () => {
+  test("boutons et clavier, gardés après un enregistrement, vidés quand le moteur réécrit le storyboard", async () => {
+    const d = join(films, "histo");
+    mkdirSync(d, { recursive: true });
+    ecrireStoryboard(d, "Histo");
+    const p = await page("fr-FR", 1440);
+    await p.goto(`${base}#/histo`);
+    const defaire = p.getByRole("button", { name: "Annuler", exact: true }), refaire = p.getByRole("button", { name: "Rétablir", exact: true });
+    const actif = () => p.locator(".actions-studio .segmente [aria-pressed=true], .actions-studio .segmente .actif, .actions-studio .segmente [aria-checked=true]").first().textContent();
+    await defaire.waitFor();
+    expect(await defaire.isDisabled()).toBe(true);
+    await p.getByText("9:16", { exact: true }).first().click();
+    expect(await actif()).toBe("9:16");
+    await defaire.click();
+    expect(await actif()).toBe("16:9");
+    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await p.keyboard.press("Meta+Shift+z");
+    expect(await actif()).toBe("9:16");
+    await p.keyboard.press("Meta+s");
+    await p.waitForSelector(".etat-enregistre");
+    await p.waitForTimeout(600);
+    expect(JSON.parse(readFileSync(join(d, "storyboard.json"), "utf8")).format).toBe("9:16");
+    expect(await defaire.isDisabled()).toBe(false);
+    await p.keyboard.press("Meta+z");
+    expect(await actif()).toBe("16:9");
+    expect(await refaire.isDisabled()).toBe(false);
+    await p.keyboard.press("Meta+s");
+    await p.waitForSelector(".etat-enregistre");
+    await p.getByRole("button", { name: "Réécrire avec l’IA" }).click();
+    await p.locator(".reecrire .principal, .reecrire button").first().click();
+    await p.waitForFunction(() => [...document.querySelectorAll<HTMLButtonElement>(".actions-studio button")].filter((b) => /^(Annuler|Rétablir)$/.test(b.getAttribute("aria-label") ?? "")).every((b) => b.disabled), undefined, { timeout: 15_000 });
+    await p.context().close();
+    rmSync(d, { recursive: true, force: true }); // les autres parcours partent d'un accueil sans film
+  }, 60_000);
+});
+
+describe("page Crédits", () => {
+  test.each([["fr-FR", 1440, "Faire un don"], ["en-US", 390, "Donate"]] as const)("%s à %d px : le don, les sponsors, les licences", async (locale, largeur, don) => {
+    const p = await page(locale, largeur);
+    await p.goto(`${base}#/credits`);
+    await p.waitForSelector(".soutien");
+    expect(await p.getByRole("list", { name: don }).getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href")))).toEqual(DONS.map((d) => d.lien));
+    expect(await p.locator(".briques li").count()).toBeGreaterThan(8);
+    expect(await p.locator(".mentions li").count()).toBeGreaterThan(3);
+    expect(await debordement(p)).toBe(0);
+    await p.context().close();
+  }, 60_000);
+});
 
 describe("guide : démarre seul au premier lancement", () => {
   test("l'accueil d'abord, puis l'étape 1 dès « Nouveau film » ; Échap le ferme pour de bon", async () => {

@@ -310,6 +310,31 @@ const en: Textes = {
       },
     ],
   },
+  soutenir: {
+    titre: "Support MotionStudio",
+    description: "MotionStudio is free and open source, made and maintained by one person. Four ways to support it, and what the money pays for.",
+    h1: "Support MotionStudio",
+    intro: [
+      "MotionStudio makes launch films and explainers from a website or a brief. It is free and open source, with no ads and no trackers.",
+      "I make it and maintain it alone, in my spare time. If you use it and want it to keep going, you can put a little money into it.",
+    ],
+    dons: "Donate",
+    donsAide: "GitHub Sponsors: monthly or one-time, 0% fees.",
+    argentTitre: "Where the money goes",
+    argent: [
+      "The Apple Developer account, which signs and notarises the Mac app.",
+      "Hosting at Cloudflare: this page, the web studio and the relay for the free voice.",
+    ],
+    aiderTitre: "Help without paying",
+    aider: [
+      { texte: "Star the repository on GitHub", href: DEPOT },
+      { texte: "Report a problem", href: `${DEPOT}/issues` },
+      { texte: "Contribute to the code", href: DEPOT },
+      { texte: "Tell someone who has a product to show", href: "" },
+    ],
+    legal: "Voluntary support, nothing in return. No tax receipt.",
+    retour: "Back to the home page",
+  },
   pied: {
     nav: "Footer",
     liens: [
@@ -319,6 +344,7 @@ const en: Textes = {
       { href: "/en/privacy/", texte: "Privacy" },
       { href: STUDIO, texte: "Web studio" },
       { href: DEPOT, texte: "Source code" },
+      { href: "/en/support/", texte: "Support" },
       { href: "/", texte: "Français", lang: "fr" },
     ],
     haut: "Watch the film again",

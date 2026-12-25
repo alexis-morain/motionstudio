@@ -26,7 +26,8 @@
 .etat-modele a { color: var(--encre); font-weight: 550; text-underline-offset: 3px; }
 .bienvenue-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .bienvenue-actions .principal { min-height: 42px; padding: 0 20px; font-size: 15px; }
-.bienvenue-liens { display: flex; gap: 14px 20px; flex-wrap: wrap; }
+.bienvenue-liens { display: flex; align-items: baseline; gap: 14px 20px; flex-wrap: wrap; }
+.bienvenue-liens .lien { padding: 0; color: var(--encre); font-weight: 550; line-height: inherit; }
 .bienvenue-actions a { color: var(--encre); font-weight: 550; text-underline-offset: 3px; text-decoration-color: var(--filet-fort); }
 .bienvenue-actions a:hover { text-decoration-color: currentColor; }
 .bienvenue-vedette { min-width: 0; }
@@ -77,10 +78,51 @@ body { padding-bottom: var(--visite-reserve, 0px); }
 .bande-entete .aide-texte { top: auto; bottom: calc(100% + 6px); }
 .inspecteur .aide-texte { left: auto; right: -8px; }
 
-/* Barre latérale : « Comment ça marche » en bas, au-dessus de Replier. */
-.lien-aide { margin-top: auto; }
-.lien-aide + .replier { margin-top: 4px; }
-@media (max-width: 760px) { .lien-aide { margin-top: 0; } }
+/* Barre latérale : « Comment ça marche » et les crédits en bas, au-dessus de Replier. */
+.liens-bas { margin-top: auto; display: grid; gap: 2px; }
+.liens-bas + .replier { margin-top: 4px; }
+
+/* Tuto de bienvenue : quatre écrans, dessinés avec les pièces de l'éditeur. */
+.tuto { width: min(480px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--filet-fort); border-radius: var(--r-panneau); background: var(--panneau); color: var(--encre); overflow: hidden; }
+.tuto::backdrop { background: rgba(23, 23, 26, 0.4); }
+.tuto-dessin { height: 190px; padding: 24px; display: grid; place-items: center; background: var(--scene); animation: tuto-entree 220ms var(--sortie); }
+@keyframes tuto-entree { from { opacity: 0; transform: translateX(8px); } }
+.tuto-texte { padding: 20px 24px 0; min-height: 132px; }
+.tuto-texte h2 { font-size: 20px; margin: 4px 0 8px; }
+.tuto-texte p { font-size: 14.5px; line-height: 1.5; }
+.tuto-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px 20px; }
+.tuto-dessin > div { width: 100%; }
+.td-champ { display: flex; align-items: center; max-width: 100%; padding: 10px 14px; border: 1px solid var(--filet-fort); border-radius: var(--r-champ); background: var(--panneau); font-size: 14px; }
+.td-champ i { width: 1.5px; height: 16px; margin-left: 2px; background: var(--accent); }
+.td-depart, .td-retouche { display: grid; gap: 14px; }
+.td-releve { display: flex; gap: 8px; align-items: center; }
+.td-releve b { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--filet-fort); }
+.td-releve em { font-style: normal; font-weight: 600; padding: 0 8px; line-height: 28px; border-radius: 6px; background: var(--panneau); }
+.td-scenes { display: flex; gap: 4px; }
+.td-scenes span { flex: 1 1 0; min-width: 0; height: 74px; padding: 8px 10px; border: 1px solid var(--filet-fort); border-radius: 9px; background: var(--panneau); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.td-scenes .active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-pale); }
+.td-retouche s { color: var(--second); }
+.td-retouche strong { font-size: 20px; }
+.td-formats { display: flex; justify-content: center; align-items: flex-end; gap: 14px; }
+.td-formats span { display: grid; place-items: center; border-radius: 6px; border: 1.5px solid var(--encre); background: var(--panneau); font-size: 12px; font-weight: 600; }
+
+/* Crédits : le soutien d'abord, puis la même grille que « Comment ça marche ». */
+.soutien { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; max-width: 920px; margin-bottom: 32px; padding: 20px; background: var(--panneau); border: 1px solid var(--filet); border-radius: var(--r-panneau); }
+.soutien h2 { margin-bottom: 8px; }
+.dons { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.soutien .aide { margin-bottom: 0; }
+.sponsors, .briques, .mentions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sponsors { display: flex; flex-wrap: wrap; gap: 6px 16px; font-weight: 600; }
+.briques li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+.briques span, .briques small { color: var(--second); }
+.briques small { font-size: 12.5px; }
+.mentions { font-size: 13px; color: var(--second); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .soutien { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .briques li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .briques span { grid-row: 2; grid-column: 1 / -1; }
+  .tuto-texte { min-height: 156px; }
+}
 
 /* Page « Comment ça marche » : titres à gauche, texte à droite, mesure courte. */
 .aide-intro { font-size: 16px; max-width: 64ch; margin: 0 0 28px; }

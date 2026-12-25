@@ -60,7 +60,38 @@ export const aideFr = {
       demandee: (d: string) => `demandé : ${d} s`,
     },
   },
+  tuto: {
+    compte: (n: number, total: number) => `${n} sur ${total}`,
+    suivant: "Suivant", precedent: "Précédent", passer: "Passer", fermer: "Fermer", commencer: "Faire mon premier film", ouvrir: "Voir le tuto",
+    etapes: [
+      { titre: "Pars d’un site ou d’une idée", texte: "Colle une adresse : le studio en reprend les couleurs, le logo, les captures et les chiffres. Sans site, une phrase suffit." },
+      { titre: "Ton modèle d’IA écrit les scènes", texte: "En une minute environ, tu as un storyboard à lire comme une bande : un bloc par scène, large comme sa durée." },
+      { titre: "Retouche ce que tu veux", texte: "Clique sur une scène pour changer son texte, ou demande la modification en une phrase. Tu peux toujours annuler." },
+      { titre: "Sors ton MP4", texte: "Choisis le format, une musique si tu veux, puis rends le film. Les scènes s’adaptent à chaque format." },
+    ],
+    etapesWeb: [
+      { titre: "Pars d’une idée", texte: "Décris le film en une phrase et ajoute tes images si tu en as. L’étude d’un site se fait dans l’app de bureau." },
+      { titre: "Ton modèle d’IA écrit les scènes", texte: "En une minute environ, tu as un storyboard à lire comme une bande : un bloc par scène, large comme sa durée." },
+      { titre: "Retouche ce que tu veux", texte: "Clique sur une scène pour changer son texte, ou demande la modification en une phrase. Tu peux toujours annuler." },
+      { titre: "Sors ton MP4", texte: "Choisis le format, une musique si tu veux, puis rends le film dans ce navigateur. Les scènes s’adaptent à chaque format." },
+    ],
+    dessin: { brief: "Portes ouvertes de l’atelier, le 14 mars", scenes: ["Accroche", "Produit", "Chiffres", "Fin"], avant: "Découvrez notre nouvelle gamme d’escaliers", demande: "titre plus court", apres: "Vos escaliers, sur mesure" },
+  },
+  credits: {
+    titre: "Crédits", lien: "Crédits et soutien",
+    intro: "MotionStudio est libre et gratuit. Voici qui le fait, qui le soutient et ce dont il se sert.",
+    soutenirTitre: "Soutenir le projet", soutenirTexte: "Un don aide à payer le temps passé sur le projet. Il n’ouvre aucune fonction : tout est déjà là, pour tout le monde.",
+    soutenir: "Faire un don", soutenirAide: "GitHub Sponsors : par mois ou une seule fois, 0 % de frais. Soutien volontaire, sans contrepartie. Pas de reçu fiscal.",
+    sponsors: "Sponsors", aucunSponsor: "Personne pour l’instant. Les sponsors publics sont cités ici, à chaque nouvelle version.",
+    auteur: "Auteur", auteurTexte: ", qui conçoit et développe MotionStudio.",
+    code: "Code", codeTexte: (l: string) => `Logiciel libre, sous licence ${l}.`, voirCode: "Voir le code source",
+    briques: "Construit avec", briquesAide: "Remotion et le Claude Agent SDK ne sont pas des logiciels libres.", voirLicences: "Toutes les licences",
+    roles: { rendu: "rendu des films", video: "lecture et écriture vidéo", etude: "étude des sites", voix: "voix gratuites", phonetique: "phonétique des voix", inference: "calcul des voix dans la page", interface: "interface", controle: "contrôle des storyboards", bureau: "app de bureau", claude: "connexion à un abonnement Claude", police: "police de l’interface" },
+    musiquesVoix: "Musiques et voix",
+    marques: "Claude est une marque d’Anthropic, ChatGPT une marque d’OpenAI. MotionStudio est un projet indépendant, sans lien avec Anthropic, OpenAI ni Remotion.",
+  },
   page: {
+    tuto: "Voir le tuto",
     titre: "Comment ça marche",
     intro: "MotionStudio fait des films courts de lancement ou d’explication, à partir d’un site ou d’un brief. Ton modèle d’IA écrit, le studio contrôle et rend. Pas de compte, pas de filigrane.",
     sections: [

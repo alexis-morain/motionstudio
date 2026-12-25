@@ -11,6 +11,7 @@ import { ecrireZip, lireZip, sansDossierRacine } from "./zip";
 import { lireCoutsProjet } from "./couts";
 import { coutsDeCopie } from "../couts-commun";
 import { etatPlafond } from "../claude/plafond";
+import { PLAFONDS } from "../couts-commun";
 import { FICHIER_TRAVAIL, JOURNAL, nombreDeVersions, travailEnCours } from "../web/projet-web";
 
 // travail : celui que mène la page du studio web (Claude, lot W7), lu dans web/travail.json.
@@ -44,7 +45,7 @@ export async function listerProjets(s: Stockage): Promise<ResumeProjet[]> {
 }
 
 // Détail d'un projet, au format attendu par le studio (ui/src/api.ts, Detail).
-export async function detailProjet(s: Stockage, nom: string) {
+export async function detailProjet(s: Stockage, nom: string, plafonds: { modele?: string; images?: string } = {}) {
   const r = await resumeProjet(s, nom);
   if (!r) return null;
   const fichiers = await s.lister(nom);
@@ -72,7 +73,9 @@ export async function detailProjet(s: Stockage, nom: string) {
     historique: await nombreDeVersions(s, nom), lint: await lireLintProjet(s, nom),
     // Coûts du projet (lot 0.5), comme le studio local : total par devise, dépense d'images (plafond de 0,50 € par film).
     ...coutsDuProjet((await lireCoutsProjet(s, nom)).postes),
-    plafondModele: etatPlafond(await lireTexte(s, nom, "projet.json"), await lireCoutsProjet(s, nom)),
+    // Plafonds réglés dans la page (localStorage, illisible d'ici) : reçus par la requête.
+    plafondImages: plafonds.images === "0" ? null : Number(plafonds.images) || PLAFONDS.images!.max,
+    plafondModele: etatPlafond(await lireTexte(s, nom, "projet.json"), await lireCoutsProjet(s, nom), plafonds.modele),
     dateStoryboard: fichiers.find((f) => f.chemin === "storyboard.json")?.modifie ?? 0,
     storyboardMd: await lireTexte(s, nom, "STORYBOARD.md") ?? "",
     rendu: rendu && { ...rendu, secondesDeCalcul: rendu.secondesDeCalcul ?? rendu.secondes },

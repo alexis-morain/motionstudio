@@ -1,6 +1,8 @@
 import type { Film } from "../../src/film/schema";
 import type { EtatPlafond } from "../../src/claude/plafond";
 import { estWeb } from "./web";
+import { ecrirePreferencesWeb, entetesPlafonds, preferencesWeb } from "./preferences";
+import type { Preferences } from "../../src/preferences-commun";
 import { langue } from "./i18n";
 
 export type Resume = {
@@ -23,6 +25,7 @@ export type Detail = Resume & {
   generes: Record<string, { type: "image" | "plan"; fichiers: string[]; prompt: string; date: string }>;
   coutImages: number;
   coutTotal: Record<string, number>;
+  plafondImages: number | null; // euros par film ; null : sans plafond
   plafondModele: EtatPlafond;
   versions: { n: number; date: string; format?: string; qualite?: string; secondesDeCalcul?: string; images?: number }[];
   dateStoryboard: number;
@@ -46,13 +49,13 @@ export type MarqueComplete = { nom: string; charte: { fond: string; texte: strin
 export type Media = { film: string; type: string; chemin: string; date: number };
 // coutInconnu : un prix manque pour un modèle utilisé ; le total est alors un minimum.
 export type Couts = { films: { film: string; total: Record<string, number>; claude?: Record<string, number>; coutInconnu?: boolean }[]; mois: { mois: string; total: Record<string, number>; coutInconnu?: boolean }[] };
-export type Reglages = { version: string; outils: Record<string, boolean>; elevenlabs: boolean; service: boolean; claude: { pret: boolean; branche: string; fournisseur?: string; modeles?: { standard?: string; fort?: string }; avertissementLibre?: "local" | "inconnu" }; plafonds: Record<string, { max: number; devise: string }>; mcp: string; dossiers: Record<string, string> };
+export type Reglages = { version: string; outils: Record<string, boolean>; elevenlabs: boolean; service: boolean; claude: { pret: boolean; branche: string; fournisseur?: string; modeles?: { standard?: string; fort?: string }; avertissementLibre?: "local" | "inconnu" }; preferences?: Preferences; prononciations?: [string, string][]; plafonds: Record<string, { max: number; devise: string }>; mcp: string; dossiers: Record<string, string> };
 export type Voix = { mac: { nom: string; langue: string }[]; elevenlabs: { id: string; nom: string }[]; gratuite?: boolean; service?: boolean; defaut?: { moteur: string; voix: string } };
 
 // Jeton de l'API, posé par le serveur dans la page à chaque lancement (lot 0.4) : exigé sur /api.
 export const jetonApi = () => document.querySelector<HTMLMetaElement>('meta[name="ms-jeton"]')?.content ?? "";
 // Langue de l'interface (lot 1.4) : le moteur la reçoit pour écrire dans cette langue ce que Claude adresse à l'utilisateur.
-export const avecJeton = (init: RequestInit = {}): RequestInit => ({ ...init, headers: { ...(init.headers as Record<string, string> | undefined), "x-ms-jeton": jetonApi(), "x-ms-langue": langue() } });
+export const avecJeton = (init: RequestInit = {}): RequestInit => ({ ...init, headers: { ...(init.headers as Record<string, string> | undefined), "x-ms-jeton": jetonApi(), "x-ms-langue": langue(), ...entetesPlafonds() } });
 
 async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
   const r = await fetch(chemin, avecJeton(init));
@@ -164,6 +167,14 @@ export const api = {
   supprimerEntree: (slug: string) => appel(`/api/bibliotheque/${slug}/supprimer`, json("POST", {})),
   medias: () => appel<{ fichiers: Media[]; musiques: Record<string, Musique>; bruitages: Record<string, { titre: string; nature: string; duree: number }> }>("/api/medias"),
   couts: () => appel<Couts>("/api/couts"),
-  reglages: () => appel<Reglages>("/api/reglages"),
+  reglages: async () => {
+    const r = await appel<Reglages>("/api/reglages");
+    if (!estWeb()) return r;
+    const [{ default: lexique }, { lireLexique }] = await Promise.all([import("../../src/voix/prononciation.txt?raw"), import("../../src/voix/prononciation-pure")]);
+    return { ...r, preferences: preferencesWeb(), prononciations: lireLexique(lexique) };
+  },
+  // Préférences : seuls les champs donnés changent, null remet la valeur d'usine. Rend les préférences complètes.
+  preferences: async (changements: Record<string, unknown>): Promise<Preferences> =>
+    (estWeb() ? ecrirePreferencesWeb(changements) : appel<Preferences>("/api/reglages/preferences", json("PUT", changements))),
   listeVoix: () => (estWeb() ? import("./voix-web").then((m) => m.listeVoixWeb() as Promise<Voix>) : appel<Voix>("/api/voix")),
 };

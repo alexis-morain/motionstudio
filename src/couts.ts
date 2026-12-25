@@ -3,12 +3,13 @@
 // (schéma, plafonds) dans couts-commun.ts, partagée avec le studio web. Plusieurs processus peuvent travailler sur le même
 // film (studio, MCP, terminal) : lecture et écriture se font sous un verrou, et les appels payés en cours sont réservés
 // dans un fichier à côté, pour que chaque processus compte aussi ceux des autres.
+import "./preferences"; // plafonds réglés par l'utilisateur
 import { Database } from "bun:sqlite";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ajouterPoste, lireCoutsTexte, type Couts, type LigneCout } from "./couts-commun";
 
-export { ajouterPoste, cumul, peutDepenser, PLAFONDS, POSTES, verifierPlafond, type Couts, type LigneCout, type Poste } from "./couts-commun";
+export { ajouterPoste, cumul, peutDepenser, PLAFONDS, plafondDuPoste, POSTES, verifierPlafond, type Couts, type LigneCout, type Poste } from "./couts-commun";
 
 const VERROU = ".couts.sqlite";
 const EN_COURS = ".couts-en-cours.json";

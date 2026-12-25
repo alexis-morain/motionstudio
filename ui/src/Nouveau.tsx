@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type MarqueResume, type Modele, type Musique, type Voix } from "./api";
 import { IconeRetour } from "./icones";
 import { message, tx } from "./i18n";
+import { OptionsVoix } from "./OptionsVoix";
 import { useCapacites } from "./capacites";
 import { departNouveau, reglagesDepart, type Source } from "./depart-nouveau";
 import { estWeb, lireReglageSauvegarde } from "./web";
@@ -75,8 +76,6 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
   };
 
   const valeurVoix = voixChoisie;
-  const voixFr = voix?.mac.filter((v) => v.langue === "fr_FR") ?? [];
-  const autres = voix?.mac.filter((v) => v.langue !== "fr_FR") ?? [];
 
   return (
     <div className="nouveau-page">
@@ -206,12 +205,9 @@ export function Nouveau({ cree, depart }: { cree: (nom: string) => void; depart?
             <label className="champ etroit"><span className="libelle">{tt.commun.voix}</span>
               <select value={voixChoisie} onChange={(e) => setVoixChoisie(e.target.value)}>
                 {!voix ? <option value={valeurVoix}>{t.chargementVoix}</option> : null}
-                {voixFr.length ? <optgroup label={t.voixMacFr}>{voixFr.map((v) => <option key={v.nom} value={`mac:${v.nom}`} translate="no">{v.nom}</option>)}</optgroup> : null}
-                {voix?.elevenlabs.length ? <optgroup label="ElevenLabs">{voix.elevenlabs.map((v) => <option key={v.id} value={`elevenlabs:${v.id}`} translate="no">{v.nom}</option>)}</optgroup> : null}
-                {autres.length ? <optgroup label={t.autresLangues}>{autres.map((v) => <option key={`${v.nom}${v.langue}`} value={`mac:${v.nom}`} translate="no">{v.nom} ({v.langue})</option>)}</optgroup> : null}
-                {voix?.gratuite ? <option value="gratuite:defaut">{tt.audio.voixGratuite(true)}</option> : null}
+                <OptionsVoix voix={voix} />
               </select>
-              <span className="aide-champ">{voix?.elevenlabs.length || estWeb() || versionPublique() ? "" : t.elevenlabsAide}</span>
+              <span className="aide-champ">{voix && !voix.elevenlabs.length && !estWeb() ? <a href="#/reglages/integrations">{t.elevenlabsAide}</a> : <a href="#/reglages/voix">{t.voixDefautLien}</a>}</span>
             </label>
           ) : null}
         </section>

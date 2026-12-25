@@ -14,6 +14,8 @@ import { storyboardMarkdown } from "../storyboard/generer";
 import { annulerDerniere, demandeGlobale } from "../storyboard/demande";
 import { formeDOnde } from "../rendu/forme";
 import { etatPlafond, reglerPlafond } from "../claude/plafond";
+import { ecrirePreferences } from "../preferences";
+import { plafondDuPoste } from "../couts-commun";
 import { lireCouts } from "../couts";
 import { coutsDeCopie } from "../couts-commun";
 import { listerVersions, revenirAVersion } from "../rendu/versions";
@@ -86,7 +88,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
   if (typeof jeton !== "string" || !/^[A-Za-z0-9_-]{16,}$/.test(jeton)) throw new Error("jeton de l'API absent, trop court ou mal formé (16 caractères au moins, lettres, chiffres, - et _)");
   const attendu = Buffer.from(jeton);
   const jetonValide = (j: string | null) => !!j && Buffer.byteLength(j) === attendu.length && timingSafeEqual(Buffer.from(j), attendu);
-  let voixEnCache: Promise<{ mac: { nom: string; langue: string }[]; elevenlabs: { id: string; nom: string }[]; gratuite: boolean; defaut: { moteur: string; voix: string } }> | null = null;
+  let voixEnCache: Promise<{ mac: { nom: string; langue: string }[]; elevenlabs: { id: string; nom: string }[]; gratuite: boolean }> | null = null;
   const travaux = new Map<string, Travail>();
   const formes = new Map<string, number[]>();
   let renduEnCours: string | null = null;
@@ -163,6 +165,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       dateStoryboard: existsSync(join(d, "storyboard.json")) ? statSync(join(d, "storyboard.json")).mtimeMs : 0,
       coutTotal: (lireJson(join(d, "couts.json"))?.postes ?? []).reduce((t: Record<string, number>, p: { cout: number; devise: string }) => ({ ...t, [p.devise]: Math.round(((t[p.devise] ?? 0) + p.cout) * 1000) / 1000 }), {}),
       coutImages: (lireJson(join(d, "couts.json"))?.postes ?? []).filter((p: { poste: string }) => p.poste === "images").reduce((t: number, p: { cout: number }) => t + p.cout, 0),
+      plafondImages: plafondDuPoste("images")?.max ?? null,
       plafondModele: etatPlafond(lireTexte(join(d, "projet.json")), lireCouts(d), process.env.MS_PLAFOND_FILM),
       historique: existsSync(join(d, "historique")) ? readdirSync(join(d, "historique")).filter((f) => f.endsWith(".json")).length : 0,
       storyboardMd: existsSync(join(d, "STORYBOARD.md")) ? readFileSync(join(d, "STORYBOARD.md"), "utf8") : "",
@@ -244,7 +247,12 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
           return repondre({ fichiers: mediasDesFilms(racine), musiques: lireMusiques(), bruitages });
         }
         if (morceaux[1] === "couts" && methode === "GET") return repondre(coutsDesFilms(racine));
-        if (morceaux[1] === "reglages" && methode === "GET") return repondre(await reglagesStudio(RACINE));
+        if (morceaux[1] === "reglages" && morceaux.length === 2 && methode === "GET") return repondre(await reglagesStudio(RACINE));
+        // Préférences (voix, prononciations, plafonds, moteur de rendu, langue) : écrites ici, relues par le moteur à chaque
+        // usage, donc sans redémarrage. Aucune clé ni aucun dossier ne passe par là : fenêtre de réglages de l'app.
+        if (morceaux[1] === "reglages" && morceaux[2] === "preferences" && morceaux.length === 3 && methode === "PUT") {
+          try { return repondre(ecrirePreferences(await requete.json())); } catch (e) { return erreur((e as Error).message); }
+        }
         if (morceaux[1] === "marques" && morceaux[2] && morceaux.length === 3) {
           const m = await import("../marques/marque");
           try {
@@ -278,9 +286,8 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             elevenlabs: v.elevenlabs,
             // Voix gratuite (Piper, dans la fenêtre) et voix par défaut de la plateforme (Windows : la gratuite, lot 0.6).
             gratuite: VOIX_GRATUITE !== null,
-            defaut: voixParDefaut(),
           }));
-          return repondre(await voixEnCache);
+          return repondre({ ...(await voixEnCache), defaut: voixParDefaut() });
         }
 
         if (morceaux[1] === "films" && morceaux.length === 2) {
