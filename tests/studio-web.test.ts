@@ -125,7 +125,6 @@ describe("studio web dans Chrome", () => {
 
     // Modification dans l'éditeur, enregistrée (PUT par le service worker, dans OPFS).
     await page.fill(`input[value="${TEXTE_ACCROCHE}"]`, "Modifié dans le navigateur");
-    await page.click("button:has-text('Enregistrer')");
     await page.waitForSelector(".etat-enregistre", { timeout: 60_000 });
 
     // Rendu dans la page.

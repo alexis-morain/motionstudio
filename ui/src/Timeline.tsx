@@ -123,7 +123,7 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
             {f.scenes.map((s, i) => (s.voix?.texte ? (
               <span key={i} className={`bloc-voix ${s.voix.fichier ? "" : "a-faire"}`} title={s.voix.texte}
                 style={{ left: x(places[i].debut + 0.25), width: Math.max(12, (s.voix.duree ?? s.voix.texte.split(/\s+/).length * 0.36) * pps) }}>
-                {s.voix.fichier ? <Onde nom={nom} fichier={s.voix.fichier} largeur={Math.max(12, (s.voix.duree ?? 1) * pps)} hauteur={20} /> : <small>{t.aSynthetiser}</small>}
+                {s.voix.fichier ? <Onde nom={nom} fichier={s.voix.fichier} largeur={Math.max(12, (s.voix.duree ?? 1) * pps)} hauteur={20} /> : <small>{(s.voix.duree ?? s.voix.texte.split(/\s+/).length * 0.36) * pps >= 86 ? t.aSynthetiser : "…"}</small>}
               </span>
             ) : null))}
           </div>

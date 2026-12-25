@@ -90,6 +90,8 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
   const jetonValide = (j: string | null) => !!j && Buffer.byteLength(j) === attendu.length && timingSafeEqual(Buffer.from(j), attendu);
   let voixEnCache: Promise<{ mac: { nom: string; langue: string }[]; elevenlabs: { id: string; nom: string }[]; gratuite: boolean }> | null = null;
   const travaux = new Map<string, Travail>();
+  // Dernier travail fini de chaque film, avec son issue : l'éditeur annonce « film prêt » ou l'échec (audit du 25/12).
+  const finis = new Map<string, { type: string; ok: boolean; fin: string }>();
   const formes = new Map<string, number[]>();
   let renduEnCours: string | null = null;
   const dossier = (nom: string) => join(racine, nom);
@@ -99,11 +101,13 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
 
   function demarrer(nom: string, type: string, args: string[]) {
     travaux.set(nom, { type, debut: new Date().toISOString() });
+    finis.delete(nom);
     // Rendu, contrôle et écriture d'une scène libre (aperçus) ouvrent un navigateur de rendu : un seul à la fois.
     if (["rendu", "contrôle", "scène libre", "modification", "doublage"].includes(type)) renduEnCours = nom;
     const langue = requeteCourante.getStore()?.langue;
-    lancer(args, () => {
+    lancer(args, (code) => {
       travaux.delete(nom);
+      finis.set(nom, { type, ok: !code, fin: new Date().toISOString() });
       if (renduEnCours === nom) renduEnCours = null;
     }, langue ? { MS_LANGUE_INTERFACE: langue } : undefined);
   }
@@ -161,6 +165,9 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       codes: codes(d, storyboard),
       generes: lireJson(join(d, "generes.json")) ?? {},
       versions: listerVersions(d),
+      // Les quatre formats rendus d'un coup (audit du 25/12), dans l'ordre des formats.
+      exports: FORMATS.map((f) => ({ format: f, fichier: `exports/film-${f.replace(":", "x")}.mp4` })).filter((e) => existsSync(join(d, e.fichier)))
+        .map((e) => ({ ...e, octets: statSync(join(d, e.fichier)).size })),
       reference: existsSync(join(d, "reference", "reference.mp4")) ? { video: "reference/reference.mp4", fiche: existsSync(join(d, "reference", "reference.md")) ? readFileSync(join(d, "reference", "reference.md"), "utf8") : "" } : null,
       dateStoryboard: existsSync(join(d, "storyboard.json")) ? statSync(join(d, "storyboard.json")).mtimeMs : 0,
       coutTotal: (lireJson(join(d, "couts.json"))?.postes ?? []).reduce((t: Record<string, number>, p: { cout: number; devise: string }) => ({ ...t, [p.devise]: Math.round(((t[p.devise] ?? 0) + p.cout) * 1000) / 1000 }), {}),
@@ -173,6 +180,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       lint: lint(nom),
       videos: existsSync(join(d, "videos")) ? readdirSync(join(d, "videos")).filter((f) => f.endsWith(".mp4")).map((f) => `videos/${f}`) : [],
       journal,
+      dernierTravail: finis.get(nom) ?? null,
     };
   }
 
@@ -558,10 +566,15 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
 
           if (action === "rendu" && methode === "POST") {
             if (renduEnCours) return erreur(`un rendu est déjà en cours (${renduEnCours}) : un seul à la fois`, 409);
-            const { musique, format, qualite, sousTitres, bruitages, qualiteMaximale } = await requete.json().catch(() => ({}));
+            const { musique, format, qualite, sousTitres, bruitages, qualiteMaximale, tousFormats } = await requete.json().catch(() => ({}));
             if (musique && musique !== "generee" && !lireMusiques()[musique]) return erreur(`musique inconnue « ${musique} »`);
             if (format && !["16:9", "4:5", "1:1", "9:16"].includes(format)) return erreur("format : 16:9, 4:5, 1:1 ou 9:16");
             if (qualite && !["720p", "1080p", "4k"].includes(qualite)) return erreur("qualité : 720p, 1080p ou 4k");
+            // Les quatre formats l'un après l'autre, copiés dans exports/ (un seul travail, donc un seul rendu à la fois).
+            if (tousFormats === true) {
+              demarrer(nom, "rendu", ["rendre", d, "--tous-formats", ...(musique ? ["--musique", musique] : []), ...(qualite ? ["--qualite", qualite] : [])]);
+              return repondre({ ok: true }, 202);
+            }
             demarrer(nom, "rendu", ["rendre", d, ...(musique ? ["--musique", musique] : []), ...(format ? ["--format", format] : []), ...(qualite ? ["--qualite", qualite] : []), ...(sousTitres === true ? ["--sous-titres"] : sousTitres === false ? ["--sans-sous-titres"] : []),
               ...(bruitages === true ? ["--bruitages"] : bruitages === false ? ["--sans-bruitages"] : []),
               // Qualité maximale (décision d'Alexis du 8/12) : moteur web et capture HTML-in-canvas, sur demande seulement.

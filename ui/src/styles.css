@@ -196,6 +196,10 @@ button:disabled { color: #a3a3a8; background: var(--app); border-color: var(--fi
 .liste-choix button { flex-direction: row; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: var(--r-champ); }
 .resultat { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
 .resultat video { width: 100%; border-radius: 8px; background: #000; }
+.exports-formats { list-style: none; margin: 4px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+/* Film rendu en tête de l'onglet Export : c'est ce qu'on vient chercher, avant les réglages d'un nouveau rendu. */
+.resultat.en-tete { margin: 0 0 22px; padding-bottom: 18px; border-bottom: 1px solid var(--filet); }
+.resultat.en-tete h3 { margin: 12px 0 0; }
 
 .bande { grid-column: 1; grid-row: 2; background: var(--panneau); border-top: 1px solid var(--filet); display: flex; flex-direction: column; min-width: 0; position: relative; }
 .bande-entete { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 0; font-size: 12.5px; color: var(--second); font-variant-numeric: tabular-nums; }
@@ -234,13 +238,14 @@ button:disabled { color: #a3a3a8; background: var(--app); border-color: var(--fi
 .depenses-panneau dd { margin: 0; font-weight: 550; font-variant-numeric: tabular-nums; }
 .depenses-panneau .lien { display: block; margin-top: 10px; }
 .depenses-erreur { color: var(--danger); font-size: 12.5px; margin: 0 0 12px; }
-.etat-enregistre { font-size: 13px; color: var(--second); padding: 0 6px; }
+.etat-enregistre, .etat-enregistrement { font-size: 13px; color: var(--second); padding: 0 6px; }
+.etat-enregistrement.erreur { color: var(--danger); }
 @media (max-width: 760px) {
   .studio { height: auto; grid-template-rows: auto auto 1fr; }
   .barre-studio { flex-wrap: wrap; row-gap: 8px; }
   .titre-studio { flex-basis: calc(100% - 110px); }
   .actions-studio { width: 100%; flex-wrap: wrap; gap: 8px; }
-  .actions-studio .etat-enregistre, .actions-studio .meta-studio { display: none; }
+  .actions-studio .etat-enregistre, .actions-studio .etat-enregistrement:not(.erreur), .actions-studio .meta-studio { display: none; }
   .actions-studio .segmente button { padding: 0 8px; }
   .bande-entete { flex-wrap: wrap; gap: 6px 16px; }
   .actions-studio .principal { margin-left: auto; }
@@ -296,7 +301,7 @@ textarea.code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .marque-transition { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; color: var(--second); background: var(--survol); border-radius: 4px; padding: 0 4px; line-height: 12px; white-space: nowrap; }
 .bloc-voix, .bloc-musique { position: absolute; top: 2px; height: 22px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 12%, var(--panneau)); overflow: hidden; }
 .bloc-voix.a-faire { background: transparent; border: 1px dashed var(--filet-fort); }
-.bloc-voix small { font-size: 11px; color: var(--second); padding: 0 4px; }
+.bloc-voix small { font-size: 11px; color: var(--second); padding: 0 4px; white-space: nowrap; }
 .bloc-musique { background: color-mix(in srgb, var(--encre) 6%, var(--panneau)); }
 .onde rect { fill: color-mix(in srgb, var(--accent) 70%, var(--encre)); }
 .bloc-musique .onde rect { fill: var(--second); }

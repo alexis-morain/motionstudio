@@ -23,6 +23,8 @@ import { DepensesFilm } from "./DepensesFilm";
 import { ta } from "./i18n/aide";
 import { ecartDuree } from "./visite-etapes";
 import { signalerEditeur } from "./Visite";
+import { annonceFin } from "./fin-travail";
+import { creerSauvegarde, type EtatSauvegarde } from "./sauvegarde";
 import { annuler, historiqueVide, noter, raccourci, retablir, type Historique } from "./historique";
 
 type Onglet = "scene" | "style" | "audio" | "medias" | "export";
@@ -54,16 +56,22 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   const [selection, setSelection] = useState(0);
   const [onglet, setOnglet] = useState<Onglet>("scene");
   const [voirReference, setVoirReference] = useState(false);
-  const [message, setMessage] = useState<{ ton: "ok" | "erreur"; texte: string } | null>(null);
+  const [message, setMessage] = useState<{ ton: "ok" | "erreur"; texte: string; voirFilm?: boolean } | null>(null);
   const lecteur = useRef<PlayerRef>(null);
 
-  const charger = useCallback(async () => {
+  // Date du storyboard lu sur le disque, envoyée à chaque enregistrement (écriture concurrente).
+  const dateLue = useRef<number | undefined>(undefined);
+  // `garder` : après notre propre enregistrement, le brouillon reste tel qu'il est à l'écran (le serveur retire les
+  // espaces de fin, ce qui mangerait l'espace qu'on vient de taper).
+  const lire = useCallback(async (garder: boolean) => {
     try {
       const x = await api.film(nom);
+      dateLue.current = x.dateStoryboard;
       setD(x);
-      setModifie((m) => { if (!m && x.storyboard) setBrouillon(x.storyboard); return m; });
+      if (!garder) setModifie((m) => { if (!m && x.storyboard) setBrouillon(x.storyboard); return m; });
     } catch (e) { setMessage({ ton: "erreur", texte: traduire((e as Error).message) }); }
   }, [nom]);
+  const charger = useCallback(() => lire(false), [lire]);
 
   useEffect(() => { charger(); }, [charger]);
   // Guide du premier film : l'éditeur dit où il en est (storyboard, travail, onglet, film rendu).
@@ -76,6 +84,19 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     const t = setInterval(() => { charger(); rafraichirListe(); }, 1500);
     return () => clearInterval(t);
   }, [d?.travail, charger, rafraichirListe]);
+
+  // Fin d'un travail du moteur (audit du 25/12) : le bandeau « lancé » laisse la place à l'issue, film prêt ou échec
+  // avec sa raison. Le studio web annonce ses fins lui-même (ci-dessous).
+  const suivi = useRef<string | null>(null);
+  useEffect(() => {
+    if (!d || estWeb()) return;
+    const a = annonceFin(suivi.current, d);
+    suivi.current = d.travail?.type ?? null;
+    if (!a) return;
+    if (a.ton === "erreur") setMessage({ ton: "erreur", texte: t.studio.echecTravail(travail(a.type), ligneJournal(a.raison)) });
+    else if (a.film) setMessage({ ton: "ok", texte: t.studio.filmPret, voirFilm: true });
+    else setMessage({ ton: "ok", texte: t.claudeWeb.fini(travail(a.type)) });
+  }, [d]);
 
   // Studio web (lot W7) : fin d'un travail Claude mené dans la page, annoncée en bandeau.
   useEffect(() => {
@@ -117,22 +138,53 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     setSelection((i) => Math.min(i, r.etat.scenes.length - 1));
   };
 
+  // Enregistrement automatique (audit du 25/12) : un storyboard valide part seul après une courte pause ; plus de
+  // bouton à cliquer avant chaque action. Les travaux du moteur lisent le disque : `agir` vide la file avant eux.
+  const brouillonVu = useRef<Film | null>(null);
+  brouillonVu.current = brouillon;
+  const travailEnCours = !!d?.travail;
+  const [etatSauvegarde, setEtatSauvegarde] = useState<EtatSauvegarde>("propre");
+  const sauvegarde = useMemo(() => creerSauvegarde<Film>({
+    delai: 900,
+    change: setEtatSauvegarde,
+    envoyer: async (film) => {
+      const r = await api.enregistrer(nom, film, dateLue.current);
+      enregistreIci.current = true;
+      // Une retouche faite pendant l'envoi reste « modifiée » : elle partira à son tour.
+      if (brouillonVu.current === film) {
+        setModifie(false);
+        if (r.ajustements.length) { setBrouillon(r.film); setMessage({ ton: "ok", texte: `${t.commun.enregistreOk} ${r.ajustements.map(traduire).join(t.commun.joindre)}` }); }
+      }
+      await lire(true);
+    },
+  }), [nom, lire]);
+  useEffect(() => {
+    // Pendant un travail du moteur, rien ne part : il peut réécrire le storyboard, l'envoi attend sa fin.
+    if (!brouillon || !modifie || travailEnCours) return;
+    if (validation?.success) sauvegarde.noter(brouillon); else sauvegarde.oublier();
+  }, [brouillon, modifie, validation, sauvegarde, travailEnCours]);
+  // Quitter l'éditeur ou fermer la fenêtre : ce qui attend part tout de suite.
+  useEffect(() => {
+    const f = () => { void sauvegarde.vider(); };
+    addEventListener("pagehide", f);
+    return () => { removeEventListener("pagehide", f); f(); };
+  }, [sauvegarde]);
+  const enregistrer = async () => {
+    if (await sauvegarde.vider()) return true;
+    setMessage({ ton: "erreur", texte: traduire(sauvegarde.erreur()?.message ?? "") });
+    return false;
+  };
+  useEffect(() => {
+    if (etatSauvegarde === "erreur") setMessage({ ton: "erreur", texte: traduire(sauvegarde.erreur()?.message ?? "") });
+  }, [etatSauvegarde, sauvegarde]);
+  const invalide = modifie && !!validation && !validation.success;
+
   const maj = (f: Film) => { if (brouillon) setHisto(noter(histo, brouillon, Date.now())); setBrouillon(f); setModifie(true); setMessage(null); };
   const agir = async (f: () => Promise<unknown>, ok?: string) => {
     setMessage(null);
+    if (!(await enregistrer())) return;
     try { await f(); if (ok) setMessage({ ton: "ok", texte: ok }); charger(); } catch (e) { setMessage({ ton: "erreur", texte: traduire((e as Error).message) }); }
   };
-  const enregistrer = async () => {
-    if (!brouillon) return;
-    await agir(async () => {
-      const r = await api.enregistrer(nom, brouillon, d?.dateStoryboard);
-      enregistreIci.current = true;
-      setBrouillon(r.film);
-      setModifie(false);
-      if (r.ajustements.length) setMessage({ ton: "ok", texte: `${t.commun.enregistreOk} ${r.ajustements.map(traduire).join(t.commun.joindre)}` });
-    }, t.commun.enregistreOk);
-  };
-
   // Raccourcis : Cmd+S enregistre, Cmd+Z et Maj+Cmd+Z annulent et rétablissent, Espace lit ou met en pause.
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -141,7 +193,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
       // Le lecteur a déjà son Espace quand il a le focus.
       if (!quoi || (quoi === "lecture" && (!lecteur.current || cible?.closest?.(".zone-apercu")))) return;
       e.preventDefault();
-      if (quoi === "enregistrer" && modifie && validation?.success) enregistrer();
+      if (quoi === "enregistrer") void enregistrer();
       if (quoi === "annuler") revenir(annuler);
       if (quoi === "retablir") revenir(retablir);
       if (quoi === "lecture") lecteur.current?.toggle();
@@ -207,13 +259,16 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
               <button type="button" className="icone" title={`${t.studio.refaire} (⇧+Cmd+Z)`} aria-label={t.studio.refaire} disabled={!histo.futur.length} onClick={() => revenir(retablir)}><IconeRetablir /></button>
             </span>
           ) : null}
-          {modifie ? <button type="button" disabled={!validation?.success} onClick={enregistrer} title="Cmd+S">{t.commun.enregistrer}</button> : <span className="etat-enregistre">{t.commun.enregistre}</span>}
+          {etatSauvegarde === "erreur" ? <button type="button" onClick={() => void enregistrer()} title="Cmd+S">{t.commun.enregistrer}</button>
+            : invalide ? <span className="etat-enregistrement erreur" role="status">{t.commun.aCorriger}</span>
+            : modifie ? <span className="etat-enregistrement" role="status">{t.commun.enregistrement}</span>
+            : <span className="etat-enregistre" role="status">{t.commun.enregistre}</span>}
           <button type="button" className="principal" data-visite="exporter" disabled={!brouillon} onClick={() => setOnglet("export")}><IconeExport /> {t.studio.exporter}</button>
         </div>
       </header>
 
       {estWeb() ? <TravailWeb /> : null}
-      {message ? <div className={`bandeau ${message.ton}`} role="status">{message.texte}<button type="button" className="lien" onClick={() => setMessage(null)}>{t.commun.fermer}</button></div> : null}
+      {message ? <div className={`bandeau ${message.ton}`} role="status"><span>{message.texte}{message.voirFilm ? <> <button type="button" className="lien" onClick={() => { setOnglet("export"); setMessage(null); }}>{t.studio.voirFilm}</button></> : null}</span><button type="button" className="lien" onClick={() => setMessage(null)}>{t.commun.fermer}</button></div> : null}
 
       {!brouillon ? (
         <main className="attente">
@@ -303,9 +358,9 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                     </Champ>
                   ) : null}
                   <ChampsScene s={scene} maj={majScene} d={d} />
-                  {scene.type === "libre" ? <Libre d={d} s={scene} position={selection + 1} agir={agir} modifie={modifie} /> : null}
-                  {scene.type === "image" || scene.type === "video" ? <Generer d={d} s={scene} position={selection + 1} agir={agir} modifie={modifie} /> : null}
-                  {scene.type !== "libre" || scene.fichier ? <Demande d={d} position={selection + 1} agir={agir} modifie={modifie} /> : null}
+                  {scene.type === "libre" ? <Libre d={d} s={scene} position={selection + 1} agir={agir} modifie={invalide} /> : null}
+                  {scene.type === "image" || scene.type === "video" ? <Generer d={d} s={scene} position={selection + 1} agir={agir} modifie={invalide} /> : null}
+                  {scene.type !== "libre" || scene.fichier ? <Demande d={d} position={selection + 1} agir={agir} modifie={invalide} /> : null}
                   {brouillon.voixOff ? (
                     <Champ libelle={t.studio.voixOff} aide={t.studio.voixOffAide}>
                       <textarea rows={3} maxLength={400} value={scene.voix?.texte ?? ""}
@@ -315,9 +370,9 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                 </>
               ) : null}
               {onglet === "style" ? <Style f={brouillon} maj={maj} d={d} agir={agir} /> : null}
-              {onglet === "audio" ? <Audio f={brouillon} maj={maj} d={d} agir={agir} modifie={modifie} /> : null}
+              {onglet === "audio" ? <Audio f={brouillon} maj={maj} d={d} agir={agir} modifie={invalide} /> : null}
               {onglet === "medias" ? <><Medias d={d} recharger={charger} agir={agir} ajouter={ajouter} /><ImporterFacecam d={d} agir={agir} /><PoserReference d={d} agir={agir} /></> : null}
-              {onglet === "export" ? <Export d={d} f={brouillon} musiques={musiques} agir={agir} modifie={modifie} /> : null}
+              {onglet === "export" ? <Export d={d} f={brouillon} musiques={musiques} agir={agir} modifie={invalide} /> : null}
             </div>
           </aside>
 
@@ -336,7 +391,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                     {typesDisponibles(d).map((x) => <option key={x} value={x}>{nomsScenes()[x]}</option>)}
                   </select>
                 </label>
-                <Controle d={d} agir={agir} modifie={modifie} />
+                <Controle d={d} agir={agir} modifie={invalide} />
                 <Reecrire d={d} agir={agir} compact />
               </span>
             </div>
@@ -736,6 +791,27 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
   }, []);
   return (
     <>
+      {d.etat === "film" && !enCours ? (
+        <div className="resultat en-tete">
+          <h3>{t.tonFilm}</h3>
+          <video src={`/media/${d.nom}/film.mp4?v=${d.modifie}#t=1.5`} controls preload="metadata" />
+          <a className="bouton" data-visite="telecharger" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
+          {d.exports?.length && !estWeb() ? (
+            <>
+            <p className="aide">{t.autresFormats}</p>
+            <ul className="exports-formats" aria-label={t.tousFormats}>
+              {d.exports.map((e) => (
+                <li key={e.format}><a href={`/media/${d.nom}/${e.fichier}?v=${d.modifie}`} download={`${d.nom}-${e.format.replace(":", "x")}.mp4`}>{e.format}</a> <span className="aide">{t.poids((e.octets / 1e6).toLocaleString(langue(), { maximumFractionDigits: 1 }))}</span></li>
+              ))}
+            </ul>
+            </>
+          ) : null}
+          {d.rendu?.format && d.rendu.format !== f.format ? <p className="aide">{t.autreFormat(d.rendu.format, f.format)}</p> : null}
+          <p className="aide">{d.rendu ? t.renduEn(d.rendu.secondesDeCalcul ?? "") : ""}{d.rendu?.son ? t.son(d.rendu.son.integre) : ""}</p>
+          {d.rendu?.credit ? <p className="credit">{t.credit(credit(d.rendu.credit))}</p> : null}
+          {d.rendu?.problemes.length ? <p className="erreur">{d.rendu.problemes.map(traduire).join(tx().commun.joindre)}</p> : null}
+        </div>
+      ) : null}
       <h3>{t.qualite}</h3>
       <Segmente nom={t.qualite} valeur={qualite} maj={setQualite}
         options={[{ v: "720p", l: "720p" }, { v: "1080p", l: "1080p" }, { v: "4k", l: "4K" }]} />
@@ -760,6 +836,11 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
       <button type="button" className="principal grand" data-visite="rendre" disabled={!!d.travail || modifie || !!progresWeb} onClick={() => agir(() => api.rendre(d.nom, musique, f.format, qualite, qualiteMaximale && maximale.disponible), estWeb() ? t.renduWeb : t.renduLance)}>
         <IconeExport /> {enCours || progresWeb ? t.enCours : modifie ? t.enregistreAvant : t.rendre}
       </button>
+      {estWeb() ? null : (
+        <>
+          <button type="button" className="second-export" disabled={!!d.travail || modifie} title={t.tousFormatsAide} onClick={() => agir(() => api.rendreTousFormats(d.nom, musique, qualite), t.tousFormatsLance)}><IconeExport /> {t.tousFormats}</button>
+        </>
+      )}
       {progresWeb ? <p className="aide" role="status">{t.progresWeb(travail(progresWeb.etape), Math.round(progresWeb.progression * 100))}</p> : null}
       <button type="button" className="second-export" onClick={() => agir(() => api.exporter(d.nom))}><IconeExport /> {t.exporterProjet}</button>
       {d.sousTitres?.length ? (
@@ -768,16 +849,6 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
         ))}</p>
       ) : null}
       {enCours ? <p className="aide">{derniere(d)}</p> : null}
-      {d.etat === "film" && !enCours ? (
-        <div className="resultat">
-          <video src={`/media/${d.nom}/film.mp4?v=${d.modifie}#t=1.5`} controls preload="metadata" />
-          <a className="bouton" data-visite="telecharger" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
-          {d.rendu?.format && d.rendu.format !== f.format ? <p className="aide">{t.autreFormat(d.rendu.format, f.format)}</p> : null}
-          <p className="aide">{d.rendu ? t.renduEn(d.rendu.secondesDeCalcul ?? "") : ""}{d.rendu?.son ? t.son(d.rendu.son.integre) : ""}</p>
-          {d.rendu?.credit ? <p className="credit">{t.credit(credit(d.rendu.credit))}</p> : null}
-          {d.rendu?.problemes.length ? <p className="erreur">{d.rendu.problemes.map(traduire).join(tx().commun.joindre)}</p> : null}
-        </div>
-      ) : null}
       {d.versions.length > 1 ? (
         <>
           <h3>{t.versions}</h3>

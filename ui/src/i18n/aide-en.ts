@@ -5,8 +5,8 @@ import type { TextesAide } from "./aide-fr";
 export const aideEn: TextesAide = {
   bienvenue: {
     titre: "A website or an idea becomes a launch film",
-    texte: "Paste a website address, or describe your film in one sentence. Your AI model writes the storyboard, the studio checks the figures and the layout, then renders an MP4 in 16:9, 4:5, 1:1 or 9:16. Everything runs on your machine, no account needed.",
-    texteWeb: "Describe your film in one sentence. Your AI model writes the storyboard, the studio checks the figures and the layout, then renders an MP4 in 16:9, 4:5, 1:1 or 9:16, in this browser, no account needed.",
+    texte: "Paste a website address, or describe your film in one sentence. Your AI model writes the storyboard, the studio checks the figures and the layout, then renders an MP4 in 16:9, 4:5, 1:1 or 9:16. Everything runs on your machine, no account needed. Free, no watermark, no credits.",
+    texteWeb: "Describe your film in one sentence. Your AI model writes the storyboard, the studio checks the figures and the layout, then renders an MP4 in 16:9, 4:5, 1:1 or 9:16, in this browser, no account needed. Free, no watermark, no credits.",
     cheminAria: "How a film gets made",
     chemin: [
       { titre: "Studying the site", texte: "Colors, font, logo, screenshots and figures taken from the page." },

@@ -6,8 +6,8 @@ import type { IdEtape } from "../visite-etapes";
 export const aideFr = {
   bienvenue: {
     titre: "Un site ou une idée devient un film de lancement",
-    texte: "Donne l’adresse d’un site, ou décris ton film en une phrase. Ton modèle d’IA écrit le storyboard, le studio vérifie les chiffres et la mise en page, puis rend un MP4 en 16:9, 4:5, 1:1 ou 9:16. Tout se passe sur ta machine, sans compte.",
-    texteWeb: "Décris ton film en une phrase. Ton modèle d’IA écrit le storyboard, le studio vérifie les chiffres et la mise en page, puis rend un MP4 en 16:9, 4:5, 1:1 ou 9:16, dans ce navigateur, sans compte.",
+    texte: "Donne l’adresse d’un site, ou décris ton film en une phrase. Ton modèle d’IA écrit le storyboard, le studio vérifie les chiffres et la mise en page, puis rend un MP4 en 16:9, 4:5, 1:1 ou 9:16. Tout se passe sur ta machine, sans compte. Gratuit, sans filigrane ni crédits.",
+    texteWeb: "Décris ton film en une phrase. Ton modèle d’IA écrit le storyboard, le studio vérifie les chiffres et la mise en page, puis rend un MP4 en 16:9, 4:5, 1:1 ou 9:16, dans ce navigateur, sans compte. Gratuit, sans filigrane ni crédits.",
     cheminAria: "Comment un film se fait",
     chemin: [
       { titre: "L’étude du site", texte: "Couleurs, police, logo, captures et chiffres repris de la page." },

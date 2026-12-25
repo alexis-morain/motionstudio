@@ -81,7 +81,7 @@ async function importerEtGenerer(nom: string, langue: "fr" | "en") {
   const choisie = await page.locator("select:has(option[value='gratuite:defaut'])").inputValue();
   expect(choisie).toBe("gratuite:defaut");
   // Film importé dont le storyboard est ajusté à l'ouverture : « Enregistre d'abord » tant qu'il n'est pas enregistré.
-  if (!(await page.locator("button:has-text('Générer les voix')").isEnabled())) { await page.click(".actions-studio button:has-text('Enregistrer')"); await page.waitForSelector(".etat-enregistre", { timeout: 15_000 }); }
+  await page.waitForSelector(".etat-enregistre", { timeout: 15_000 });
   const t0 = Date.now();
   await page.click("button:has-text('Générer les voix')");
   await page.waitForSelector("text=Voix générées, sous-titres calés.", { timeout: 300_000 });

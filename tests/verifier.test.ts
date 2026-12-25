@@ -43,10 +43,10 @@ describe("Chrome de rendu : essai de 5 s", () => {
     expect(p.ok).toBe(true);
     expect(p.detail).toContain("répond");
   });
-  test("celui de Remotion bloque, Playwright répond : ✗ non bloquant, le moteur bascule, commande donnée", () => {
+  test("celui de Remotion bloque, Playwright répond : prêt (✓), le moteur bascule, commande donnée pour gagner l'essai de 5 s", () => {
     const pw = "/cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell";
     const p = point(avec({ sondeChrome: bloque, chromePlaywright: { chemin: pw, sonde: repond } }), "Chrome");
-    expect(p.ok).toBe(false);
+    expect(p.ok).toBe(true);
     expect(p.bloquant).toBe(false);
     expect(p.detail).toContain("pas de réponse en 5 s");
     expect(p.detail).toContain("Playwright");

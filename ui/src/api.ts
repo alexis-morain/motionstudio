@@ -19,6 +19,8 @@ export type Detail = Resume & {
     images: { image: string; alt: string }[]; sections: { titre: string; image: string }[]; citations: { texte: string; auteur: string }[];
   };
   projet: Projet;
+  /** Dernier travail fini et son issue (studio local) ; absent du studio web, qui annonce ses fins lui-même. */
+  dernierTravail?: { type: string; ok: boolean; fin: string } | null;
   storyboard: Film | null;
   codes: Record<string, string>;
   historique: number;
@@ -27,6 +29,8 @@ export type Detail = Resume & {
   coutTotal: Record<string, number>;
   plafondImages: number | null; // euros par film ; null : sans plafond
   plafondModele: EtatPlafond;
+  /** Les quatre formats rendus d'un coup (studio local). */
+  exports?: { format: string; fichier: string; octets: number }[];
   versions: { n: number; date: string; format?: string; qualite?: string; secondesDeCalcul?: string; images?: number }[];
   dateStoryboard: number;
   reference: null | { video: string; fiche: string };
@@ -95,6 +99,7 @@ export const api = {
   rendre: (nom: string, musique: string, format: string, qualite = "1080p", qualiteMaximale = false) => estWeb()
     ? import("./rendu-web").then((m) => m.rendreDansLeNavigateur(nom, qualite, { captureHtml: qualiteMaximale, musique }))
     : appel(`/api/films/${nom}/rendu`, json("POST", { musique: musique || undefined, format, qualite, ...(qualiteMaximale ? { qualiteMaximale: true } : {}) })),
+  rendreTousFormats: (nom: string, musique: string, qualite = "1080p") => appel(`/api/films/${nom}/rendu`, json("POST", { tousFormats: true, musique: musique || undefined, qualite })),
   // Export et import d'un projet en zip (studio web et studio local, même couche de stockage).
   // Studio web : un lien <a download> ne passe pas par le service worker (le serveur de fichiers répond à sa place,
   // vu le 8/12 dans Chrome), d'où la lecture par fetch puis un lien blob:.

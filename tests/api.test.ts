@@ -455,3 +455,57 @@ describe("préférences réglées dans le studio", () => {
     } finally { if (avant === undefined) delete process.env.MS_PREFERENCES; else process.env.MS_PREFERENCES = avant; }
   });
 });
+
+// Audit du 25/12 (lot A1) : la fin d'un travail est gardée, pour que l'éditeur dise « film prêt » ou l'échec.
+describe("dernier travail fini", () => {
+  let fins: ((code: number) => void)[];
+  beforeEach(() => {
+    fins = [];
+    api = creerApi({ racine, jeton: JETON, lancer: (args, fin) => { lances.push(args); if (fin) fins.push(fin); } });
+  });
+  const detail = async () => (await req("/api/films/demo")).json();
+
+  test("aucun travail fini : rien à dire", async () => {
+    expect((await detail()).dernierTravail).toBeNull();
+  });
+  test("un rendu réussi est gardé avec son type, puis le travail n'est plus en cours", async () => {
+    await req("/api/films/demo/rendu", json("POST", {}));
+    expect((await detail()).dernierTravail).toBeNull();
+    fins[0](0);
+    const d = await detail();
+    expect(d.travail).toBeNull();
+    expect(d.dernierTravail).toMatchObject({ type: "rendu", ok: true });
+    expect(Date.parse(d.dernierTravail.fin)).toBeGreaterThan(0);
+  });
+  test("un code de sortie non nul est un échec", async () => {
+    await req("/api/films/demo/rendu", json("POST", {}));
+    fins[0](1);
+    expect((await detail()).dernierTravail).toMatchObject({ type: "rendu", ok: false });
+  });
+  test("un nouveau travail efface le précédent", async () => {
+    await req("/api/films/demo/rendu", json("POST", {}));
+    fins[0](1);
+    await req("/api/films/demo/lint", json("POST", {}));
+    expect((await detail()).dernierTravail).toBeNull();
+  });
+});
+
+// Audit du 25/12 (lot A3) : les quatre formats d'un coup depuis l'interface, fichiers listés pour le téléchargement.
+describe("rendu des quatre formats", () => {
+  test("tousFormats lance « rendre --tous-formats » avec la musique et la qualité, sans format", async () => {
+    lances.length = 0;
+    expect((await req("/api/films/demo/rendu", json("POST", { tousFormats: true, musique: "wallpaper", qualite: "720p", format: "4:5" }))).status).toBe(202);
+    expect(lances.at(-1)).toEqual(["rendre", join(racine, "demo"), "--tous-formats", "--musique", "wallpaper", "--qualite", "720p"]);
+  });
+  test("les fichiers d'exports/ sont listés dans l'ordre des formats, avec leur taille", async () => {
+    expect((await (await req("/api/films/demo")).json()).exports).toEqual([]);
+    mkdirSync(join(racine, "demo", "exports"), { recursive: true });
+    writeFileSync(join(racine, "demo", "exports", "film-9x16.mp4"), "abc");
+    writeFileSync(join(racine, "demo", "exports", "film-16x9.mp4"), "abcdef");
+    writeFileSync(join(racine, "demo", "exports", "scene-02.mp4"), "x");
+    expect((await (await req("/api/films/demo")).json()).exports).toEqual([
+      { format: "16:9", fichier: "exports/film-16x9.mp4", octets: 6 },
+      { format: "9:16", fichier: "exports/film-9x16.mp4", octets: 3 },
+    ]);
+  });
+});

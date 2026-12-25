@@ -103,9 +103,11 @@ function pointChrome(s: Sondes): Point {
   // Le moteur remplace le Chrome de Remotion ou celui de l'app ; un MS_CHROME posé par l'utilisateur et bloqué reste bloquant.
   const secours = s.chromePlaywright?.sonde.ok ? s.chromePlaywright.chemin : null;
   const bascule = !impose && !!secours;
-  const detail = `ne répond pas (${s.sondeChrome.raison}), ${source} : ${s.chrome}`
-    + (bascule ? " ; le moteur passera par celui de Playwright, qui répond" : s.chromePlaywright && !secours ? " ; celui de Playwright non plus" : "");
-  return { nom, ok: false, bloquant: !bascule, detail, correction: secours ? `export MS_CHROME=${secours}` : contournementChrome(null) };
+  // Bascule possible : tout marche, la ligne reste en ✓ (audit du 25/12 : un ✗ inquiétait alors que le film sort) ; la
+  // commande évite seulement de reperdre l'essai de 5 s à chaque travail.
+  const detail = bascule ? `celui de Playwright, qui répond : ${secours} ; celui de ${source} ne répond pas (${s.sondeChrome.raison})`
+    : `ne répond pas (${s.sondeChrome.raison}), ${source} : ${s.chrome}` + (s.chromePlaywright && !secours ? " ; celui de Playwright non plus" : "");
+  return { nom, ok: bascule, bloquant: !bascule, detail, correction: secours ? `export MS_CHROME=${secours}` : contournementChrome(null) };
 }
 
 export function formaterPoints(points: Point[]): { texte: string; code: number } {

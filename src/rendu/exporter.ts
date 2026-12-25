@@ -101,7 +101,8 @@ export async function exporterTousFormats(dossier: string, rendre: (dossier: str
   const sorties: string[] = [];
   mkdirSync(join(dossier, "exports"), { recursive: true });
   try {
-    for (const format of FORMATS) {
+    // Le format du film en dernier : film.mp4 reste celui que le storyboard annonce.
+    for (const format of [...FORMATS.filter((f) => f !== formatOrigine), ...FORMATS.filter((f) => f === formatOrigine)]) {
       writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), format }, null, 2));
       console.log(`format ${format} (${dimensions(format).largeur}×${dimensions(format).hauteur})`);
       if (!(await rendre(dossier))) throw new Error(`rendu ${format} en échec (voir rendu.json)`);

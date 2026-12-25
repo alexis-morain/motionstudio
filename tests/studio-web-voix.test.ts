@@ -201,7 +201,6 @@ describe("studio web : voix, sous-titres, écran enregistré dans la page", () =
 
     // 3. Scène vidéo ajoutée, enregistrée, film rendu dans la page.
     await page.click("button:has-text('Ajouter au film')");
-    await page.click(".actions-studio button:has-text('Enregistrer')");
     await page.waitForSelector(".etat-enregistre", { timeout: 10_000 });
     await page.click(".actions-studio button.principal");
     await page.click("button:has-text('Rendre le MP4')");
