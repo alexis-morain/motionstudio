@@ -73,6 +73,18 @@ describe("cadre des scènes libres dans le studio", () => {
     await page.close();
   }, 120_000);
 
+  test("vignettes : la scène libre n'est exécutée que dans l'aperçu, ni dans la timeline ni dans la planche", async () => {
+    const { page } = await ouvrir("fenetre-par-le-dom");
+    await page.waitForSelector(".bloc-vignette .vignette-libre");
+    await page.waitForTimeout(1_000);
+    expect(await page.locator("iframe[title='scène libre']").count()).toBe(1);
+    await page.getByRole("radio", { name: "Planche", exact: true }).click();
+    await page.waitForSelector(".planche .vignette-libre");
+    await page.waitForTimeout(1_000);
+    expect(await page.locator(".planche iframe, .bloc-vignette iframe").count()).toBe(0);
+    await page.close();
+  }, 120_000);
+
   test("fenetre-par-le-dom : connexion, image et code en ligne bloqués, signalés sur l'image et au studio", async () => {
     const { page, journal } = await ouvrir("fenetre-par-le-dom");
     expect(await texteDuCadre(page, /bloqué par le bac à sable \(connect-src\)/)).toContain("bloqué par le bac à sable (connect-src)");
@@ -126,7 +138,8 @@ describe("cadre des scènes libres dans le studio", () => {
       await page.waitForSelector("text=la scène ne répond plus", { timeout: 60_000 });
       // Retiré au bout du délai du cadre (4 s sans réponse), pas avant ; la borne haute laisse la place à la charge
       // (chargement du cadre et de sa scène compris), la page du studio doit rester vivante tout du long.
-      expect(Date.now() - debut).toBeGreaterThanOrEqual(DELAI_CADRE_MS);
+      // Une seconde de marge : `debut` est pris une fois le cadre vu, un peu après le départ de son délai.
+      expect(Date.now() - debut).toBeGreaterThanOrEqual(DELAI_CADRE_MS - 1_000);
       expect(Date.now() - debut).toBeLessThan(45_000);
       expect(await page.evaluate(() => 1 + 1)).toBe(2);
       expect(await page.$("iframe[title='scène libre']")).toBeNull();

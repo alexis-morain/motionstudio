@@ -23,7 +23,7 @@ export async function traduireFilm(f: Film, source: Langue, cible: Langue, appel
 }
 
 // Ce qui ne suit pas le film dans sa copie : rendus, voix synthétisées (elles changent de langue), coûts, journal.
-const NON_COPIES = new Set(["film.mp4", "voix", "vignette.jpg", "rendu.json", "lint.json", "planche.png", "couts.json", "travail.log", "CREDITS.txt", "sous-titres.srt", "sous-titres.vtt"]);
+const NON_COPIES = new Set(["demandes.json", "variantes.json", "directions.json", "pack", "exports", "film.mp4", "voix", "vignette.jpg", "rendu.json", "lint.json", "planche.png", "couts.json", "travail.log", "CREDITS.txt", "sous-titres.srt", "sous-titres.vtt"]);
 
 function lireJson(fichier: string): Record<string, unknown> {
   return existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")) : {};

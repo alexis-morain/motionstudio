@@ -3,12 +3,16 @@
 // Partie pure, partagée par le moteur (preferences.ts, disque) et le studio web (ui/src/preferences.ts, navigateur).
 import type { VoixOff } from "./voix/gratuite";
 
+/** Chrome de rendu vu bloqué : son chemin, sa taille et sa date (un Chrome mis à jour est réessayé), et quand. */
+export type ChromeBloque = { chemin: string; taille: number; date: number; vu: number };
+
 export type Preferences = {
   langue?: "fr" | "en"; // langue de l'interface, pour la fenêtre de réglages de l'app ; absente : celle du système
   voix?: VoixOff; // voix off proposée à la création d'un film
   prononciations?: [string, string][]; // « mot écrit », « ce que la voix lit »
   plafonds?: { modele?: number; musique?: number; images?: number }; // par film ; 0 : sans plafond
   rendu?: "web" | "serveur"; // absent : choix automatique
+  chromeBloque?: ChromeBloque; // tenu par le moteur (chrome-sonde.ts) : un constat, jamais un programme à lancer
 };
 export const POSTES_REGLABLES = ["modele", "musique", "images"] as const;
 export const PLAFOND_MAX = 1000;
@@ -34,6 +38,10 @@ const CHAMPS: { [K in keyof Required<Preferences>]: (v: unknown) => Required<Pre
       r[k] = n;
     }
     return r;
+  },
+  chromeBloque: (v) => {
+    if (!objet(v) || !ligne(v.chemin, 2000) || ![v.taille, v.date, v.vu].every((n) => typeof n === "number" && Number.isFinite(n))) throw refus("Chrome bloqué");
+    return { chemin: v.chemin, taille: v.taille as number, date: v.date as number, vu: v.vu as number };
   },
   prononciations: (v) => {
     if (!Array.isArray(v) || v.length > PRONONCIATIONS_MAX) throw refus(`prononciations (${PRONONCIATIONS_MAX} au plus)`);

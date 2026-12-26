@@ -13,10 +13,13 @@ import { nomsScenes, resumeScene } from "./Editeur";
 import { secondes, tx } from "./i18n";
 import { useImageLecteur } from "./lecteur";
 import { avecJeton } from "./api";
+import { formeVignette } from "./storyboard-images";
+import { Vignette } from "./Vignette";
 
 const sec = secondes;
 /** Gouttière des noms de pistes, à gauche : rien n'y est posé, les noms ne recouvrent plus le début du film. */
 const GOUTTIERE = 92;
+const HAUTEUR_VIGNETTE = 46;
 
 function Onde({ nom, fichier, largeur, hauteur }: { nom: string; fichier: string; largeur: number; hauteur: number }) {
   const [c, setC] = useState<number[]>([]);
@@ -35,9 +38,9 @@ function Onde({ nom, fichier, largeur, hauteur }: { nom: string; fichier: string
   );
 }
 
-export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, defautsDe }: {
-  f: Film; nom: string; selection: number; selectionner: (i: number) => void; majDuree: (i: number, d: number) => void;
-  lecteur: RefObject<PlayerRef | null>; defautsDe: (i: number) => string[];
+export function Timeline({ f, vignettes, nom, selection, selectionner, majDuree, lecteur, defautsDe, fige }: {
+  f: Film; vignettes: Film | null; nom: string; selection: number; selectionner: (i: number) => void; majDuree: (i: number, d: number) => void;
+  lecteur: RefObject<PlayerRef | null>; defautsDe: (i: number) => string[]; fige?: boolean;
 }) {
   const t = tx().timeline;
   const courtes = tx().transitionsCourtes;
@@ -50,6 +53,8 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
   // Un bloc s'arrête où la scène suivante commence (le chevauchement de la transition se lit sur la piste
   // des transitions) : aucun bloc n'en cache un autre.
   const largeurBloc = (i: number) => ((i < places.length - 1 ? places[i + 1].debut : places[i].fin) - places[i].debut) * pps - 4;
+  const format = dimensions(f.format);
+  const forme = (i: number) => formeVignette(largeurBloc(i), HAUTEUR_VIGNETTE, format.largeur / format.hauteur);
   const coupes = useMemo(() => coupesDuFilm(f), [f]);
   const sons = useMemo(() => (f.bruitages ? reperesBruitages(f) : []), [f]);
   const cartons = useMemo(() => {
@@ -99,12 +104,16 @@ export function Timeline({ f, nom, selection, selectionner, majDuree, lecteur, d
             <div key={i} role="listitem" className={`bloc-scene ${i === selection ? "active" : ""}`} style={{ left: x(places[i].debut), width: largeurBloc(i) }}>
               <button type="button" className="bloc-corps" onClick={() => selectionner(i)} aria-current={i === selection} title={resumeScene(s)}>
                 <span className="bloc-haut"><strong>{nomsScenes()[s.type]}</strong><span>{sec(s.duree)} s</span></span>
-                <span className="bloc-texte">{resumeScene(s)}</span>
+                <span className="bloc-bas">
+                  {vignettes ? <span className="bloc-vignette" style={{ width: forme(i).largeur, height: HAUTEUR_VIGNETTE }}><Vignette nom={nom} film={vignettes} scene={i} /></span> : null}
+                  <span className={vignettes && !forme(i).texte ? "visuellement-cache" : "bloc-texte"}>{resumeScene(s)}</span>
+                </span>
                 {defautsDe(i).length ? <span className="tuile-lint" title={defautsDe(i).join("\n")}>{t.miseEnPage}</span> : null}
               </button>
-              <span className="poignee" role="slider" aria-label={t.dureeScene(i + 1)} aria-valuenow={s.duree} aria-valuemin={bornesDuree(s)[0]} aria-valuemax={20}
-                tabIndex={0} onPointerDown={glisser(i, s)}
+              <span className="poignee" role="slider" aria-label={t.dureeScene(i + 1)} aria-valuenow={s.duree} aria-valuemin={bornesDuree(s)[0]} aria-valuemax={20} aria-disabled={fige || undefined}
+                tabIndex={fige ? -1 : 0} onPointerDown={fige ? undefined : glisser(i, s)}
                 onKeyDown={(e) => {
+                  if (fige) return;
                   const [min, max] = bornesDuree(s);
                   if (e.key === "ArrowRight") majDuree(i, Math.min(max, Math.round((s.duree + 0.1) * 10) / 10));
                   if (e.key === "ArrowLeft") majDuree(i, Math.max(min, Math.round((s.duree - 0.1) * 10) / 10));

@@ -16,6 +16,7 @@ import { storyboardMarkdown } from "./markdown";
 
 // Lecture, assemblage et contrôles purs : assembler.ts (partagés avec le studio web, lot W7).
 export { assembler, extraireJson, MAX_LIBRES, type Reglages } from "./assembler";
+import { lireStructure, reglagesStructure } from "../modeles-structure";
 import { sourcesStoryboard, verifierStoryboard, type Reglages } from "./assembler";
 
 // STORYBOARD.md : pur, partagé avec le studio web (src/storyboard/markdown.ts).
@@ -80,7 +81,7 @@ export async function genererStoryboard(dossier: string, briefDonne: string, app
     etude = await charteDuSujet(dossier, claude);
   }
   const brief = briefDonne || String(projet.brief ?? "");
-  const opts: OptionsStoryboard = options ?? { modele: projet.modele, voix: !!projet.voixOff, duree: lireDuree(projet.duree), langue: projet.langue, reglages: { format: projet.format, maquettes: projet.maquettes, voixOff: projet.voixOff ?? null } };
+  const opts: OptionsStoryboard = options ?? { modele: projet.modele, voix: !!projet.voixOff, duree: lireDuree(projet.duree), langue: projet.langue, reglages: { ...reglagesStructure(projet), format: projet.format, maquettes: projet.maquettes, voixOff: projet.voixOff ?? null } };
   if (opts.reglages) for (const k of Object.keys(opts.reglages) as (keyof Reglages)[]) if (opts.reglages[k] === undefined) delete opts.reglages[k];
   // Kit de marque (lot 5.1) : son ton et ses faits validés entrent dans le prompt ; les faits comptent comme sources.
   let marque: { sources: string; kit: DonneesStoryboard["marque"] } = { sources: "", kit: null };
@@ -100,7 +101,7 @@ export async function genererStoryboard(dossier: string, briefDonne: string, app
     etude: etudePourPrompt(etude), brief,
     options: { modele: opts.modele, voix: opts.voix, duree: opts.duree, langue: opts.langue, voixOff: opts.reglages?.voixOff ?? null },
     bibliotheque: listerBibliotheque(opts.bibliotheque ?? RACINE_BIBLIOTHEQUE).map(({ slug, meta }) => ({ slug, meta })),
-    marque: marque.kit, briefGuide: guide, reference: lireFicheReference(dossier),
+    marque: marque.kit, briefGuide: guide, reference: lireFicheReference(dossier), structure: lireStructure(projet.structure),
   };
   let derniereErreur = "";
   const qui = await quiRepond(claude, "storyboard");

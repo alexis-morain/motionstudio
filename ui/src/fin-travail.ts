@@ -21,3 +21,7 @@ export function annonceFin(suivi: string | null, d: EtatTravail): Annonce | null
   }
   return { ton: "ok", type: suivi, film: !!issue && suivi === "rendu" };
 }
+
+// Travaux qui réécrivent le storyboard sur le disque : une retouche faite pendant serait refusée à la fin.
+const REECRIVENT = ["préparation", "storyboard", "voix off", "modification", "scène libre", "face caméra", "rendu"];
+export const reecritLeFilm = (type: string | null | undefined): boolean => !!type && REECRIVENT.includes(type);

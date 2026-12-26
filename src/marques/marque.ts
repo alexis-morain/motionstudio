@@ -1,6 +1,7 @@
 // Kits de marque (lot 5.1) : marques/<slug>/marque.json garde la charte, le logo, les polices, le ton, les préférences
 // de voix et de musique, et les faits validés d'une marque. Un film peut en partir sans refaire l'étude du site.
 // Les chemins du kit (logo, polices) sont relatifs au dossier de la marque, comme ceux d'un film le sont à son dossier.
+import { langueDuTexte, reconnaitreLangue } from "../langue/langue";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import { z } from "zod";
@@ -15,7 +16,7 @@ const chemin = z.string().min(1).refine((c) => !isAbsolute(c) && !c.split(/[\\/]
 
 export const fait = z.object({
   texte: z.string().trim().min(1).max(300),
-  source: z.string().trim().min(1).describe("URL de la source, ou « Alexis » pour un fait donné par lui"),
+  source: z.string().trim().min(1).describe("URL de la source, ou qui a donné le fait"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date attendue en AAAA-MM-JJ"),
 });
 
@@ -25,6 +26,7 @@ export const marqueSchema = z.object({
   charte: da.omit({ police: true, logo: true }),
   logo: chemin.nullable().default(null),
   polices: z.array(police.extend({ fichiers: z.array(z.object({ poids: z.string().regex(/^\d{3}( \d{3})?$/), chemin })).min(1) })).default([]),
+  langue: z.string().optional().describe("Langue du site étudié : celle des films de la marque, sauf brief dans une autre langue"),
   ton: z.string().trim().max(400).default(""),
   voix: z.object({ moteur: z.enum(["mac", "elevenlabs"]), voix: z.string().min(1) }).nullable().default(null),
   musique: z.string().min(1).nullable().default(null).describe("Nom du catalogue musiques/ ou « generee »"),
@@ -78,16 +80,21 @@ function copier(depuis: string, vers: string) {
 
 const CHARTE_CLES = ["fond", "texte", "accent", "logoFond", "surface", "bordure", "texteSecondaire", "rayon", "ombre", "palette"] as const;
 
+const aplatir = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+/** Nom de la marque dans le titre d'une page (« L'annuaire … – SaaS Radar », « MotionStudio : ton site, … ») : le morceau
+ *  qui se retrouve dans l'adresse, sinon le plus court. */
+export const nomCourt = (titre: string | undefined, url: string): string => {
+  const morceaux = (titre ?? "").split(/\s[–—|·-]\s|\s?:\s/).map((x) => x.trim()).filter(Boolean);
+  const hote = aplatir(url.replace(/^https?:\/\//, "").split("/")[0]);
+  const deLAdresse = morceaux.find((m) => aplatir(m).length > 2 && hote.includes(aplatir(m)));
+  return (deLAdresse ?? [...morceaux].sort((a, b) => a.length - b.length)[0] ?? "").slice(0, 60);
+};
+
 /**
  * Enregistre l'étude d'un film (etude.json) comme marque : charte, logo et police sont repris, les fichiers copiés dans
  * marques/<slug>/. Les faits démarrent vides. Une marque existante n'est écrasée qu'avec `ecraser` ; ses faits, son
  * ton, sa voix et sa musique sont alors conservés (seule la partie « site » est rafraîchie).
  */
-const nomCourt = (titre?: string) => {
-  const morceaux = (titre ?? "").split(/\s[–—|-]\s|:\s/).map((x) => x.trim()).filter(Boolean);
-  return (morceaux.length > 1 ? morceaux.at(-1)! : morceaux[0] ?? "").slice(0, 60);
-};
-
 export function marqueDepuisEtude(dossierFilm: string, slug: string, racine = RACINE_MARQUES, options: { ecraser?: boolean } = {}): Marque {
   const d = dossierMarque(slug, racine);
   const existe = existsSync(join(d, "marque.json"));
@@ -109,8 +116,7 @@ export function marqueDepuisEtude(dossierFilm: string, slug: string, racine = RA
   const avant = existe ? lireMarque(slug, racine) : null;
   const medias = mediasDeLEtude(dossierFilm, etude, d);
   return ecrireMarque(slug, {
-    // Le titre d'une page est souvent long (« L'annuaire … – SaaS Radar ») : on garde la marque, après le dernier tiret.
-    nom: avant?.nom ?? (nomCourt(etude.titre) || slug), charte: charte as Marque["charte"], logo, polices,
+    nom: avant?.nom ?? (nomCourt(etude.titre, etude.url ?? "") || slug), charte: charte as Marque["charte"], logo, polices, ...(etude.langue ? { langue: etude.langue } : {}),
     ton: avant?.ton ?? "", voix: avant?.voix ?? null, musique: avant?.musique ?? null, faits: avant?.faits ?? [],
     site: medias.site ?? avant?.site ?? null, images: fusionnerImages(avant?.images ?? [], medias.images),
   }, racine);
@@ -197,7 +203,7 @@ export function etudeDepuisMarque(slug: string, dossierFilm: string, racine = RA
   const { fond, texte, accent, logoFond, ...charteEnrichie } = marque.charte;
   const brief = options.brief ?? "";
   const etude: Etude = {
-    url: site?.url ?? "", date: new Date().toISOString(), langue: "fr", titre: options.titre ?? marque.nom, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
+    url: site?.url ?? "", date: new Date().toISOString(), langue: reconnaitreLangue(brief) ?? marque.langue ?? langueDuTexte(sourcesDeMarque(marque), marque.ton), titre: options.titre ?? marque.nom, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
     texteSource: [brief, sourcesDeMarque(marque)].filter(Boolean).join("\n"),
     palette: { fond, texte, accent }, police, policeSource: marque.polices.length ? "site" : "repli",
     logo, logoFond: logoFond ?? null, captures, images, sections: [], citations: [],

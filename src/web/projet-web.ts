@@ -1,5 +1,8 @@
 // Projets du studio web (lot W7), partie légère (servie aussi par le service worker, sans React ni Remotion) : création
 // d'un projet sans site, travail en cours mené par la page (marque et journal dans le projet), annulation d'une retouche.
+import { lireArticle } from "../etude/article";
+import { langueDuTexte } from "../langue/langue";
+import { FICHIER_FIL, filDepuis, marquerAnnulee } from "../storyboard/fil-demandes";
 import { lireDuree } from "../modeles";
 import { preparerFilm, sansCodes } from "../film/preparation";
 import type { Film } from "../film/schema";
@@ -55,7 +58,7 @@ export async function travailEnCours(s: Stockage, nom: string, maintenant = Date
 
 // ─── Projet sans site : création ───────────────────────────────────────────
 
-export type CorpsCreation = { titre?: string; brief?: string; modele?: string; format?: string; maquettes?: string; voixOff?: Film["voixOff"]; duree?: unknown; langue?: string; briefGuide?: unknown; nom?: string };
+export type CorpsCreation = { titre?: string; brief?: string; modele?: string; format?: string; maquettes?: string; voixOff?: Film["voixOff"]; duree?: unknown; langue?: string; briefGuide?: unknown; article?: unknown; nom?: string };
 
 const slug = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 export const CHEMIN_FIGTREE = "polices/figtree-variable.woff2";
@@ -64,6 +67,7 @@ export const CHEMIN_FIGTREE = "polices/figtree-variable.woff2";
 export async function creerProjetSansSite(s: Stockage, c: CorpsCreation, police: Blob, modeles: Record<string, { format: string }>): Promise<string> {
   const titre = String(c.titre ?? "").trim();
   const brief = String(c.brief ?? "").trim();
+  const article = lireArticle(c.article);
   if (!titre && !brief) throw new Error("un titre ou un brief est attendu");
   const modele = c.modele ?? "lancement";
   if (!modeles[modele]) throw new Error(`modèle inconnu « ${modele} »`);
@@ -82,9 +86,10 @@ export async function creerProjetSansSite(s: Stockage, c: CorpsCreation, police:
     format: c.format ?? modeles[modele].format, maquettes: c.maquettes ?? "plat", voixOff: c.voixOff ?? null, duree,
   });
   await s.ecrire(nom, CHEMIN_FIGTREE, police);
+  const texteSource = [brief, article?.texte].filter(Boolean).join("\n");
   const etude: Etude = {
-    url: "", date: new Date().toISOString(), langue: "fr", titre: titre || nom, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
-    texteSource: brief, palette: { fond: "#f7f5f0", texte: "#1a1a1a", accent: "#ff5b2e" },
+    url: "", date: new Date().toISOString(), langue: langueDuTexte(brief, article?.texte), titre: titre || nom, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
+    texteSource, ...(article ? { article } : {}), palette: { fond: "#f7f5f0", texte: "#1a1a1a", accent: "#ff5b2e" },
     police: { famille: "Figtree", fichiers: [{ poids: "300 900", chemin: CHEMIN_FIGTREE }] }, policeSource: "repli",
     logo: null, logoFond: null, captures: null, images: [], sections: [], citations: [],
   } as Etude;
@@ -138,6 +143,8 @@ export async function annulerProjet(s: Stockage, nom: string): Promise<string> {
   const { film } = preparerFilm(JSON.parse((await lireTexte(s, nom, derniere))!));
   await ecrireStoryboard(s, nom, film);
   await s.supprimer(nom, derniere);
+  const fil = filDepuis(await lireTexte(s, nom, FICHIER_FIL));
+  if (fil.length) await ecrireJson(s, nom, FICHIER_FIL, marquerAnnulee(fil, derniere.replace("historique/", "")));
   const quoi = derniere.match(/-scene-(\d+)\.json$/)?.[1];
   return quoi ? `modification annulée (scène ${quoi})` : "modification annulée";
 }

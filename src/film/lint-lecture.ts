@@ -1,7 +1,8 @@
 // Lecture sûre des mesures de la sonde de mise en page (finitions web) : messages venus du cadre de rendu isolé, où
-// tourne le code des scènes libres. Sans dépendance à l'exécution (types seulement) : le protocole du cadre, lu aussi
+// tourne le code des scènes libres. Sans dépendance lourde à l'exécution (types, et zones-reseaux.ts qui n'importe rien) : le protocole du cadre, lu aussi
 // par la configuration de Vite (CSP), l'importe.
 import type { Cote, Defaut } from "./mise-en-page";
+import { RESEAUX } from "./zones-reseaux";
 
 // Ce que la sonde écrit pour une image : ses défauts, ou l'erreur qui l'a empêchée de mesurer.
 export type LigneLint = { image: number; defauts: Defaut[]; erreur?: string };
@@ -24,6 +25,10 @@ export function lireDefaut(x: unknown): Defaut | null {
   if (d.regle === "chevauchement" && chaine(d.autre)) return { regle: "chevauchement", texte, autre: court(d.autre) };
   if (d.regle === "mot-coupe" && chaine(d.mot)) return { regle: "mot-coupe", texte, mot: court(d.mot) };
   if (d.regle === "sous-titres" && nombre(d.depassement)) return { regle: "sous-titres", texte, depassement: Math.round(d.depassement) };
+  if (d.regle === "zone-masquee" && COTES.has(d.cote as Cote) && Array.isArray(d.reseaux)) {
+    const reseaux = RESEAUX.filter((r) => (d.reseaux as unknown[]).includes(r));
+    if (reseaux.length) return { regle: "zone-masquee", texte, cote: d.cote as Cote, reseaux };
+  }
   return null;
 }
 

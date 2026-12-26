@@ -4,6 +4,7 @@
 // de mise en page compris (fait par la page dans le cadre de rendu isolé, `controle`), police Google de la charte du
 // sujet (chargée par la page, `police`) ; ce que le web n'a pas encore :
 // bibliothèque, kits de marque. Coûts dans couts.json du projet. Pur : navigateur et Bun.
+import { sujetDeLEtude } from "../etude/article";
 import { appelA, quiRepond } from "../claude/designation";
 import type { Claude, Niveau, ReponseClaude } from "../claude/types";
 import { estDefinitive } from "../claude/types";
@@ -14,7 +15,9 @@ import { preparerFilm } from "../film/preparation";
 import { dureeFilmImages, FPS, type Film, type Format, type Scene } from "../film/schema";
 import type { Etude } from "../etude/etudier";
 import { validerCharte } from "../etude/charte-validation";
+import { lireStructure, reglagesStructure } from "../modeles-structure";
 import { extraireJson, raisonRefus, sourcesStoryboard, verifierStoryboard, type Reglages } from "../storyboard/assembler";
+import { ajouterAuFil, avecFil, demandeGlobale, FICHIER_FIL, filDepuis, garderFichiers } from "../storyboard/fil-demandes";
 import { lireBriefGuide } from "../storyboard/brief";
 import { chiffresNonSources, citationsNonSources, motsBannis } from "../storyboard/controles";
 import { boucleSceneLibre, retourRelecture, type ImageVue, type Outils, type ResultatLibre } from "../libre/boucle";
@@ -125,7 +128,7 @@ export async function charteProjet(c: ContexteClaude): Promise<Etude> {
   for (let essai = 1; essai <= 3; essai++) {
     c.journal?.(`charte du sujet : essai ${essai}/3, appel ${appelA(await quiRepond(c.claude, "charte"))}…`);
     try {
-      const r = await appeler(c, "charte", { titre: etude.titre, brief: etude.texteSource, ...(derniere ? { refus: derniere } : {}) }, `charte du sujet (essai ${essai})`);
+      const r = await appeler(c, "charte", { titre: etude.titre, brief: sujetDeLEtude(etude), ...(derniere ? { refus: derniere } : {}) }, `charte du sujet (essai ${essai})`);
       const { charte, erreurs } = validerCharte(extraireJson(r.texte));
       if (charte && !erreurs.length) {
         const { police: famille, ton, fond, texte, accent, ...enrichie } = charte;
@@ -222,7 +225,7 @@ export async function storyboardProjet(c: ContexteClaude, briefDonne = ""): Prom
   if (projet.sansSite && !etude.charteSujet) etude = await charteProjet(c);
   const brief = briefDonne || String(projet.brief ?? "");
   if (briefDonne && briefDonne !== projet.brief) await ecrireJson(s, nom, "projet.json", { ...projet, brief: briefDonne });
-  const reglages: Reglages = { format: projet.format as Film["format"], maquettes: projet.maquettes as Film["maquettes"], voixOff: (projet.voixOff ?? null) as Film["voixOff"] };
+  const reglages: Reglages = { ...reglagesStructure(projet), format: projet.format as Film["format"], maquettes: projet.maquettes as Film["maquettes"], voixOff: (projet.voixOff ?? null) as Film["voixOff"] };
   for (const k of Object.keys(reglages) as (keyof Reglages)[]) if (reglages[k] === undefined) delete reglages[k];
   const opts = { modele: projet.modele as string | undefined, voix: !!projet.voixOff, duree: lireDuree(projet.duree), reglages };
   const guide = lireBriefGuide(projet.briefGuide);
@@ -230,7 +233,7 @@ export async function storyboardProjet(c: ContexteClaude, briefDonne = ""): Prom
   const donnees: DonneesRoutes["storyboard"] = {
     etude: etudePourPrompt(etude), brief,
     options: { modele: opts.modele, voix: opts.voix, duree: opts.duree, langue: projet.langue as string | undefined, voixOff: reglages.voixOff ?? null },
-    bibliotheque: [], marque: null, briefGuide: guide, reference: await lireJson(s, nom, "reference/fiche.json"),
+    bibliotheque: [], marque: null, briefGuide: guide, reference: await lireJson(s, nom, "reference/fiche.json"), structure: lireStructure(projet.structure),
   };
   const ecrites = new Map<string, Scene>();
   let derniere = "";
@@ -284,35 +287,24 @@ export async function storyboardProjet(c: ContexteClaude, briefDonne = ""): Prom
 
 // ─── Retouche d'une scène, historique ──────────────────────────────────────
 
-const GLOBALES: [RegExp, string][] = [
-  [/\b(9:16|16:9|4:5|1:1|format|vertical|carré|paysage)\b/i, "le format se change en haut du studio"],
-  [/\bvoix off\b|\bvoix (de|d’|d')?\s?(femme|homme)|\bchange[rz]? la voix\b/i, "la voix se règle dans l’onglet Audio"],
-  [/\bdurée du film\b|\bfilm (plus )?(court|long)\b/i, "la durée du film se règle à la création ou dans les durées des scènes"],
-  [/\bmusique\b/i, "la musique se choisit dans l’onglet Export"],
-];
-
-function garderFichiers(avant: Scene, apres: Record<string, unknown>): Record<string, unknown> {
-  const r = { ...apres };
-  for (const k of ["capture", "desktop", "mobile", "image", "fichier", "debut"] as const) if (k in avant) r[k] = (avant as Record<string, unknown>)[k];
-  if (avant.type === "sections" && Array.isArray(r.cartes)) {
-    r.cartes = (r.cartes as { legende?: string }[]).map((x, i) => ({ ...x, image: avant.cartes[Math.min(i, avant.cartes.length - 1)].image }));
-  }
-  const voix = r.voix as { texte?: string } | undefined;
-  if (avant.voix?.texte && voix?.texte === avant.voix.texte) r.voix = avant.voix;
-  else if (voix?.texte) r.voix = { texte: voix.texte };
-  return r;
-}
-
-async function garderVersion(s: Stockage, nom: string, i: number) {
+async function garderVersion(s: Stockage, nom: string, i: number): Promise<string> {
   const n = (await s.lister(nom)).filter((f) => /^historique\/[^/]+\.json$/.test(f.chemin)).length + 1;
   const b = await s.lire(nom, "storyboard.json");
-  if (b) await s.ecrire(nom, `historique/${String(n).padStart(4, "0")}-${new Date().toISOString().replace(/[:.]/g, "-")}-scene-${i + 1}.json`, b);
+  const version = `${String(n).padStart(4, "0")}-${new Date().toISOString().replace(/[:.]/g, "-")}-scene-${i + 1}.json`;
+  if (b) await s.ecrire(nom, `historique/${version}`, b);
+  return version;
 }
 
 /** Retouche d'une scène demandée en langage courant (comme `ms demande`) ; version d'avant gardée dans historique/. */
 export async function retoucheProjet(c: ContexteClaude, i: number, demande: string): Promise<{ scene: Scene; essais: number }> {
-  const globale = GLOBALES.find(([r]) => r.test(demande))?.[1];
+  const globale = demandeGlobale(demande);
   if (globale) throw new Error(`demande qui touche tout le film : ${globale}`);
+  const { scene, essais } = await avecFil(i + 1, demande,
+    async (x) => { await ecrireJson(c.s, c.nom, FICHIER_FIL, ajouterAuFil(filDepuis(await lireTexte(c.s, c.nom, FICHIER_FIL)), x)); }, () => retoucher(c, i, demande));
+  return { scene, essais };
+}
+
+async function retoucher(c: ContexteClaude, i: number, demande: string): Promise<{ scene: Scene; essais: number; version: string }> {
   const f = await lireFilm(c.s, c.nom);
   const avant = f.scenes[i];
   if (!avant) throw new Error(`scène ${i + 1} hors du film (1 à ${f.scenes.length})`);
@@ -320,9 +312,9 @@ export async function retoucheProjet(c: ContexteClaude, i: number, demande: stri
     const code = await lireTexte(c.s, c.nom, avant.fichier) ?? "";
     const r = await ecrireLibreWeb(c, f, i, { modification: { demande, code } });
     if (!r.reussi) throw r.arret ?? new Error(r.erreur ?? "scène libre : modification impossible");
-    await garderVersion(c.s, c.nom, i);
+    const version = await garderVersion(c.s, c.nom, i);
     const g = await ecrireStoryboard(c.s, c.nom, r.film);
-    return { scene: g.scenes[i], essais: r.essais };
+    return { scene: g.scenes[i], essais: r.essais, version };
   }
   const etude = await lireJson<Etude>(c.s, c.nom, "etude.json") ?? ({} as Etude);
   const projet = await lireJson<{ brief?: string }>(c.s, c.nom, "projet.json") ?? {};
@@ -347,11 +339,11 @@ export async function retoucheProjet(c: ContexteClaude, i: number, demande: stri
       const controle = await controler(c, g);
       const defauts = controle.defauts.filter((m) => m.startsWith(`scène ${i + 1} :`));
       if (defauts.length) throw new Error(`mise en page : ${defauts.join(" ; ")}`);
-      await garderVersion(c.s, c.nom, i);
+      const version = await garderVersion(c.s, c.nom, i);
       const h = await ecrireStoryboard(c.s, c.nom, g);
       if (controle.lint) await ecrireLintProjet(c.s, c.nom, controle.lint);
       c.journal?.(`scène ${i + 1} modifiée (essai ${essai})`);
-      return { scene: h.scenes[i], essais: essai };
+      return { scene: h.scenes[i], essais: essai, version };
     } catch (e) {
       if (estDefinitive(e)) throw e;
       derniere = raisonRefus(e);
@@ -364,7 +356,7 @@ export async function retoucheProjet(c: ContexteClaude, i: number, demande: stri
 // ─── Doublage ──────────────────────────────────────────────────────────────
 
 // Ce qui ne suit pas le film dans sa copie : rendus, voix (elles changent de langue), coûts, journal, travail en cours.
-const NON_COPIES = /^(film\.mp4|vignette\.jpg|rendu\.json|lint\.json|planche\.png|couts\.json|travail\.log|CREDITS\.txt|film\.srt|film\.vtt|sous-titres\.(srt|vtt)|voix\/.*|rendus\/.*|web\/.*|historique\/.*)$/;
+const NON_COPIES = /^(demandes\.json|variantes\.json|directions\.json|pack\/.*|exports\/.*|film\.mp4|vignette\.jpg|rendu\.json|lint\.json|planche\.png|couts\.json|travail\.log|CREDITS\.txt|film\.srt|film\.vtt|sous-titres\.(srt|vtt)|voix\/.*|rendus\/.*|web\/.*|historique\/.*)$/;
 
 /** Copie doublée du projet dans une autre langue (`<nom>-<langue>`) ; rend le nom de la copie. */
 export async function doublerProjet(c: ContexteClaude, code: string): Promise<string> {

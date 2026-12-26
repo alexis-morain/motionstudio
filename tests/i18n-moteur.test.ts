@@ -150,6 +150,8 @@ describe("messages du moteur en anglais", () => {
     ];
     for (const [fr, en] of cas) expect(traduireMessage(fr, "en")).toBe(en);
     expect(traduireTravail("étude", "en")).toBe("website study");
+    expect(traduireMessage("modification impossible après 3 essais : le chiffre « 48 » n'apparaît pas dans le site ni dans le brief ; mot banni : « unique »", "en"))
+      .toBe('edit failed after 3 attempts: the figure "48" is not on the website or in the brief; banned word: "unique"');
   });
   // Service auto-hébergé : ce qu'il répond quand une clé de fournisseur manque (textes de service/src, sans « bêta »).
   test("service non configuré : les sept messages du service, en anglais", () => {

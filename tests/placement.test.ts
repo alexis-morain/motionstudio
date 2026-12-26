@@ -60,10 +60,10 @@ describe("étapes en format empilé : la colonne occupe la hauteur disponible", 
       }
     }
   });
-  test("9:16 : la colonne reste hors des 18 % du bas (interface des réseaux)", async () => {
+  test("9:16 : la colonne reste hors des 27 % du bas (interface des réseaux)", async () => {
     const { colonneEtapes } = await import("../src/scenes/placement");
     const k = colonneEtapes(cadreDe(1080, 1920), 3, true);
-    expect(k.zoneBas).toBeLessThanOrEqual(1920 * 0.82);
+    expect(k.zoneBas).toBeLessThanOrEqual(1920 * 0.73);
   });
 });
 

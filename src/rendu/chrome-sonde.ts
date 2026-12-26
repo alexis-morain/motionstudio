@@ -4,9 +4,10 @@
 // (requestAnimationFrame) ; s'il bloque, le chrome-headless-shell de Playwright (installé pour l'étude des sites) prend
 // le relais, sinon une erreur dit quoi faire. `ms verifier` fait le même essai.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { ecrirePreferences, preferencesDuDisque } from "../preferences";
 
 type Env = Record<string, string | undefined>;
 export type Sonde = { ok: true; ms: number } | { ok: false; raison: string };
@@ -87,30 +88,58 @@ export function chercherShellPlaywright(env: Env = process.env, plateforme: stri
 export const contournementChrome = (playwright: string | null) =>
   playwright ? `export MS_CHROME=${playwright}` : "bunx playwright install chromium-headless-shell, puis MS_CHROME=<chemin du chrome-headless-shell>";
 
+export type ChoixChrome = { chemin: string | null; note?: string; bloque?: true };
+
 /**
  * Chrome à passer à Remotion (`chemin` null : le sien, inchangé). MS_CHROME posé : pris sans essai. Le Chrome de
  * Remotion bloque : celui de Playwright s'il répond, avec une ligne pour le journal ; sinon ErreurChrome.
+ * `dejaBloque` : vu bloqué par un travail récent, le secours est essayé d'abord (sans repayer les 5 s).
  */
 export async function choisirChromeDuRendu(o: {
-  msChrome?: string; chromeRemotion: string | null; sonder?: (chemin: string) => Promise<Sonde>; playwright?: () => string | null;
-}): Promise<{ chemin: string | null; note?: string }> {
+  msChrome?: string; chromeRemotion: string | null; dejaBloque?: boolean; sonder?: (chemin: string) => Promise<Sonde>; playwright?: () => string | null;
+}): Promise<ChoixChrome> {
   if (o.msChrome) return { chemin: o.msChrome };
   if (!o.chromeRemotion) return { chemin: null };
   const sonder = o.sonder ?? ((c: string) => sonderChrome(c));
+  const secours = o.playwright ?? (() => chercherShellPlaywright());
+  if (o.dejaBloque) {
+    const pw = secours();
+    if (pw && (await sonder(pw)).ok) return { chemin: pw, bloque: true };
+  }
   const r = await sonder(o.chromeRemotion);
   if (r.ok) return { chemin: null };
-  const pw = (o.playwright ?? (() => chercherShellPlaywright()))();
+  const pw = secours();
   if (pw) {
     const r2 = await sonder(pw);
-    if (r2.ok) return { chemin: pw, note: `Chrome de Remotion sans réponse (${r.raison}) : rendu avec le chrome-headless-shell de Playwright, ${pw}` };
+    if (r2.ok) return { chemin: pw, bloque: true, note: `Chrome de Remotion sans réponse (${r.raison}) : rendu avec le chrome-headless-shell de Playwright, ${pw}` };
   }
   const quoi = pw ? `ni celui de Playwright (${pw}). Contournement : MS_CHROME=<chemin d'un autre chrome-headless-shell>, ou redémarrer la machine`
     : `et aucun chrome-headless-shell de Playwright n'est installé. Contournement : ${contournementChrome(null)}`;
   throw new ErreurChrome(`le Chrome de rendu ne répond pas (${o.chromeRemotion} : ${r.raison}), ${quoi}`);
 }
 
+// Chrome bloqué gardé une semaine dans preferences.json (audit du 25/12) : chaque travail est un processus neuf et
+// repayait l'essai de 5 s. Le secours n'est pas écrit, il est recherché à chaque fois.
+const MEMOIRE_MS = 7 * 86_400_000;
+
+/** `chemin` a-t-il été vu bloqué récemment, sans avoir changé depuis ? */
+export function chromeRetenu(chemin: string, maintenant = Date.now()): boolean {
+  const b = preferencesDuDisque().chromeBloque;
+  if (!b || b.chemin !== chemin || maintenant - b.vu > MEMOIRE_MS) return false;
+  try { const s = statSync(chemin); return s.size === b.taille && s.mtimeMs === b.date; } catch { return false; }
+}
+
+/** Garde le constat, ou l'efface quand ce Chrome répond de nouveau. Un disque plein n'empêche pas le rendu. */
+export function retenirChrome(chemin: string, bloque: boolean, maintenant = Date.now()): void {
+  try {
+    if (!bloque) { if (preferencesDuDisque().chromeBloque) ecrirePreferences({ chromeBloque: null }); return; }
+    const s = statSync(chemin);
+    ecrirePreferences({ chromeBloque: { chemin, taille: s.size, date: s.mtimeMs, vu: maintenant } });
+  } catch { /* on repaiera l'essai */ }
+}
+
 // Une sonde par processus : le premier rendu ou contrôle paie l'essai (moins d'une seconde quand Chrome répond).
-let choix: Promise<{ chemin: string | null; note?: string }> | null = null;
+let choix: Promise<ChoixChrome> | null = null;
 let bascule: string | null = null;
 
 /** Chrome choisi par la sonde quand celui de Remotion bloque (null sinon). Lu par chromeDuRendu. */
@@ -131,7 +160,10 @@ export async function preparerChromeDuRendu(): Promise<void> {
         await (await import("@remotion/renderer")).ensureBrowser();
         remotion = trouverChrome(TRAVAIL ?? RACINE) ?? trouverChrome(process.cwd());
       }
-      const c = await choisirChromeDuRendu({ chromeRemotion: remotion });
+      const dejaBloque = !!remotion && chromeRetenu(remotion);
+      const c = await choisirChromeDuRendu({ chromeRemotion: remotion, dejaBloque });
+      // Le constat gardé n'est pas rajeuni tant qu'il sert : au bout d'une semaine, le Chrome de Remotion est réessayé.
+      if (remotion && !(dejaBloque && c.bloque)) retenirChrome(remotion, !!c.bloque);
       if (c.note) console.log(c.note);
       bascule = c.chemin;
       return c;

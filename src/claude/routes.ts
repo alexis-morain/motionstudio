@@ -16,8 +16,10 @@ export const REGLES_ROUTES: Record<Route, Regles> = {
   relecture: { modeles: ["standard"], maxJetons: 1500, maxEntree: 30000, maxImages: 16, vision: true, json: true, code: false },
   doublage: { modeles: ["standard"], maxJetons: 8000, maxEntree: 30000, maxImages: 0, vision: false, json: true, code: false },
   charte: { modeles: ["standard"], maxJetons: 1500, maxEntree: 4000, maxImages: 0, vision: false, json: true, code: false },
+  directions: { modeles: ["standard"], maxJetons: 2500, maxEntree: 4000, maxImages: 0, vision: false, json: true, code: false }, // trois styles : 1 070 à 1 250 jetons mesurés
   fiche: { modeles: ["standard"], maxJetons: 4000, maxEntree: 60000, maxImages: 30, vision: true, json: true, code: false },
   bibliotheque: { modeles: ["standard"], maxJetons: 3000, maxEntree: 20000, maxImages: 0, vision: false, json: true, code: false },
+  post: { modeles: ["standard"], maxJetons: 1500, maxEntree: 10000, maxImages: 0, vision: false, json: true, code: false },
 };
 
 // Estimation prudente, avant l'appel : 1 jeton pour 2,5 caractères (le tokenizer des modèles 4.7 et suivants compte

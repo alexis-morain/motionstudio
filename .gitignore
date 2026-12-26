@@ -9,6 +9,7 @@ ui/dist/
 bruitages/*.wav
 outils/clics/bin/
 /marques/
+/mes-modeles/
 .playwright-mcp/
 .wrangler/
 service/.dev.vars

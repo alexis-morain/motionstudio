@@ -32,7 +32,7 @@ export function extraireJson(texte: string): unknown {
 const ETIQUETTE_MAX = 24;
 
 export type EtudeDA = Pick<Etude, "palette" | "police" | "logo" | "captures" | "exemple"> & { sections?: Etude["sections"]; images?: Etude["images"]; logoFond?: string | null; charte?: Etude["charte"]; sombre?: Etude["sombre"] };
-export type Reglages = { format?: Film["format"]; maquettes?: Film["maquettes"]; voixOff?: Film["voixOff"] };
+export type Reglages = { format?: Film["format"]; maquettes?: Film["maquettes"]; voixOff?: Film["voixOff"] } & Partial<Pick<Film, "bruitages" | "sousTitres" | "tempsForts">>;
 
 // `notes` : reçoit ce que l'assemblage a changé de lui-même (étiquettes de graphique abrégées).
 export function assembler(etude: EtudeDA, sortie: unknown, reglages: Reglages = {}, notes: string[] = []): Film {
@@ -57,7 +57,14 @@ export function assembler(etude: EtudeDA, sortie: unknown, reglages: Reglages = 
     if (!etude.exemple) throw new Error("pas de page exemple pour ce film : n'utilise pas exemple/captures/…");
     return etude.exemple.captures;
   };
+  // Nom de champ recopié à la place du nom : le modèle écrit parfois « Marque » dans l'ouverture (vu sur un film de marque).
+  const GENERIQUE = /^(la |the )?(marque|nom|nom de la marque|brand|brand name|name)$/i;
+  const vraiNom = brut.scenes.map((s) => (s.type === "fin" ? s.marque : null)).find((n): n is string => typeof n === "string" && !!n.trim() && !GENERIQUE.test(n.trim()));
   const scenes = brut.scenes.map((s) => {
+    if (s.type === "ouverture" && vraiNom && typeof s.nom === "string" && GENERIQUE.test(s.nom.trim())) {
+      notes.push(`ouverture : « ${s.nom} » remplacé par « ${vraiNom} »`);
+      return { ...s, nom: vraiNom };
+    }
     if (s.type === "site") return { ...s, capture: de(s.capture).desktop };
     if (s.type === "mobile") return { ...s, capture: de(s.capture).mobile };
     if (s.type === "appareils") return { ...s, desktop: de(s.desktop ?? s.mobile).desktop, mobile: de(s.mobile ?? s.desktop).mobile };

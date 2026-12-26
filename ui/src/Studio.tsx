@@ -1,12 +1,21 @@
 import type { PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { dureeFilmImages, film as schemaFilm, FPS, TRANSITION_IMAGES, TRANSITIONS, type Film, type Scene, type Transition } from "../../src/film/schema";
+import { dureeFilmImages, film as schemaFilm, FPS, TRANSITIONS, type Film, type Scene, type Transition } from "../../src/film/schema";
 import { regleParPaire } from "../../src/film/raccord";
 import { peutPrendreUnFondFort, scenesFortes } from "../../src/film/temps-fort";
 
 import { api, type Detail, type Musique, type Voix } from "./api";
 import { Apercu } from "./Apercu";
+import { RESEAUX, type Reseau } from "../../src/film/zones-reseaux";
+import { Planche } from "./Planche";
+import { departScene, filmDesVignettes, ouvreLaPlanche } from "./storyboard-images";
+import { useFilmDesVignettes, Vignette } from "./Vignette";
+import { appliquerStyle, memeStyle, scenesTemoins } from "../../src/storyboard/directions-pur";
+import { appliquerVariante, memesTextes, peutVarier, variantesUtiles } from "../../src/storyboard/variantes-pur";
+import { amorce, type ChampVise } from "./clic-apercu";
+import type { Vise } from "./viser";
+import type { DemandePassee } from "../../src/storyboard/fil-demandes";
 import { estWeb } from "./web";
 import { etatQualiteMaximaleIci } from "../../src/web/html-in-canvas";
 import { Timeline } from "./Timeline";
@@ -23,7 +32,7 @@ import { DepensesFilm } from "./DepensesFilm";
 import { ta } from "./i18n/aide";
 import { ecartDuree } from "./visite-etapes";
 import { signalerEditeur } from "./Visite";
-import { annonceFin } from "./fin-travail";
+import { annonceFin, reecritLeFilm } from "./fin-travail";
 import { creerSauvegarde, type EtatSauvegarde } from "./sauvegarde";
 import { annuler, historiqueVide, noter, raccourci, retablir, type Historique } from "./historique";
 
@@ -41,13 +50,6 @@ const derniere = (d: Detail) => <Ligne texte={d.journal.at(-1) ?? ""} />;
 // Le total du film n'est pas répété à côté du bouton des dépenses quand il n'y a que celles du modèle.
 const totalDejaDit = (d: Detail) => d.plafondModele.depense > 0 && Object.keys(d.coutTotal).length === 1 && Math.abs((d.coutTotal.USD ?? 0) - d.plafondModele.depense) < 0.001;
 
-function debutsScenes(f: Film) {
-  const d: number[] = [];
-  let t = 0;
-  for (const s of f.scenes) { d.push(t); t += Math.round(s.duree * FPS) - TRANSITION_IMAGES; }
-  return d;
-}
-
 export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiques: Record<string, Musique>; rafraichirListe: () => void }) {
   const t = tx();
   const [d, setD] = useState<Detail | null>(null);
@@ -55,6 +57,8 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   const [modifie, setModifie] = useState(false);
   const [selection, setSelection] = useState(0);
   const [onglet, setOnglet] = useState<Onglet>("scene");
+  const [vue, setVue] = useState<"apercu" | "planche">("apercu");
+  const [reseau, setReseau] = useState<"aucun" | Reseau>("aucun");
   const [voirReference, setVoirReference] = useState(false);
   const [message, setMessage] = useState<{ ton: "ok" | "erreur"; texte: string; voirFilm?: boolean } | null>(null);
   const lecteur = useRef<PlayerRef>(null);
@@ -93,6 +97,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     const a = annonceFin(suivi.current, d);
     suivi.current = d.travail?.type ?? null;
     if (!a) return;
+    if (a.ton === "ok" && ouvreLaPlanche(a.type)) setVue("planche"); // un storyboard neuf se relit d'abord en images
     if (a.ton === "erreur") setMessage({ ton: "erreur", texte: t.studio.echecTravail(travail(a.type), ligneJournal(a.raison)) });
     else if (a.film) setMessage({ ton: "ok", texte: t.studio.filmPret, voirFilm: true });
     else setMessage({ ton: "ok", texte: t.claudeWeb.fini(travail(a.type)) });
@@ -105,6 +110,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
       const x = (e as CustomEvent<{ nom: string; type: string; ok: boolean; texte: string }>).detail;
       if (x.nom !== nom) return;
       setMessage(x.ok ? { ton: "ok", texte: t.claudeWeb.fini(travail(x.type)) } : { ton: "erreur", texte: t.claudeWeb.echec(travail(x.type), traduire(x.texte)) });
+      if (x.ok && ouvreLaPlanche(x.type)) setVue("planche");
       charger();
       rafraichirListe();
     };
@@ -119,6 +125,21 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   const codes = d?.codes;
   const apercu = useMemo(() => (valide && codes ? { ...valide, scenes: valide.scenes.map((s) => (s.type === "libre" && s.fichier && codes[s.fichier] ? { ...s, code: codes[s.fichier] } : s)) } : valide), [valide, codes]);
 
+  const filmVignettes = useFilmDesVignettes(apercu);
+
+  // Clic dans l'aperçu (lot B3) : la scène, son champ et l'amorce de la demande, sans déplacer la tête de lecture.
+  const [vise, setVise] = useState<ChampVise | null>(null);
+  const inspecteur = useRef<HTMLElement>(null);
+  const choisirDansApercu = (v: Vise) => { setSelection(v.scene); setOnglet("scene"); setVise({ ...v.champ }); };
+  useEffect(() => {
+    if (!vise) return;
+    const trouve = (c: string) => inspecteur.current?.querySelector<HTMLInputElement>(`[data-champ="${c}"]`);
+    // Sans champ à lui (la capture d'un site), l'élément mène à la demande.
+    const el = trouve(vise.chemin) ?? trouve("demande");
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+  }, [vise]);
+
   // Annuler et rétablir (24/12). Un storyboard réécrit ailleurs (modèle d'IA, version reprise) vide l'historique : on
   // n'annule pas par-dessus. Notre propre enregistrement le garde.
   const [histo, setHisto] = useState<Historique<Film>>(historiqueVide);
@@ -132,7 +153,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     enregistreIci.current = false;
   }, [d?.dateStoryboard]);
   const revenir = (pas: typeof annuler) => {
-    const r = brouillon && pas(histo, brouillon);
+    const r = !fige && brouillon && pas(histo, brouillon);
     if (!r) return;
     setHisto(r.h); setBrouillon(r.etat); setModifie(true); setMessage(null);
     setSelection((i) => Math.min(i, r.etat.scenes.length - 1));
@@ -143,6 +164,8 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   const brouillonVu = useRef<Film | null>(null);
   brouillonVu.current = brouillon;
   const travailEnCours = !!d?.travail;
+  // Pendant un travail qui réécrit le storyboard, les champs sont figés : la retouche serait refusée à la fin.
+  const fige = reecritLeFilm(d?.travail?.type);
   const [etatSauvegarde, setEtatSauvegarde] = useState<EtatSauvegarde>("propre");
   const sauvegarde = useMemo(() => creerSauvegarde<Film>({
     delai: 900,
@@ -179,7 +202,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
   }, [etatSauvegarde, sauvegarde]);
   const invalide = modifie && !!validation && !validation.success;
 
-  const maj = (f: Film) => { if (brouillon) setHisto(noter(histo, brouillon, Date.now())); setBrouillon(f); setModifie(true); setMessage(null); };
+  const maj = (f: Film) => { if (fige) return; if (brouillon) setHisto(noter(histo, brouillon, Date.now())); setBrouillon(f); setModifie(true); setMessage(null); };
   const agir = async (f: () => Promise<unknown>, ok?: string) => {
     setMessage(null);
     if (!(await enregistrer())) return;
@@ -202,18 +225,21 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
     return () => removeEventListener("keydown", f);
   });
 
+  // Zones masquées par les réseaux (lot C2) : 9:16 seulement, par-dessus l'aperçu, jamais dans le film.
+  const reseauVu = reseau !== "aucun" && brouillon?.format === "9:16" ? reseau : null;
   if (!d) return <div className="studio-chargement">{t.commun.chargement}</div>;
 
   const scene = brouillon?.scenes[selection];
   // Défauts de mise en page par scène : seulement si le contrôle vaut pour ce qui est à l'écran.
   const lintValable = !!d.lint?.aJour && !modifie;
   const defautsDe = (i: number) => (lintValable ? (d.lint?.messages ?? []).filter((m) => m.startsWith(`scène ${i + 1} :`)).map(traduire) : []);
+  const avisDe = (i: number) => (lintValable ? (d.lint?.avis ?? []).filter((m) => m.startsWith(`scène ${i + 1} :`)).map(traduire) : []);
   const selectionner = (i: number) => {
     setSelection(i);
     setOnglet("scene");
-    // Juste après la transition d’entrée, quand la scène est posée.
-    if (valide) lecteur.current?.seekTo((debutsScenes(valide)[i] ?? 0) + (i > 0 ? TRANSITION_IMAGES : 0) + 15);
+    if (valide) lecteur.current?.seekTo(departScene(valide, i));
   };
+  const depart = selection > 0 && valide ? departScene(valide, selection) : undefined;
   const majScene = (s: Scene) => brouillon && maj({ ...brouillon, scenes: brouillon.scenes.map((x, j) => (j === selection ? s : x)) });
   const deplacer = (sens: -1 | 1) => {
     if (!brouillon) return;
@@ -250,13 +276,13 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
           {!estWeb() && Object.keys(d.coutTotal).length && !totalDejaDit(d) ? <span className="meta-studio" title={t.studio.coutTitre}>{Object.entries(d.coutTotal).map(([dv, v]) => montant(v, dv === "EUR" ? "EUR" : "USD")).join(" + ")}</span> : null}
           {d.travail ? <span className="etat-en-cours"><span className="point" />{travail(d.travail.type)}</span> : null}
           {brouillon ? (
-            <Segmente nom={t.commun.format} valeur={brouillon.format} maj={(format) => maj({ ...brouillon, format })}
-              options={[{ v: "16:9", l: "16:9" }, { v: "4:5", l: "4:5" }, { v: "1:1", l: "1:1" }, { v: "9:16", l: "9:16" }]} />
+            <Segmente nom={t.commun.format} valeur={brouillon.format ?? "16:9"} maj={(format) => maj({ ...brouillon, format })}
+              desactive={fige} options={[{ v: "16:9", l: "16:9" }, { v: "4:5", l: "4:5" }, { v: "1:1", l: "1:1" }, { v: "9:16", l: "9:16" }]} />
           ) : null}
           {brouillon ? (
             <span className="outils">
-              <button type="button" className="icone" title={`${t.studio.defaire} (Cmd+Z)`} aria-label={t.studio.defaire} disabled={!histo.passe.length} onClick={() => revenir(annuler)}><IconeAnnuler /></button>
-              <button type="button" className="icone" title={`${t.studio.refaire} (⇧+Cmd+Z)`} aria-label={t.studio.refaire} disabled={!histo.futur.length} onClick={() => revenir(retablir)}><IconeRetablir /></button>
+              <button type="button" className="icone" title={`${t.studio.defaire} (Cmd+Z)`} aria-label={t.studio.defaire} disabled={fige || !histo.passe.length} onClick={() => revenir(annuler)}><IconeAnnuler /></button>
+              <button type="button" className="icone" title={`${t.studio.refaire} (⇧+Cmd+Z)`} aria-label={t.studio.refaire} disabled={fige || !histo.futur.length} onClick={() => revenir(retablir)}><IconeRetablir /></button>
             </span>
           ) : null}
           {etatSauvegarde === "erreur" ? <button type="button" onClick={() => void enregistrer()} title="Cmd+S">{t.commun.enregistrer}</button>
@@ -286,13 +312,22 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
       ) : (
         <div className="espace">
           <section className="scene-centrale">
-            {apercu && voirReference && d.reference ? (
+            <div className="choix-vue">
+              <Segmente nom={t.planche.vue} valeur={vue} maj={setVue} options={[{ v: "apercu", l: t.planche.apercu }, { v: "planche", l: t.planche.planche }]} />
+              {vue === "apercu" && brouillon.format === "9:16" ? (
+                <Segmente nom={t.zones.nom} valeur={reseau} maj={setReseau} options={[{ v: "aucun", l: t.zones.aucun }, ...RESEAUX.map((r) => ({ v: r, l: r }))]} />
+              ) : null}
+            </div>
+            {vue === "planche" && filmVignettes ? (
+              <Planche nom={nom} film={filmVignettes} scenes={brouillon.scenes} selection={selection} selectionner={selectionner} defautsDe={defautsDe}
+                valider={() => { setVue("apercu"); setOnglet("export"); }} />
+            ) : apercu && voirReference && d.reference ? (
               <div className="cote-a-cote">
-                <Apercu ref={lecteur} nom={nom} film={apercu} />
+                <Apercu ref={lecteur} nom={nom} film={apercu} depart={depart} choisir={fige ? undefined : choisirDansApercu} reseau={reseauVu} />
                 <Reference nom={nom} video={d.reference.video} lecteur={lecteur} />
               </div>
-            ) : apercu ? <Apercu ref={lecteur} nom={nom} film={apercu} /> : null}
-            {d.reference ? (
+            ) : apercu ? <Apercu ref={lecteur} nom={nom} film={apercu} depart={depart} choisir={fige ? undefined : choisirDansApercu} reseau={reseauVu} /> : null}
+            {d.reference && vue === "apercu" ? (
               <button type="button" className="lien bascule-reference" aria-pressed={voirReference} onClick={() => setVoirReference(!voirReference)}>
                 {voirReference ? t.studio.masquerReference : t.studio.voirReference}
               </button>
@@ -300,13 +335,16 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
             {validation && !validation.success ? <pre className="erreur-validation">{z.prettifyError(validation.error)}</pre> : null}
           </section>
 
-          <aside className="inspecteur">
+          <aside className="inspecteur" ref={inspecteur}>
             <nav className="onglets" role="tablist">
               {ONGLETS.map((o) => (
                 <button key={o} role="tab" aria-selected={onglet === o} className={onglet === o ? "actif" : ""} onClick={() => setOnglet(o)}>{t.studio.onglets[o]}</button>
               ))}
             </nav>
             <div className="contenu-onglet">
+              {fige ? <p className="note-fige" role="status">{t.studio.fige(travail(d.travail!.type))}</p> : null}
+              {/* L'onglet Export garde ses boutons : ils se bloquent un par un, et le téléchargement reste ouvert. */}
+              <fieldset className="champs-scene" disabled={fige && onglet !== "export"}>
               {onglet === "scene" && scene ? (
                 <>
                   <div className="tete-scene">
@@ -349,6 +387,13 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                       {defautsDe(selection).map((m, k) => <p key={k}>{m.replace(/^(scène \d+ : |scene \d+: )/, "")}</p>)}
                     </div>
                   ) : null}
+                  {avisDe(selection).length ? (
+                    <div className="alerte-lint avis" role="note">
+                      <strong>{t.zones.avis}</strong>
+                      {avisDe(selection).map((m, k) => <p key={k}>{m.replace(/^(scène \d+ : |scene \d+: )/, "")}</p>)}
+                      <p className="aide">{t.zones.avisAide}</p>
+                    </div>
+                  ) : null}
                   {brouillon.bruitages ? (
                     <Champ libelle={t.studio.bruitagesScene}>
                       <select value={Array.isArray(scene.sfx) ? "liste" : scene.sfx ?? "auto"} onChange={(e) => majScene({ ...scene, sfx: e.target.value === "liste" ? scene.sfx : (e.target.value as "auto" | "aucun") } as Scene)}>
@@ -360,19 +405,22 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                   <ChampsScene s={scene} maj={majScene} d={d} />
                   {scene.type === "libre" ? <Libre d={d} s={scene} position={selection + 1} agir={agir} modifie={invalide} /> : null}
                   {scene.type === "image" || scene.type === "video" ? <Generer d={d} s={scene} position={selection + 1} agir={agir} modifie={invalide} /> : null}
-                  {scene.type !== "libre" || scene.fichier ? <Demande d={d} position={selection + 1} agir={agir} modifie={invalide} /> : null}
+                  {!estWeb() && apercu && peutVarier(brouillon.scenes, selection) ? <Accroches d={d} film={apercu} position={selection + 1} s={scene} maj={majScene} agir={agir} modifie={invalide} /> : null}
+                  {scene.type !== "libre" || scene.fichier ? <Demande d={d} position={selection + 1} agir={agir} modifie={invalide} vise={vise}
+                    versScene={(n) => { if (n !== selection + 1 && n <= brouillon.scenes.length) selectionner(n - 1); }} /> : null}
                   {brouillon.voixOff ? (
                     <Champ libelle={t.studio.voixOff} aide={t.studio.voixOffAide}>
-                      <textarea rows={3} maxLength={400} value={scene.voix?.texte ?? ""}
+                      <textarea data-champ="voix.texte" rows={3} maxLength={400} value={scene.voix?.texte ?? ""}
                         onChange={(e) => majScene({ ...scene, voix: e.target.value ? { texte: e.target.value } : undefined } as Scene)} />
                     </Champ>
                   ) : null}
                 </>
               ) : null}
-              {onglet === "style" ? <Style f={brouillon} maj={maj} d={d} agir={agir} /> : null}
+              {onglet === "style" ? <Style f={brouillon} film={apercu} maj={maj} d={d} agir={agir} modifie={invalide} /> : null}
               {onglet === "audio" ? <Audio f={brouillon} maj={maj} d={d} agir={agir} modifie={invalide} /> : null}
               {onglet === "medias" ? <><Medias d={d} recharger={charger} agir={agir} ajouter={ajouter} /><ImporterFacecam d={d} agir={agir} /><PoserReference d={d} agir={agir} /></> : null}
               {onglet === "export" ? <Export d={d} f={brouillon} musiques={musiques} agir={agir} modifie={invalide} /> : null}
+              </fieldset>
             </div>
           </aside>
 
@@ -386,7 +434,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
               <span className="rangee">
                 <label className="ajout-scene">
                   <IconePlus /> {t.studio.ajouterScene}
-                  <select value="" aria-label={t.studio.ajouterScene} onChange={(e) => e.target.value && ajouter(e.target.value as Scene["type"])}>
+                  <select value="" disabled={fige} aria-label={t.studio.ajouterScene} onChange={(e) => e.target.value && ajouter(e.target.value as Scene["type"])}>
                     <option value="">{t.studio.ajouterScene}</option>
                     {typesDisponibles(d).map((x) => <option key={x} value={x}>{nomsScenes()[x]}</option>)}
                   </select>
@@ -395,7 +443,7 @@ export function Studio({ nom, musiques, rafraichirListe }: { nom: string; musiqu
                 <Reecrire d={d} agir={agir} compact />
               </span>
             </div>
-            <Timeline f={brouillon} nom={nom} selection={selection} selectionner={selectionner} lecteur={lecteur} defautsDe={defautsDe}
+            <Timeline f={brouillon} vignettes={filmVignettes} nom={nom} fige={fige} selection={selection} selectionner={selectionner} lecteur={lecteur} defautsDe={defautsDe}
               majDuree={(i, duree) => maj({ ...brouillon, scenes: brouillon.scenes.map((x, j) => (j === i ? ({ ...x, duree } as Scene) : x)) })} />
           </section>
         </div>
@@ -534,18 +582,72 @@ function Doublage({ d, agir, modifie }: { d: Detail; agir: Agir; modifie: boolea
   );
 }
 
+// Trois réécritures de l'accroche, comparées en images (lot B5). Choisir remplace les textes de la scène : une retouche
+// ordinaire, enregistrée seule et annulable.
+function Accroches({ d, film, position, s, maj, agir, modifie }: { d: Detail; film: Film; position: number; s: Scene; maj: (s: Scene) => void; agir: Agir; modifie: boolean }) {
+  const t = tx().accroches;
+  const v = variantesUtiles(d.variantes, film.scenes, position - 1);
+  // Chaque relevé du film rend un objet neuf : la date dit si les variantes ont changé.
+  const films = useMemo(() => (v ? [v.avant, ...v.choix].map((x) => filmDesVignettes({ ...film, scenes: [appliquerVariante(s, x)] })) : []),
+    [v?.date, film.da, film.format, s.transition, (s as { fond?: string }).fond]);
+  return (
+    <div className="bloc-demande accroches">
+      {v ? (
+        <>
+          <p className="libelle" id="titre-accroches">{t.titre}</p>
+          <ul aria-labelledby="titre-accroches">
+            {[v.avant, ...v.choix].map((x, i) => (
+              <li key={`${v.date}-${i}`}>
+                <button type="button" aria-pressed={memesTextes(s, x)} disabled={reecritLeFilm(d.travail?.type)}
+                  onClick={() => { if (!memesTextes(s, x)) maj(i ? appliquerVariante(s, x) : { ...appliquerVariante(s, x), duree: x.duree }); }}>
+                  {films[i] ? <Vignette nom={d.nom} film={films[i]} scene={0} /> : null}
+                  <span>{i ? t.variante(i) : t.avant}</span>
+                  <small translate="no">{resumeScene(x)}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <div className="rangee">
+        <button type="button" disabled={!!d.travail || modifie} title={modifie ? tx().demande.enregistreDabord : undefined}
+          onClick={() => agir(() => api.varier(d.nom, position), t.lancee)}>{v ? t.autres : t.proposer}</button>
+      </div>
+      {d.travail?.type === "variantes" ? <p className="aide" aria-live="polite">{derniere(d)}</p> : <p className="aide">{t.aide}</p>}
+    </div>
+  );
+}
+
 // Modifier la scène en le demandant (lot 3.1) ; la dernière modification s'annule.
-function Demande({ d, position, agir, modifie }: { d: Detail; position: number; agir: Agir; modifie: boolean }) {
+function Demande({ d, position, agir, modifie, vise, versScene }: { d: Detail; position: number; agir: Agir; modifie: boolean; vise: ChampVise | null; versScene: (n: number) => void }) {
   const [texte, setTexte] = useState("");
+  const debut = useRef(""); // amorce posée par un clic dans l'aperçu, à compléter
+  useEffect(() => {
+    if (!vise) return;
+    const a = amorce(vise, tx().demande.amorce);
+    setTexte((x) => (!x.trim() || x === debut.current ? a : x)); // jamais par-dessus une demande commencée
+    debut.current = a;
+  }, [vise]);
+  useEffect(() => { setTexte((x) => (x === debut.current ? "" : x)); }, [position]);
+  const vide = texte.trim().length < 3 || texte.trim() === debut.current.trim();
   const enCours = d.travail?.type === "modification";
   const t = tx().demande;
+  const zone = useRef<HTMLDivElement>(null);
+  const reprendre = (x: DemandePassee) => {
+    debut.current = "";
+    versScene(x.scene);
+    setTexte(x.texte);
+    const champ = zone.current?.querySelector("textarea");
+    champ?.scrollIntoView({ block: "center" });
+    champ?.focus({ preventScroll: true });
+  };
   return (
-    <div className="bloc-demande" data-visite="demande">
+    <div className="bloc-demande" data-visite="demande" ref={zone}>
       <Champ libelle={t.libelle} aide={t.aide}>
-        <textarea rows={2} maxLength={500} value={texte} onChange={(e) => setTexte(e.target.value)} />
+        <textarea data-champ="demande" rows={2} maxLength={500} value={texte} onChange={(e) => setTexte(e.target.value)} />
       </Champ>
       <div className="rangee">
-        <button type="button" disabled={!!d.travail || modifie || texte.trim().length < 3} title={modifie ? t.enregistreDabord : undefined}
+        <button type="button" disabled={!!d.travail || modifie || vide} title={modifie ? t.enregistreDabord : undefined}
           onClick={() => agir(async () => { await api.demander(d.nom, position, texte.trim()); setTexte(""); }, t.lancee)}>
           {t.modifier}
         </button>
@@ -556,6 +658,21 @@ function Demande({ d, position, agir, modifie }: { d: Detail; position: number; 
         ) : null}
       </div>
       {enCours ? <p className="aide" aria-live="polite">{derniere(d)}</p> : null}
+      {d.demandes?.length ? (
+        <details className="fil-demandes">
+          <summary>{t.passees(d.demandes.length)}</summary>
+          <ol>
+            {d.demandes.map((x) => (
+              <li key={x.date}>
+                <p translate="no">{x.texte}</p>
+                <span className="aide">{t.sceneEtat(x.scene, t.etats[x.etat])} · {dateCourte(x.date)}</span>
+                <button type="button" className="lien" disabled={!!d.travail} onClick={() => reprendre(x)}>{t.reprendre}</button>
+                {x.raison ? <span className="aide raison">{traduire(x.raison)}</span> : null}
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -631,7 +748,42 @@ function Reecrire({ d, agir, compact, libelle, visite }: { d: Detail; agir: Agir
 
 const fondDe = (s: Scene) => (s as { fond?: "normal" | "fort" }).fond;
 
-function Style({ f, maj, d, agir }: { f: Film; maj: (f: Film) => void; d: Detail; agir: Agir }) {
+// Trois directions visuelles, comparées en images (lot B2), à la demande seulement. En choisir une est une retouche du
+// style, enregistrée seule et annulable.
+function DirectionsVisuelles({ f, film, maj, d, agir, modifie }: { f: Film; film: Film; maj: (f: Film) => void; d: Detail; agir: Agir; modifie: boolean }) {
+  const t = tx().directions;
+  const v = d.directions;
+  const temoins = scenesTemoins(film.scenes);
+  const choix = useMemo(() => (v ? [{ nom: "", raison: "", style: v.avant }, ...v.choix] : []), [v?.date]);
+  const films = useMemo(() => choix.map((x) => filmDesVignettes({ ...film, da: appliquerStyle(film.da, x.style) })), [choix, film]);
+  return (
+    <div className="bloc-demande accroches directions">
+      <h3 id="titre-directions">{t.titre}</h3>
+      {v ? (
+        <ul aria-labelledby="titre-directions">
+          {choix.map((x, i) => (
+            <li key={`${v.date}-${i}`}>
+              <button type="button" aria-pressed={memeStyle(f.da, x.style)} disabled={reecritLeFilm(d.travail?.type)}
+                onClick={() => { if (!memeStyle(f.da, x.style)) maj({ ...f, da: appliquerStyle(f.da, x.style) }); }}>
+                {temoins.map((k) => <Vignette key={k} nom={d.nom} film={films[i]} scene={k} />)}
+                <span translate={i ? "no" : undefined}>{i ? x.nom : t.avant}</span>
+                <span className="nuancier" aria-hidden="true">{[x.style.fond, x.style.texte, ...new Set([x.style.accent, ...(x.style.palette ?? [])])].slice(0, 6).map((c, k) => <i key={k} style={{ background: c }} />)}</span>
+                <small translate="no">{x.style.police?.famille ?? tx().commun.aucune}{x.raison ? ` · ${x.raison}` : ""}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="rangee">
+        <button type="button" disabled={!!d.travail || modifie} title={modifie ? tx().demande.enregistreDabord : undefined}
+          onClick={() => agir(() => api.diriger(d.nom), t.lancee)}>{v ? t.autres : t.proposer}</button>
+      </div>
+      {d.travail?.type === "directions" ? <p className="aide" aria-live="polite">{derniere(d)}</p> : <p className="aide">{t.aide}</p>}
+    </div>
+  );
+}
+
+function Style({ f, film, maj, d, agir, modifie }: { f: Film; film: Film | null; maj: (f: Film) => void; d: Detail; agir: Agir; modifie: boolean }) {
   const t = tx().style;
   const couleur = (cle: "fond" | "texte" | "accent", libelle: string) => (
     <label className="couleur">
@@ -644,6 +796,7 @@ function Style({ f, maj, d, agir }: { f: Film; maj: (f: Film) => void; d: Detail
       <h3>{t.couleurs} <AideBulle sujet={ta().contexte.style.sujet}>{ta().contexte.style.texte}</AideBulle></h3>
       <div className="couleurs">{couleur("fond", t.fond)}{couleur("texte", t.texte)}{couleur("accent", t.accent)}</div>
       {d.etude?.palette ? <button type="button" className="lien" onClick={() => maj({ ...f, da: { ...f.da, ...d.etude!.palette } })}>{t.reprendre}</button> : null}
+      {!estWeb() && film ? <DirectionsVisuelles f={f} film={film} maj={maj} d={d} agir={agir} modifie={modifie} /> : null}
       <h3>{t.tempsForts}</h3>
       <label className="interrupteur">
         <input type="checkbox" checked={f.tempsForts !== false} onChange={(e) => maj({ ...f, tempsForts: e.target.checked ? undefined : false })} />
@@ -774,6 +927,95 @@ function Medias({ d, recharger, agir, ajouter }: { d: Detail; recharger: () => v
   );
 }
 
+// Pack de lancement (lot C1) : de quoi publier, tiré du film rendu.
+function PackLancement({ d, agir }: { d: Detail; agir: Agir }) {
+  const t = tx().pack;
+  const p = d.pack;
+  const [post, setPost] = useState(p?.post ?? "");
+  useEffect(() => { setPost(p?.post ?? ""); }, [p?.date]);
+  const media = (f: string) => `/media/${d.nom}/${f}?v=${Date.parse(p?.date ?? "")}`;
+  return (
+    <section className="pack" aria-labelledby="titre-pack">
+      <h3 id="titre-pack">{t.titre}</h3>
+      {p ? (
+        <>
+          {p.perime ? <p className="aide">{t.perime}</p> : null}
+          <div className="pack-images">
+            <a href={media(p.gif)} download={`${d.nom}.gif`} title={t.gif}><img src={media(p.gif)} alt={t.gif} /></a>
+            {p.images.map((x, i) => <a key={x} href={media(x)} download={`${d.nom}-scene-${i + 1}.png`} title={t.image(i + 1)}><img src={media(x)} alt={t.image(i + 1)} loading="lazy" /></a>)}
+          </div>
+          {p.post ? (
+            <Champ libelle={t.post} aide={t.postAide}>
+              <textarea rows={7} value={post} onChange={(e) => setPost(e.target.value)} />
+            </Champ>
+          ) : <p className="aide">{t.sansPost(traduire(p.raisonPost ?? ""))}</p>}
+          <div className="rangee">
+            {p.post ? <button type="button" onClick={() => agir(() => navigator.clipboard.writeText(post), t.copie)}>{t.copier}</button> : null}
+            <button type="button" onClick={() => agir(() => api.telechargerPack(d.nom))}><IconeExport /> {t.telecharger}</button>
+            <button type="button" className="lien" disabled={!!d.travail} onClick={() => agir(() => api.preparerPack(d.nom), t.lance)}>{t.refaire}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="aide">{t.aide}</p>
+          <button type="button" disabled={!!d.travail} onClick={() => agir(() => api.preparerPack(d.nom), t.lance)}>{t.preparer}</button>
+        </>
+      )}
+      {d.travail?.type === "pack" ? <p className="aide" aria-live="polite">{derniere(d)}</p> : null}
+    </section>
+  );
+}
+
+// Structure du film gardée comme modèle, à reprendre dans « Nouveau film » (lot C3).
+function GarderModele({ d, agir, modifie }: { d: Detail; agir: Agir; modifie: boolean }) {
+  const t = tx().modelePerso;
+  const [nom, setNom] = useState("");
+  const [garde, setGarde] = useState(""); // confirmé ici : sur téléphone, le bandeau du haut est hors de l'écran
+  const propre = nom.trim();
+  return (
+    <details className="scene-seule garder-modele">
+      <summary>{t.titre}</summary>
+      <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await api.garderModele(d.nom, propre); setGarde(propre); setNom(""); }); }}>
+        <Champ libelle={t.nom} aide={t.aide}>
+          <input required maxLength={60} placeholder={t.placeholder} value={nom} onChange={(e) => setNom(e.target.value)} />
+        </Champ>
+        <button type="submit" disabled={!propre || modifie}>{modifie ? tx().export.enregistreAvant : t.garder}</button>
+        {garde ? <p className="aide" role="status">{t.garde(garde)} <a href="#/nouveau">{tx().accueil.nouveauFilm}</a></p> : null}
+      </form>
+    </details>
+  );
+}
+
+// Une scène sortie seule, en MP4 ou en WebM transparent à poser sur un autre montage (lot C1).
+function SceneSeule({ d, f, agir, modifie }: { d: Detail; f: Film; agir: Agir; modifie: boolean }) {
+  const t = tx().sceneSeule;
+  const [n, setN] = useState(1);
+  const [webm, setWebm] = useState(false);
+  const position = Math.min(n, f.scenes.length);
+  return (
+    <details className="scene-seule" open={d.scenesSeules?.length ? true : undefined}>
+      <summary>{t.titre}</summary>
+      <Champ libelle={t.scene}>
+        <select value={position} onChange={(e) => setN(Number(e.target.value))}>
+          {f.scenes.map((s, i) => <option key={i} value={i + 1}>{i + 1}. {nomsScenes()[s.type]}</option>)}
+        </select>
+      </Champ>
+      <Segmente nom={t.fichier} valeur={webm ? "webm" : "mp4"} maj={(v) => setWebm(v === "webm")} options={[{ v: "mp4", l: "MP4" }, { v: "webm", l: t.transparent }]} />
+      <p className="aide">{webm ? t.aideWebm : t.aideMp4}</p>
+      <button type="button" disabled={!!d.travail || modifie} onClick={() => agir(() => api.exporterScene(d.nom, position, webm), t.lancee)}>{t.exporter}</button>
+      {d.travail?.type === "export" ? <p className="aide" aria-live="polite">{derniere(d)}</p> : null}
+      {d.scenesSeules?.length ? (
+        <ul className="exports-formats" aria-label={t.titre}>
+          {d.scenesSeules.map((x) => {
+            const [, k, ext] = x.fichier.match(/scene-(\d+)\.(\w+)$/)!;
+            return <li key={x.fichier}><a href={`/media/${d.nom}/${x.fichier}?v=${Date.parse(x.date)}`} download={`${d.nom}-scene-${k}.${ext}`}>{t.nom(Number(k), ext === "webm")}</a> <span className="aide">{dateCourte(x.date)}</span></li>;
+          })}
+        </ul>
+      ) : null}
+    </details>
+  );
+}
+
 function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musiques: Record<string, Musique>; agir: Agir; modifie: boolean }) {
   const [musique, setMusique] = useState(f.musique ? Object.entries(musiques).find(([, m]) => m.credit === f.musique?.credit)?.[0] ?? "" : "");
   const enCours = d.travail?.type === "rendu";
@@ -798,7 +1040,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
           <a className="bouton" data-visite="telecharger" href={`/media/${d.nom}/film.mp4`} download={`${d.nom}.mp4`} onClick={estWeb() ? (e) => { e.preventDefault(); agir(() => api.telecharger(`/media/${d.nom}/film.mp4`, `${d.nom}.mp4`)); } : undefined}><IconeExport /> {t.telecharger}{d.rendu?.format ? ` (${d.rendu.format}${d.rendu.qualite ? `, ${d.rendu.qualite === "4k" ? "4K" : d.rendu.qualite}` : ""})` : ""}</a>
           {d.exports?.length && !estWeb() ? (
             <>
-            <p className="aide">{t.autresFormats}</p>
+            <p className="aide">{d.exportsPerimes ? t.formatsPerimes : t.autresFormats}</p>
             <ul className="exports-formats" aria-label={t.tousFormats}>
               {d.exports.map((e) => (
                 <li key={e.format}><a href={`/media/${d.nom}/${e.fichier}?v=${d.modifie}`} download={`${d.nom}-${e.format.replace(":", "x")}.mp4`}>{e.format}</a> <span className="aide">{t.poids((e.octets / 1e6).toLocaleString(langue(), { maximumFractionDigits: 1 }))}</span></li>
@@ -812,6 +1054,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
           {d.rendu?.problemes.length ? <p className="erreur">{d.rendu.problemes.map(traduire).join(tx().commun.joindre)}</p> : null}
         </div>
       ) : null}
+      {d.etat === "film" && !enCours && !estWeb() ? <PackLancement d={d} agir={agir} /> : null}
       <h3>{t.qualite}</h3>
       <Segmente nom={t.qualite} valeur={qualite} maj={setQualite}
         options={[{ v: "720p", l: "720p" }, { v: "1080p", l: "1080p" }, { v: "4k", l: "4K" }]} />
@@ -832,7 +1075,7 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
           </button>
         ))}
       </div>
-      <p className="aide">{t.formatDuree(f.format, sec(dureeFilmImages(f) / FPS))}</p>
+      <p className="aide">{t.formatDuree(f.format ?? "16:9", sec(dureeFilmImages(f) / FPS))}</p>
       <button type="button" className="principal grand" data-visite="rendre" disabled={!!d.travail || modifie || !!progresWeb} onClick={() => agir(() => api.rendre(d.nom, musique, f.format, qualite, qualiteMaximale && maximale.disponible), estWeb() ? t.renduWeb : t.renduLance)}>
         <IconeExport /> {enCours || progresWeb ? t.enCours : modifie ? t.enregistreAvant : t.rendre}
       </button>
@@ -841,6 +1084,8 @@ function Export({ d, f, musiques, agir, modifie }: { d: Detail; f: Film; musique
           <button type="button" className="second-export" disabled={!!d.travail || modifie} title={t.tousFormatsAide} onClick={() => agir(() => api.rendreTousFormats(d.nom, musique, qualite), t.tousFormatsLance)}><IconeExport /> {t.tousFormats}</button>
         </>
       )}
+      {estWeb() ? null : <SceneSeule d={d} f={f} agir={agir} modifie={modifie} />}
+      {estWeb() ? null : <GarderModele d={d} agir={agir} modifie={modifie} />}
       {progresWeb ? <p className="aide" role="status">{t.progresWeb(travail(progresWeb.etape), Math.round(progresWeb.progression * 100))}</p> : null}
       <button type="button" className="second-export" onClick={() => agir(() => api.exporter(d.nom))}><IconeExport /> {t.exporterProjet}</button>
       {d.sousTitres?.length ? (

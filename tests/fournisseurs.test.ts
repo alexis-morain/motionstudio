@@ -89,7 +89,7 @@ describe("catalogue", () => {
 describe("besoins par route et capacités", () => {
   test("besoins déclarés", () => {
     expect(ROUTES_CLAUDE.filter((r) => REGLES_ROUTES[r].vision)).toEqual(["relecture", "fiche"]);
-    expect(ROUTES_CLAUDE.filter((r) => REGLES_ROUTES[r].json).sort()).toEqual(["bibliotheque", "charte", "doublage", "fiche", "relecture", "retouche", "storyboard"]);
+    expect(ROUTES_CLAUDE.filter((r) => REGLES_ROUTES[r].json).sort()).toEqual(["bibliotheque", "charte", "directions", "doublage", "fiche", "post", "relecture", "retouche", "storyboard"]);
     expect(ROUTES_CLAUDE.filter((r) => REGLES_ROUTES[r].code)).toEqual(["libre"]);
     expect(REGLES_ROUTES.libre.modeles).toEqual(["standard", "fort"]);
     expect(REGLES_ROUTES.charte.modeles).toEqual(["standard"]);

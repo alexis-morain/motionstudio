@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Modele, type Resume } from "./api";
 import { IconeCopie, IconeCorbeille, IconeEnvoi, IconePlus } from "./icones";
 import { ilYa, message, travail, tx } from "./i18n";
+import { descriptionModele } from "./Nouveau";
 import { Bienvenue } from "./Bienvenue";
 import { ExempleVedette } from "./exemples/ExempleVedette";
 import { noterPremierLancement } from "./Visite";
@@ -120,16 +121,28 @@ export function Accueil({ films, rafraichir, lanceur, sansEntete, charge = true 
 function Modeles() {
   const t = tx();
   const [modeles, setModeles] = useState<Record<string, Modele>>({});
-  useEffect(() => { api.modeles().then(setModeles).catch(() => {}); }, []);
+  const [erreur, setErreur] = useState("");
+  const charger = () => api.modeles().then(setModeles).catch(() => {});
+  useEffect(() => { charger(); }, []);
+  const supprimer = async (k: string, nom: string) => {
+    if (!confirm(t.modelePerso.confirmer(nom))) return;
+    setErreur("");
+    try { await api.supprimerModele(k); } catch (e) { setErreur(message((e as Error).message)); }
+    await charger();
+  };
   return (
+    <>
+    {erreur ? <p className="erreur" role="alert">{erreur}</p> : null}
     <ul className="liste-fiches">
       {Object.entries(modeles).map(([k, m]) => (
         <li key={k} className="fiche">
           <a href={`#/nouveau?modele=${k}`} className="fiche-tete"><strong>{t.modeles[k]?.nom ?? m.nom}</strong></a>
-          <p>{t.modeles[k]?.description ?? m.description}</p>
+          <p>{descriptionModele(k, m)}</p>
           <p className="aide">{t.commun.dureeModele(m.duree[0], m.duree[1])} · {m.format}{m.voix ? t.commun.voixOffMeta : ""}</p>
+          {m.perso ? <button type="button" className="lien" aria-label={`${t.modelePerso.supprimer} ${m.nom}`} onClick={() => supprimer(k, m.nom)}>{t.modelePerso.supprimer}</button> : null}
         </li>
       ))}
     </ul>
+    </>
   );
 }

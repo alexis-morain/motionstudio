@@ -1,6 +1,7 @@
 // Charte selon le sujet, pour un projet sans site (lot 2.3) : Claude propose palette, charte enrichie, police Google et
 // ton d'après le titre et le brief ; la proposition est validée (schéma da du film, contrastes) avant d'entrer dans
 // etude.json. Faite une fois par projet (`charteSujet`), gardée quand l'étude sans site est réécrite.
+import { sujetDeLEtude } from "./article";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Etude } from "./etudier";
@@ -20,7 +21,7 @@ export async function charteDuSujet(dossier: string, appel: Claude | AppelTexte,
     let brut: unknown;
     try {
       const { extraireJson } = await import("../storyboard/generer");
-      const texte = await appelerEtNoter(claude, "charte", { titre: etude.titre, brief: etude.texteSource, ...(derniere ? { refus: derniere } : {}) },
+      const texte = await appelerEtNoter(claude, "charte", { titre: etude.titre, brief: sujetDeLEtude(etude), ...(derniere ? { refus: derniere } : {}) },
         { dossier, quoi: `charte du sujet (essai ${essai})` });
       brut = extraireJson(texte);
     } catch (e) {

@@ -27,6 +27,7 @@ ont leur propre licence, qui n'est pas libre (`NOTICE.md`). La voix gratuite est
 | espeak-ng (rhasspy/espeak-ng) | phonétisation du texte | **GPL-3.0 ou plus** |
 | piper-phonemize (wide-video/piper-phonemize) | pont entre espeak-ng et Piper | MIT |
 | onnxruntime-web | inférence du modèle dans la page | MIT |
+| PDF.js (`pdfjs-dist` 6.5.438, Mozilla) | lecture du texte d'un PDF dans la page | Apache-2.0 |
 | uiohook-napi 1.5.5 (app Windows seulement) | journal des clics de l'enregistrement d'écran | MIT |
 
 ### Claude Agent SDK et Claude Code (non libres)

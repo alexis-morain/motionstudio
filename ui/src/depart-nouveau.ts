@@ -1,11 +1,11 @@
 // Valeurs de départ de « Nouveau film » : pures, d'après l'adresse de la page (lanceur de l'accueil) et la possibilité
 // d'étudier un site. Sans étude possible (studio web sans service), « Un brief » remplace « Un site », et l'adresse
 // saisie sur l'accueil est reprise dans le brief au lieu d'être perdue.
-export type Source = "site" | "brief" | "marque";
+export type Source = "site" | "brief" | "article" | "marque";
 
 export function departNouveau(depart: URLSearchParams | undefined, etudePossible: boolean): { source: Source; url: string; brief: string } {
   const voulue = depart?.get("source") ?? (depart?.get("marque") ? "marque" : "site");
-  const source: Source = voulue === "brief" || voulue === "marque" || voulue === "site" ? voulue : "site";
+  const source: Source = voulue === "brief" || voulue === "article" || voulue === "marque" || voulue === "site" ? voulue : "site";
   const url = depart?.get("url") ?? "";
   const brief = depart?.get("brief") ?? "";
   if (source === "site" && !etudePossible) {

@@ -32,6 +32,25 @@ export function langueDepuis(code: string | null | undefined): Langue | null {
   return (CODES_LANGUE as readonly string[]).includes(c) ? (c as Langue) : null;
 }
 
+// Mots courants propres à chaque langue : de quoi reconnaître un brief ou un article, sans modèle.
+const COURANTS: Record<Langue, string> = {
+  fr: "le les des est et une du dans pour qui que avec sur pas au aux ce cette nous vous ses leur",
+  en: "the and is are of to in for with that this you your we our it its on from by has have",
+  es: "el los las es y una del en para que con por su sus al como más este esta nuestro",
+  de: "der die das und ist ein eine den dem mit für auf von wir sie nicht im zu wie wird",
+  it: "il gli è e una della nel per che con di sono dei delle alla questo questa nostro si lo",
+};
+/** Langue d'un texte, ou null quand il est trop court ou ambigu pour trancher. */
+export function reconnaitreLangue(texte: string | undefined): Langue | null {
+  const mots = (texte ?? "").toLowerCase().match(/\p{L}+/gu)?.slice(0, 2000) ?? [];
+  const notes = CODES_LANGUE.map((l) => { const c = new Set(COURANTS[l].split(" ")); return { l, n: mots.filter((m) => c.has(m)).length }; }).sort((a, b) => b.n - a.n);
+  return notes[0].n >= 2 && notes[0].n > notes[1].n ? notes[0].l : null;
+}
+/** Langue des textes fournis par l'utilisateur, le brief d'abord (un article anglais avec un brief français donne un film
+ *  français) ; français si aucun ne tranche. */
+export const langueDuTexte = (...textes: (string | undefined)[]): Langue =>
+  textes.reduce<Langue | null>((l, t) => l ?? reconnaitreLangue(t), null) ?? "fr";
+
 // ─── Nombres ──────────────────────────────────────────────────────────────
 
 // Un nombre dans un texte : groupes de 3 chiffres séparés (espace, espace fine, point, virgule), décimale facultative.

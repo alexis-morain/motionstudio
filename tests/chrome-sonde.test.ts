@@ -5,7 +5,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chercherShellPlaywright, choisirChromeDuRendu, dossiersPlaywright, ErreurChrome, sonderChrome } from "../src/rendu/chrome-sonde";
+import { chercherShellPlaywright, choisirChromeDuRendu, dossiersPlaywright, ErreurChrome, retenirChrome, chromeRetenu, sonderChrome } from "../src/rendu/chrome-sonde";
 
 const DOSSIER = mkdtempSync(join(tmpdir(), "ms-chrome-sonde-"));
 afterAll(() => rmSync(DOSSIER, { recursive: true, force: true }));
@@ -117,9 +117,54 @@ describe("choisirChromeDuRendu", () => {
     await expect(choisirChromeDuRendu({ chromeRemotion: "/r", sonder: s.sonder, playwright: () => "/pw" })).rejects.toThrow(/MS_CHROME/);
   });
 
+  test("déjà vu bloqué : on n'y revient pas, celui de Playwright est essayé tout de suite", async () => {
+    const s = sondes({ "/r": true, "/pw": true });
+    expect(await choisirChromeDuRendu({ chromeRemotion: "/r", dejaBloque: true, sonder: s.sonder, playwright: () => "/pw" })).toEqual({ chemin: "/pw", bloque: true });
+    expect(s.appels).toEqual(["/pw"]);
+  });
+
+  test("déjà vu bloqué mais plus de secours : celui de Remotion est réessayé", async () => {
+    const s = sondes({ "/r": true });
+    expect(await choisirChromeDuRendu({ chromeRemotion: "/r", dejaBloque: true, sonder: s.sonder, playwright: () => "/pw" })).toEqual({ chemin: null });
+    expect(await choisirChromeDuRendu({ chromeRemotion: "/r", dejaBloque: true, sonder: s.sonder, playwright: () => null })).toEqual({ chemin: null });
+  });
+
   test("pas encore de Chrome de Remotion : rien à essayer, Remotion le télécharge", async () => {
     const s = sondes({});
     expect(await choisirChromeDuRendu({ chromeRemotion: null, sonder: s.sonder, playwright: () => "/pw" })).toEqual({ chemin: null });
     expect(s.appels).toEqual([]);
   });
+});
+
+// Audit du 25/12 : l'essai de 5 s n'est plus repayé à chaque travail. Le fichier ne garde que le Chrome bloqué, jamais
+// un programme à lancer.
+describe("Chrome bloqué gardé dans preferences.json", () => {
+  const avec = async (f: (prefs: string, chrome: string) => void | Promise<void>) => {
+    const prefs = join(DOSSIER, "preferences.json");
+    const chrome = join(DOSSIER, "chrome-remotion");
+    writeFileSync(chrome, "v1");
+    writeFileSync(prefs, JSON.stringify({ langue: "fr" }));
+    process.env.MS_PREFERENCES = prefs;
+    try { await f(prefs, chrome); } finally { delete process.env.MS_PREFERENCES; }
+  };
+  const JOUR = 86_400_000;
+
+  test("retenu, puis relu ; les autres préférences restent", () => avec((prefs, chrome) => {
+    expect(chromeRetenu(chrome)).toBe(false);
+    retenirChrome(chrome, true);
+    expect(chromeRetenu(chrome)).toBe(true);
+    expect(JSON.parse(readFileSync(prefs, "utf8")).langue).toBe("fr");
+  }));
+  test("oublié pour un autre Chrome, un Chrome mis à jour ou après une semaine", () => avec((_, chrome) => {
+    retenirChrome(chrome, true);
+    expect(chromeRetenu(join(DOSSIER, "autre"))).toBe(false);
+    expect(chromeRetenu(chrome, Date.now() + 8 * JOUR)).toBe(false);
+    writeFileSync(chrome, "version suivante");
+    expect(chromeRetenu(chrome)).toBe(false);
+  }));
+  test("effacé quand il répond de nouveau ; rien d'écrit s'il n'y avait rien", () => avec((prefs, chrome) => {
+    retenirChrome(chrome, true);
+    retenirChrome(chrome, false);
+    expect(JSON.parse(readFileSync(prefs, "utf8"))).toEqual({ langue: "fr" });
+  }));
 });

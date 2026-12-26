@@ -35,6 +35,17 @@ describe("assemblage du film", () => {
   });
 });
 
+describe("nom de la marque", () => {
+  test("le mot « Marque » recopié du schéma laisse la place au vrai nom, celui de la dernière scène", () => {
+    const notes: string[] = [];
+    const f = assembler(etude, { scenes: [{ type: "ouverture", duree: 2, nom: "Marque" }, { type: "fin", duree: 4, marque: "MotionStudio", phrase: "P", cta: "m.fr" }] }, {}, notes);
+    expect(f.scenes[0]).toMatchObject({ nom: "MotionStudio" });
+    expect(notes.join()).toContain("MotionStudio");
+    const g = assembler(etude, { scenes: [{ type: "ouverture", duree: 2, nom: "Atelier" }, { type: "fin", duree: 4, marque: "Atelier Bois", phrase: "P", cta: "m.fr" }] });
+    expect(g.scenes[0]).toMatchObject({ nom: "Atelier" });
+  });
+});
+
 describe("assemblage : charte enrichie", () => {
   test("la charte de l'étude passe dans la DA du film", () => {
     const charteEtude = { surface: "#ffffff", bordure: "#e4ddd0", rayon: { bouton: 6, carte: 16 }, ombre: "douce" as const, palette: ["#ff5a1f", "#111111"] };

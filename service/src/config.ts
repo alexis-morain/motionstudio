@@ -107,8 +107,10 @@ export const CREDITS_PAR_ROUTE: Record<Route, number> = {
   relecture: 1,
   doublage: 3,
   charte: 1,
+  directions: 1,
   fiche: 1,
   bibliotheque: 1,
+  post: 1,
 };
 
 export const nombre = (v: string | undefined, defaut: number) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : defaut);

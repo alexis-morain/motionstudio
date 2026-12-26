@@ -3,7 +3,7 @@
 // tout ce qui sort d'ici peut être renvoyé au modèle en clair. Un seul rendu à la fois sur la machine.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { decrireDefaut, PREFIXE_LINT, type Defaut } from "../film/mise-en-page";
+import { decrireDefaut, estAvis, PREFIXE_LINT, type Defaut } from "../film/mise-en-page";
 import { FPS, type Film, type Format } from "../film/schema";
 import { avecDelaiImage, delaiImage, erreurLibre, lignesBac, ouvrirSessionImages } from "./bac-a-sable";
 import { propsDeRendu } from "./lint";
@@ -67,7 +67,7 @@ async function apercuAvec(serveUrl: string, dossier: string, film: Film, index: 
               const m = JSON.parse(t.slice(t.indexOf(PREFIXE_LINT) + PREFIXE_LINT.length));
               if (m.erreur) erreurs.add(`contrôle de mise en page impossible : ${m.erreur}`);
               const moment = `à ${Math.round(parts[i] * 100)} % de la scène, en ${format}`;
-              for (const d of (m.defauts ?? []) as Defaut[]) defauts.push(`${decrireDefaut(1, d).replace(/^scène 1 : /, "")} (${moment})`);
+              for (const d of (m.defauts ?? []) as Defaut[]) if (!estAvis(d)) defauts.push(`${decrireDefaut(1, d).replace(/^scène 1 : /, "")} (${moment})`);
             },
           }));
           rendu.catch(() => undefined);

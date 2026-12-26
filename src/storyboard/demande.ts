@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from "node:path";
 import { z } from "zod";
 import type { Film, Scene } from "../film/schema";
+import { ajouterAuFil, avecFil, demandeGlobale, FICHIER_FIL, filDepuis, garderFichiers, marquerAnnulee, type DemandePassee } from "./fil-demandes";
 import type { ResultatLibre } from "../libre/generer";
 import { preparerFilm, sansCodes } from "../rendu/preparer";
 import { chiffresNonSources, citationsNonSources, motsBannis } from "./controles";
@@ -14,41 +15,24 @@ import { controleParDefaut, extraireJson, storyboardMarkdown, type ControleMiseE
 import { couperPhrase } from "../progres";
 import { appelerEtNoter, choisirClaude, commeClaude, estDefinitive, type AppelTexte, type Claude } from "../claude";
 
-// Ce qui relève des réglages du film, pas d'une scène : renvoyé vers le bon onglet.
-const GLOBALES: [RegExp, string][] = [
-  [/\b(9:16|16:9|4:5|1:1|format|vertical|carré|paysage)\b/i, "le format se change en haut du studio (ou --format)"],
-  [/\bvoix off\b|\bvoix (de|d’|d')?\s?(femme|homme)|\bchange[rz]? la voix\b/i, "la voix se règle dans l’onglet Audio"],
-  [/\bdurée du film\b|\bfilm (plus )?(court|long)\b/i, "la durée du film se règle à la création ou dans les durées des scènes"],
-  [/\bmusique\b/i, "la musique se choisit dans l’onglet Export"],
-];
-export function demandeGlobale(demande: string): string | null {
-  return GLOBALES.find(([r]) => r.test(demande))?.[1] ?? null;
-}
+export { demandeGlobale };
 
-// Champs de fichiers d'une scène : gardés tels quels, le modèle ne choisit pas les fichiers.
-function garderFichiers(avant: Scene, apres: Record<string, unknown>): Record<string, unknown> {
-  const r = { ...apres };
-  for (const k of ["capture", "desktop", "mobile", "image", "fichier", "debut"] as const) if (k in avant) r[k] = (avant as Record<string, unknown>)[k];
-  if (avant.type === "sections" && Array.isArray(r.cartes)) {
-    r.cartes = (r.cartes as { legende?: string }[]).map((c, i) => ({ ...c, image: avant.cartes[Math.min(i, avant.cartes.length - 1)].image }));
-  }
-  const voix = r.voix as { texte?: string } | undefined;
-  if (avant.voix?.texte && voix?.texte === avant.voix.texte) r.voix = avant.voix; // même texte : même fichier, même durée
-  else if (voix?.texte) r.voix = { texte: voix.texte };
-  return r;
-}
+/** Demandes passées du film, la plus récente d'abord (lot B4). */
+export const lireFil = (dossier: string): DemandePassee[] => filDepuis(existsSync(join(dossier, FICHIER_FIL)) ? readFileSync(join(dossier, FICHIER_FIL), "utf8") : null);
+const ecrireFil = (dossier: string, fil: DemandePassee[]) => writeFileSync(join(dossier, FICHIER_FIL), JSON.stringify(fil, null, 2));
 
 function ecrire(dossier: string, f: Film, ajustements: string[] = []) {
   writeFileSync(join(dossier, "storyboard.json"), JSON.stringify(sansCodes(f), null, 2));
   writeFileSync(join(dossier, "STORYBOARD.md"), storyboardMarkdown(f, ajustements));
 }
 
-function garderVersion(dossier: string, i: number) {
+function garderVersion(dossier: string, i: number): string {
   mkdirSync(join(dossier, "historique"), { recursive: true });
   // Numéro d'ordre d'abord : le tri des noms suit l'ordre des modifications, même dans la même milliseconde.
   const n = readdirSync(join(dossier, "historique")).filter((x) => x.endsWith(".json")).length + 1;
   const nom = `${String(n).padStart(4, "0")}-${new Date().toISOString().replace(/[:.]/g, "-")}-scene-${i + 1}.json`;
   copyFileSync(join(dossier, "storyboard.json"), join(dossier, "historique", nom));
+  return nom;
 }
 
 // Remet la version d'avant la dernière modification ; rend ce qui a été annulé, en clair.
@@ -60,6 +44,8 @@ export function annulerDerniere(dossier: string): string {
   const { film, ajustements } = preparerFilm(JSON.parse(readFileSync(join(rep, derniere), "utf8")));
   ecrire(dossier, film, ajustements);
   rmSync(join(rep, derniere));
+  const fil = lireFil(dossier);
+  if (fil.length) ecrireFil(dossier, marquerAnnulee(fil, derniere));
   const quoi = derniere.match(/-scene-(\d+)\.json$/)?.[1];
   const version = derniere.match(/-avant-v(\d+)\.json$/)?.[1];
   return quoi ? `modification annulée (scène ${quoi})` : version ? `retour à la version ${version} annulé` : "modification annulée";
@@ -74,6 +60,31 @@ type Options = {
 export async function modifierScene(dossier: string, i: number, demande: string, options: Options = {}): Promise<{ scene: Scene; essais: number }> {
   const globale = demandeGlobale(demande);
   if (globale) throw new Error(`demande qui touche tout le film : ${globale}`);
+  const { scene, essais } = await avecFil(i + 1, demande, (x) => ecrireFil(dossier, ajouterAuFil(lireFil(dossier), x)), () => modifier(dossier, i, demande, options));
+  return { scene, essais };
+}
+
+/** Textes du site et du brief : ce dont un chiffre ou une citation doit venir. */
+export function sourcesDuFilm(dossier: string): string {
+  const lire = (f: string) => (existsSync(join(dossier, f)) ? JSON.parse(readFileSync(join(dossier, f), "utf8")) : {});
+  const etude = lire("etude.json");
+  return `${etude.texteSource ?? ""} ${etude.titre ?? ""} ${etude.description ?? ""} ${lire("projet.json").brief ?? ""}`;
+}
+
+/** Ce qui empêche de garder la scène i réécrite : textes d'abord, puis mise en page (un navigateur s'ouvre). */
+export async function problemesDeScene(dossier: string, f: Film, i: number, sources: string, controle: ControleMiseEnPage): Promise<string[]> {
+  const seule = { ...f, scenes: [f.scenes[i]] };
+  const problemes = [
+    ...chiffresNonSources(seule, sources).map((n) => `le chiffre « ${n} » n'apparaît pas dans le site ni dans le brief`),
+    ...motsBannis(seule).map((m) => `mot banni : « ${m} »`),
+    ...citationsNonSources(seule, sources).map((c) => `la citation « ${c} » n'est pas recopiée mot pour mot`),
+  ];
+  if (problemes.length) return problemes;
+  const defauts = (await controle(dossier, f)).filter((m) => m.startsWith(`scène ${i + 1} :`));
+  return defauts.length ? [`mise en page : ${defauts.join(" ; ")}`] : [];
+}
+
+async function modifier(dossier: string, i: number, demande: string, options: Options): Promise<{ scene: Scene; essais: number; version: string }> {
   const { film: f } = preparerFilm(JSON.parse(readFileSync(join(dossier, "storyboard.json"), "utf8")));
   const avant = f.scenes[i];
   if (!avant) throw new Error(`scène ${i + 1} hors du film (1 à ${f.scenes.length})`);
@@ -85,15 +96,13 @@ export async function modifierScene(dossier: string, i: number, demande: string,
     const ecrireLibre = options.ecrireLibre ?? (async (d, g, k, m) => (await import("../libre/generer")).ecrireSceneLibre(d, g, k, { modification: m, claude }));
     const r = await ecrireLibre(dossier, f, i, { demande, code });
     if (!r.reussi) throw r.arret ?? new Error(r.erreur ?? "scène libre : modification impossible");
-    garderVersion(dossier, i);
+    const version = garderVersion(dossier, i);
     const { film: g, ajustements } = preparerFilm(sansCodes(r.film));
     ecrire(dossier, g, ajustements);
-    return { scene: g.scenes[i], essais: r.essais };
+    return { scene: g.scenes[i], essais: r.essais, version };
   }
 
-  const etude = existsSync(join(dossier, "etude.json")) ? JSON.parse(readFileSync(join(dossier, "etude.json"), "utf8")) : {};
-  const projet = existsSync(join(dossier, "projet.json")) ? JSON.parse(readFileSync(join(dossier, "projet.json"), "utf8")) : {};
-  const sources = `${etude.texteSource ?? ""} ${etude.titre ?? ""} ${etude.description ?? ""} ${projet.brief ?? ""}`;
+  const sources = sourcesDuFilm(dossier);
   const claude = commeClaude(options.appel ?? choisirClaude(dossier));
   let derniere = "";
   const qui = await quiRepond(claude, "retouche");
@@ -106,19 +115,12 @@ export async function modifierScene(dossier: string, i: number, demande: string,
       if (brut.type !== avant.type) throw new Error(`le type de la scène doit rester « ${avant.type} »`);
       const candidat = { ...f, scenes: f.scenes.map((s, k) => (k === i ? garderFichiers(avant, brut) : s)) };
       const { film: g, ajustements } = preparerFilm(candidat);
-      const seule = { ...g, scenes: [g.scenes[i]] };
-      const problemes = [
-        ...chiffresNonSources(seule, sources).map((n) => `le chiffre « ${n} » n'apparaît pas dans le site ni dans le brief`),
-        ...motsBannis(seule).map((m) => `mot banni : « ${m} »`),
-        ...citationsNonSources(seule, sources).map((c) => `la citation « ${c} » n'est pas recopiée mot pour mot`),
-      ];
+      const problemes = await problemesDeScene(dossier, g, i, sources, controle);
       if (problemes.length) throw new Error(problemes.join(" ; "));
-      const defauts = (await controle(dossier, g)).filter((m) => m.startsWith(`scène ${i + 1} :`));
-      if (defauts.length) throw new Error(`mise en page : ${defauts.join(" ; ")}`);
-      garderVersion(dossier, i);
+      const version = garderVersion(dossier, i);
       ecrire(dossier, g, ajustements);
       console.log(`scène ${i + 1} modifiée (essai ${essai})`);
-      return { scene: g.scenes[i], essais: essai };
+      return { scene: g.scenes[i], essais: essai, version };
     } catch (e) {
       if (estDefinitive(e)) throw e;
       derniere = e instanceof z.ZodError ? z.prettifyError(e) : String((e as Error)?.message ?? e);

@@ -1,6 +1,8 @@
 // Étude d'un site : captures desktop et mobile, textes, palette, police, logo.
 // Tout est écrit dans le dossier du film ; les chemins rendus sont relatifs à ce dossier. Le parcours est commun avec
 // l'étude par Browser Run (lot W5, src/etude/etude-commune.ts) ; ici, Playwright local, disque et ffmpeg.
+import { langueDuTexte } from "../langue/langue";
+import type { Article } from "./article";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +25,7 @@ export type Etude = {
   paragraphes: string[];
   boutons: string[];
   texteSource: string;
+  article?: Article | null; // article collé ou PDF (lot C4), projet sans site seulement
   palette: Palette;
   police: DA["police"];
   policeSource: "site" | "google" | "repli";
@@ -101,7 +104,7 @@ function plusGrandCote(fichier: string): number {
 }
 
 // Projet sans site : une étude minimale (palette neutre, police de repli), les images apportées dans images/.
-export function etudeSansSite(dossier: string, titre: string, brief: string): Etude {
+export function etudeSansSite(dossier: string, titre: string, brief: string, nouvelArticle: Article | null = null): Etude {
   mkdirSync(join(dossier, "polices"), { recursive: true });
   mkdirSync(join(dossier, "images"), { recursive: true });
   copyFileSync(join(RACINE, "polices/figtree/figtree-variable.woff2"), join(dossier, "polices/figtree-variable.woff2"));
@@ -110,9 +113,11 @@ export function etudeSansSite(dossier: string, titre: string, brief: string): Et
   // Charte choisie d'après le sujet (lot 2.3) : gardée quand l'étude est réécrite (nouveau brief, nouvelles images).
   const avant = existsSync(join(dossier, "etude.json")) ? JSON.parse(readFileSync(join(dossier, "etude.json"), "utf8")) as Etude : null;
   const garde = avant?.charteSujet ? { palette: avant.palette, charte: avant.charte, police: avant.police, policeSource: avant.policeSource, ton: avant.ton, charteSujet: true } : {};
+  const article = nouvelArticle ?? avant?.article ?? null;
+  const texteSource = [brief, article?.texte].filter(Boolean).join("\n");
   const etude: Etude = {
-    url: "", date: new Date().toISOString(), langue: "fr", titre, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
-    texteSource: brief, palette: { fond: "#f7f5f0", texte: "#1a1a1a", accent: "#ff5b2e" },
+    url: "", date: new Date().toISOString(), langue: langueDuTexte(brief, article?.texte), titre, description: "", h1: "", h2: [], paragraphes: [], boutons: [],
+    texteSource, ...(article ? { article } : {}), palette: { fond: "#f7f5f0", texte: "#1a1a1a", accent: "#ff5b2e" },
     police: { famille: "Figtree", fichiers: [{ poids: "300 900", chemin: "polices/figtree-variable.woff2" }] }, policeSource: "repli",
     logo, logoFond: null, captures: null, images, sections: [], citations: [], ...garde,
   };

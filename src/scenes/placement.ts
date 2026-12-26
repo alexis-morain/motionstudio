@@ -54,7 +54,7 @@ export function poseEtiquettes(c: Cadre, g: Gabarit, textes: string[], pour: "si
   if (!c.vertical || !textes.length) return { gabarit: g, haut: fin(g, portable0), bande: hauteurBande(textes, c.utile), taille: ETIQUETTE, portable: portable0 };
   const essai = (t: TailleEtiquette) => {
     const bande = hauteurBande(textes, c.utile, t);
-    const haut = Math.min(c.basLibre - 20, c.hauteur - MARGE_BAS) - bande;
+    const haut = Math.min(c.basLibre - 20, c.forme === "vertical" ? Math.floor(c.hauteur * 0.73) : c.hauteur - MARGE_BAS) - bande;
     const vitre = Math.max(VITRE_MIN, Math.min(g.demo.vitre, haut - ECART_BANDE - 46 - g.demo.top));
     const tel = Math.max(TEL_MIN, Math.min(g.tel.width, Math.floor((haut - ECART_BANDE - g.tel.top) / 2.05)));
     const portable = Math.max(VITRE_MIN * 1.6, Math.min(portable0, Math.floor((haut - ECART_BANDE - portableBas(g.demo.top, 0)) / 0.653)));
@@ -87,13 +87,13 @@ export const ZONES_EMPILEES = { portrait: { y: 400, h: 840 }, carre: { y: 270, h
 
 // Colonne des étapes en format empilé (premier usage, défaut 8 : le tiers bas restait vide). Le pas entre deux étapes
 // grandit jusqu'à remplir la zone, borné pour garder les étapes liées, et la colonne est centrée dans la zone. Le bas de
-// la zone s'arrête au-dessus des sous-titres (basLibre) et, en 9:16, hors des 18 % du bas (interface des réseaux).
+// la zone s'arrête au-dessus des sous-titres (basLibre) et, en 9:16, hors des 27 % du bas (légende de TikTok, zones-reseaux.ts).
 export function colonneEtapes(c: Cadre, n: number, avecDetail: boolean) {
   const forme = c.forme === "paysage" ? "portrait" : c.forme;
   const z = ZONES_EMPILEES[forme];
   const rond = forme === "carre" ? 84 : 100;
   const zoneHaut = z.y + (forme === "vertical" ? 40 : 0);
-  const zoneBas = Math.min(z.y + z.h, c.basLibre - 20, forme === "vertical" ? Math.floor(c.hauteur * 0.82) : Infinity);
+  const zoneBas = Math.min(z.y + z.h, c.basLibre - 20, forme === "vertical" ? Math.floor(c.hauteur * 0.73) : Infinity);
   const queue = avecDetail ? 50 : 0; // détail sous le titre de la dernière étape
   const pasMax = forme === "vertical" ? 300 : forme === "portrait" ? 260 : 220;
   const pas = n > 1 ? Math.max(rond + 20, Math.min(pasMax, (zoneBas - zoneHaut - rond - queue) / (n - 1))) : 0;

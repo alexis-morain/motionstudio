@@ -2,6 +2,7 @@
 // La sonde (lint.tsx) mesure le DOM d'une image ; ces règles disent ce qui ne va pas, en clair pour le modèle.
 import { dimensions, FPS, TRANSITION_IMAGES, type Format, type Scene } from "./schema";
 import { lignesDeSousTitres, parametresSousTitres } from "./sous-titres-texte";
+import { bandesDe, estVertical, RESEAUX, type Bande, type Reseau } from "./zones-reseaux";
 import { tempsDesPoints } from "../storyboard/controles";
 
 export type Rect = { x: number; y: number; l: number; h: number };
@@ -15,7 +16,11 @@ export type Defaut =
   | { regle: "hors-cadre" | "coupe"; texte: string; cote: Cote; depassement: number }
   | { regle: "chevauchement"; texte: string; autre: string }
   | { regle: "mot-coupe"; texte: string; mot: string }
-  | { regle: "sous-titres"; texte: string; depassement: number };
+  | { regle: "sous-titres"; texte: string; depassement: number }
+  // 9:16 seulement, simple avis : le texte passe sous l'interface d'un réseau (zones-reseaux.ts).
+  | { regle: "zone-masquee"; texte: string; cote: Cote; reseaux: Reseau[] };
+/** Un avis se montre, il ne fait jamais refuser une scène au modèle. */
+export const estAvis = (d: Defaut) => d.regle === "zone-masquee";
 
 // Formes mesurées en plus des textes : la pastille des sous-titres et les boîtes de contenu (carte, image, fond d'un
 // bloc), pour voir une pastille qui mord sur le bas d'une carte même sans texte dessous (retour du checker, 9:16).
@@ -110,6 +115,18 @@ export function analyserBoites(boites: BoiteTexte[], cadre: { largeur: number; h
     }
   }
   if (sousTitres) defauts.push({ regle: "sous-titres", texte: sousTitres.texte, depassement: sousTitres.depassement });
+  if (estVertical(cadre)) {
+    // Les nœuds d'un même bloc (une ligne animée mot à mot) sont jugés ensemble : un avis par bloc et par côté.
+    const parBloc = new Map<string, { texte: string; cote: Bande["cote"]; reseaux: Set<Reseau> }>();
+    for (const b of textes) for (const reseau of RESEAUX) for (const z of bandesDe(reseau)) {
+      const zone = { x: z.x * cadre.largeur, y: z.y * cadre.hauteur, l: z.l * cadre.largeur, h: z.h * cadre.hauteur };
+      if (!b.encres.some((r) => intersection(r, zone) > RECOUVREMENT * aire(r))) continue;
+      const cle = `${b.groupe}${z.cote}`;
+      if (!parBloc.has(cle)) parBloc.set(cle, { texte: b.texte, cote: z.cote, reseaux: new Set() });
+      parBloc.get(cle)!.reseaux.add(reseau);
+    }
+    for (const x of parBloc.values()) defauts.push({ regle: "zone-masquee", texte: x.texte, cote: x.cote, reseaux: RESEAUX.filter((r) => x.reseaux.has(r)) });
+  }
   return defauts;
 }
 
@@ -160,6 +177,10 @@ const LIEU: Record<Cote, string> = { gauche: "à gauche", droite: "à droite", h
 
 // Le défaut en une phrase, renvoyée telle quelle au modèle (storyboard, scène libre) ou montrée dans le studio.
 export function decrireDefaut(scene: number, d: Defaut): string {
+  if (d.regle === "zone-masquee") {
+    const ou = d.cote === "haut" ? "l’en-tête" : d.cote === "droite" ? "les boutons" : "la légende";
+    return `scène ${scene} : le texte « ${court(d.texte)} » passe sous ${ou} de ${d.reseaux.join(", ").replace(/, ([^,]+)$/, " et $1")}`;
+  }
   if (d.regle === "chevauchement") return `scène ${scene} : le texte « ${court(d.texte)} » chevauche « ${court(d.autre)} », raccourcis l’un des deux`;
   if (d.regle === "mot-coupe") return `scène ${scene} : le mot « ${court(d.mot)} » est coupé en deux lignes dans « ${court(d.texte)} », raccourcis le texte ou choisis un mot plus court`;
   if (d.regle === "sous-titres") return `scène ${scene} : la pastille des sous-titres recouvre « ${court(d.texte)} » (${d.depassement} px), remonte-le au-dessus des sous-titres (scène libre : rien sous useZone().bas)`;

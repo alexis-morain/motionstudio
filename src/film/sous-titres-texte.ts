@@ -130,11 +130,11 @@ export function couleursSousTitres(da: { fond: string; texte: string; accent: st
   return { pastille, texte, accent };
 }
 
-// Taille, longueur de ligne et distance au bord bas selon la forme du cadre. En vertical et en portrait, les 20 % du bas
-// appartiennent à l'interface des réseaux : les sous-titres restent au-dessus.
+// Taille, longueur de ligne et distance au bord bas selon la forme du cadre. Le bas appartient
+// à l'interface des réseaux : 27 % en vertical (la légende de TikTok, zones-reseaux.ts), 20 % en portrait et en carré.
 export function parametresSousTitres(forme: "paysage" | "portrait" | "carre" | "vertical", hauteur: number) {
   if (forme === "paysage") return { caracteresMax: CARACTERES_PAYSAGE, taille: 52, bas: 90 };
-  return { caracteresMax: CARACTERES_VERTICAL, taille: forme === "carre" ? 44 : 48, bas: Math.round(hauteur * 0.2) + 30 };
+  return { caracteresMax: CARACTERES_VERTICAL, taille: forme === "carre" ? 44 : 48, bas: Math.round(hauteur * (forme === "vertical" ? 0.27 : 0.2)) + (forme === "vertical" ? 12 : 30) };
 }
 
 // Un film a des sous-titres à montrer : des mots datés sur une voix off ou sur une prise face caméra.

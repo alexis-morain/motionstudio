@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { creerApi } from "../src/serveur/api";
@@ -292,6 +292,15 @@ describe("qualité d'export (lot 2.1)", () => {
   });
 });
 
+describe("pack de lancement et scène seule (lot C1)", () => {
+  test("la scène seule part avec son numéro ; hors du film, refusée ; pack absent : 404", async () => {
+    expect((await req("/api/films/demo/scenes/99/exporter", json("POST", {}))).status).toBe(400);
+    expect((await req("/api/films/demo/scenes/1/exporter", json("POST", { webm: true }))).status).toBe(202);
+    expect(lances.at(-1)).toEqual(["exporter", join(racine, "demo"), "--scene", "1", "--webm"]);
+    expect((await req("/api/films/demo/pack")).status).toBe(404);
+  });
+});
+
 describe("durée au choix (lot 2.2)", () => {
   test("la durée choisie est écrite dans projet.json ; hors bornes, refusée", async () => {
     expect((await req("/api/films", json("POST", { sansSite: true, titre: "Court", duree: 10 }))).status).toBe(400);
@@ -305,6 +314,8 @@ describe("durée au choix (lot 2.2)", () => {
 describe("modifier en le demandant (lot 3.1)", () => {
   test("la demande part en arrière-plan ; une demande globale est renvoyée vers les réglages", async () => {
     expect((await req("/api/films/demo/scenes/1/demande", json("POST", { texte: "passe le film en 9:16" }))).status).toBe(400);
+    expect((await req("/api/films/inconnu-xyz/directions", json("POST", {}))).status).toBe(404);
+    expect((await req("/api/films/demo/scenes/99/variantes", json("POST", {}))).status).toBe(400);
     expect((await req("/api/films/demo/scenes/1/demande", json("POST", { texte: "titre plus court" }))).status).toBe(202);
     expect(lances.at(-1)).toEqual(["demande", join(racine, "demo"), "1", "titre plus court"]);
   });
@@ -339,6 +350,23 @@ describe("doublage (lot 3.3)", () => {
 });
 
 describe("kits de marque (lot 5.1)", () => {
+  test("marque depuis un site : suivie jusqu'au bout, échec compris ; un nom déjà pris est refusé avant l'étude", async () => {
+    const { ecrireMarque } = await import("../src/marques/marque");
+    const marques = mkdtempSync(join(tmpdir(), "ms-marques-"));
+    let fin: ((code?: number) => void) | undefined;
+    api = creerApi({ racine, marques, jeton: JETON, lancer: (_, f) => { fin = f; } });
+    const poster = (slug: string) => req("/api/marques", json("POST", { url: "https://acme.test", slug }));
+    const etat = async (slug: string) => (await req(`/api/marques/${slug}/etat`)).json();
+    expect((await poster("acme")).status).toBe(202);
+    expect(await etat("acme")).toEqual({ enCours: true, ok: null });
+    fin!(1);
+    expect(await etat("acme")).toEqual({ enCours: false, ok: false });
+    expect((await poster("acme")).status).toBe(202);
+    fin!(0);
+    expect(await etat("acme")).toEqual({ enCours: false, ok: true });
+    ecrireMarque("prise", { nom: "Prise", charte: { fond: "#ffffff", texte: "#111111", accent: "#ff5500" } }, marques);
+    expect((await poster("prise")).status).toBe(409);
+  });
   test("liste des marques, film créé depuis une marque, étude enregistrée comme marque", async () => {
     const { ecrireMarque } = await import("../src/marques/marque");
     const marques = mkdtempSync(join(tmpdir(), "ms-marques-"));
@@ -507,5 +535,21 @@ describe("rendu des quatre formats", () => {
       { format: "16:9", fichier: "exports/film-16x9.mp4", octets: 6 },
       { format: "9:16", fichier: "exports/film-9x16.mp4", octets: 3 },
     ]);
+  });
+  test("après un nouveau rendu simple, ces fichiers sont dits périmés", async () => {
+    const f = (n: string) => join(racine, "demo", n);
+    const dater = (n: string, s: number) => utimesSync(f(n), s, s);
+    const perimes = async () => (await (await req("/api/films/demo")).json()).exportsPerimes;
+    const avait = existsSync(f("film.mp4"));
+    writeFileSync(f("film.mp4"), "x");
+    mkdirSync(f("exports"), { recursive: true });
+    for (const x of ["16x9", "9x16"]) writeFileSync(f(`exports/film-${x}.mp4`), "abc");
+    // Rendu des quatre : le film est écrit juste avant sa copie, les premiers formats sont plus vieux que lui.
+    dater("exports/film-16x9.mp4", 1000); dater("film.mp4", 1100); dater("exports/film-9x16.mp4", 1100.5);
+    expect(await perimes()).toBe(false);
+    dater("film.mp4", 1200);
+    expect(await perimes()).toBe(true);
+    rmSync(f("exports"), { recursive: true });
+    if (!avait) rmSync(f("film.mp4"));
   });
 });

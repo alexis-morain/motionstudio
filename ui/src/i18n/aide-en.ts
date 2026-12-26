@@ -85,7 +85,7 @@ export const aideEn: TextesAide = {
     auteur: "Author", auteurTexte: ", who designs and develops MotionStudio.",
     code: "Code", codeTexte: (l: string) => `Open source software, licensed under ${l}.`, voirCode: "View the source code",
     briques: "Built with", briquesAide: "Remotion and the Claude Agent SDK are not open source.", voirLicences: "All licenses",
-    roles: { rendu: "film rendering", video: "video reading and writing", etude: "website study", voix: "free voices", phonetique: "voice phonetics", inference: "voice computing in the page", interface: "interface", controle: "storyboard checks", bureau: "desktop app", claude: "Claude subscription sign-in", police: "interface typeface" },
+    roles: { rendu: "film rendering", video: "video reading and writing", etude: "website study", pdf: "PDF reading", voix: "free voices", phonetique: "voice phonetics", inference: "voice computing in the page", interface: "interface", controle: "storyboard checks", bureau: "desktop app", claude: "Claude subscription sign-in", police: "interface typeface" },
     musiquesVoix: "Music and voices",
     marques: "Claude is a trademark of Anthropic, ChatGPT a trademark of OpenAI. MotionStudio is an independent project, not affiliated with Anthropic, OpenAI or Remotion.",
   },

@@ -2,6 +2,7 @@
 // enregistrement du storyboard, duplication, rendu enregistré, export et import en zip. Le studio web les appelle sur
 // OPFS (src/stockage/api-web.ts, servi par le service worker) ; elles marchent aussi sur le disque (stockageDisque).
 // Pur : navigateur et Bun.
+import { FICHIER_FIL, filDepuis } from "../storyboard/fil-demandes";
 import { lireLintProjet } from "./lint-projet";
 import { fichiersDuFilm, cheminDansLeFilm, preparerFilm, sansCodes } from "../film/preparation";
 import type { Film } from "../film/schema";
@@ -70,7 +71,7 @@ export async function detailProjet(s: Stockage, nom: string, plafonds: { modele?
     projet: await lireJson(s, nom, "projet.json") ?? {},
     storyboard, codes, generes: await lireJson(s, nom, "generes.json") ?? {}, versions,
     reference: fichiers.some((f) => f.chemin === "reference/reference.mp4") ? { video: "reference/reference.mp4", fiche: await lireTexte(s, nom, "reference/reference.md") ?? "" } : null,
-    historique: await nombreDeVersions(s, nom), lint: await lireLintProjet(s, nom),
+    historique: await nombreDeVersions(s, nom), demandes: filDepuis(await lireTexte(s, nom, FICHIER_FIL)), lint: await lireLintProjet(s, nom),
     // Coûts du projet (lot 0.5), comme le studio local : total par devise, dépense d'images (plafond de 0,50 € par film).
     ...coutsDuProjet((await lireCoutsProjet(s, nom)).postes),
     // Plafonds réglés dans la page (localStorage, illisible d'ici) : reçus par la requête.

@@ -92,6 +92,7 @@ describe("studio web, mode « clé du client »", () => {
     await expect(retoucheProjet({ s, nom, claude }, 0, "passe le film en 9:16")).rejects.toThrow(/format/);
     expect(await annulerProjet(s, nom)).toBe("modification annulée (scène 1)");
     expect((await lireJson<Film>(s, nom, "storyboard.json"))!.scenes[0]).toMatchObject({ lignes: ["Un atelier de quartier", "qui répare ce qui compte."] });
+    expect(await lireJson<object[]>(s, nom, "demandes.json")).toMatchObject([{ scene: 1, texte: "une accroche plus proche du client", etat: "annulee" }]);
     const copie = await doublerProjet({ s, nom, claude }, "en");
     expect(copie).toBe("atelier-dubois-en");
     expect((await lireJson<{ langue: string }>(s, copie, "projet.json"))!.langue).toBe("en");

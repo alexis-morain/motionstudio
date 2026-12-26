@@ -11,7 +11,12 @@ import { nomDepuisUrl } from "../lot";
 import { lireMusiques } from "../musiques";
 import { fichiersManquants, preparerFilm, sansCodes } from "../rendu/preparer";
 import { storyboardMarkdown } from "../storyboard/generer";
-import { annulerDerniere, demandeGlobale } from "../storyboard/demande";
+import { annulerDerniere, demandeGlobale, lireFil } from "../storyboard/demande";
+import { fichiersDuPack, lirePack } from "../rendu/pack";
+import { ecrireZip } from "../stockage/zip";
+import { lireDirections } from "../storyboard/directions";
+import { lireVariantes } from "../storyboard/variantes";
+import { peutVarier } from "../storyboard/variantes-pur";
 import { formeDOnde } from "../rendu/forme";
 import { etatPlafond, reglerPlafond } from "../claude/plafond";
 import { ecrirePreferences } from "../preferences";
@@ -20,10 +25,12 @@ import { lireCouts } from "../couts";
 import { coutsDeCopie } from "../couts-commun";
 import { listerVersions, revenirAVersion } from "../rendu/versions";
 import { coutsDesFilms, mediasDesFilms, reglages as reglagesStudio } from "./listes";
-import { empreinteFilm, messagesLint } from "../rendu/lint";
+import { avisLint, empreinteFilm, messagesLint } from "../rendu/lint";
 import { importerVideo } from "../etude/enregistrer";
+import { lireArticle } from "../etude/article";
 import { etudeSansSite } from "../etude/etudier";
 import { lireDuree, MODELES, type ChoixDuree } from "../modeles";
+import { enregistrerModele, listerModelesPerso, poserModele, supprimerModele } from "../modeles-perso";
 import { listerVoix, voixADire } from "../voix/voix";
 import { voixParDefaut, VOIX_GRATUITE } from "../voix/gratuite";
 import { MODELES_PIPER } from "../voix/piper-modeles";
@@ -40,13 +47,13 @@ export type Lanceur = (args: string[], fin?: (code: number) => void, env?: Recor
 // en-tête `x-ms-jeton` (lot 0.4). Le cadre des scènes libres (origine opaque) et les autres sites ne le connaissent pas.
 // `modelesVoix` : dossiers où chercher les modèles de la voix gratuite (servis sous /voix/, lot 0.6) ; `telechargerVers` et
 // `sourceVoix` : où et d'où les télécharger (vérifiés) quand aucun dossier ne les a.
-type Options = { racine: string; lancer: Lanceur; jeton: string; ui?: string; marques?: string; bibliotheque?: string; modelesVoix?: string[]; telechargerVers?: string; sourceVoix?: string | null };
+type Options = { racine: string; lancer: Lanceur; jeton: string; ui?: string; marques?: string; bibliotheque?: string; mesModeles?: string; modelesVoix?: string[]; telechargerVers?: string; sourceVoix?: string | null };
 type Travail = { type: string; debut: string };
 
 const NOM = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const TYPES: Record<string, string> = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
-  ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
+  ".gif": "image/gif", ".webm": "video/webm", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
   ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8",
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv; charset=utf-8",
 };
@@ -84,7 +91,7 @@ const FANTAISIE = new Set(["Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubb
 
 const ELOQUENCE = new Set(["Eddy", "Flo", "Reed", "Rocko", "Sandy", "Shelley"]);
 
-export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, modelesVoix = [], telechargerVers, sourceVoix = null }: Options) {
+export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mesModeles, modelesVoix = [], telechargerVers, sourceVoix = null }: Options) {
   if (typeof jeton !== "string" || !/^[A-Za-z0-9_-]{16,}$/.test(jeton)) throw new Error("jeton de l'API absent, trop court ou mal formé (16 caractères au moins, lettres, chiffres, - et _)");
   const attendu = Buffer.from(jeton);
   const jetonValide = (j: string | null) => !!j && Buffer.byteLength(j) === attendu.length && timingSafeEqual(Buffer.from(j), attendu);
@@ -103,7 +110,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
     travaux.set(nom, { type, debut: new Date().toISOString() });
     finis.delete(nom);
     // Rendu, contrôle et écriture d'une scène libre (aperçus) ouvrent un navigateur de rendu : un seul à la fois.
-    if (["rendu", "contrôle", "scène libre", "modification", "doublage"].includes(type)) renduEnCours = nom;
+    if (["rendu", "contrôle", "scène libre", "modification", "variantes", "directions", "export", "pack", "doublage"].includes(type)) renduEnCours = nom;
     const langue = requeteCourante.getStore()?.langue;
     lancer(args, (code) => {
       travaux.delete(nom);
@@ -136,7 +143,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
     if (!l) return null;
     let aJour = false;
     try { aJour = l.empreinte === empreinteFilm(preparerFilm(lireJson(join(d, "storyboard.json"))).film); } catch { /* storyboard invalide */ }
-    return { ...l, aJour, messages: messagesLint(l.scenes ?? []) };
+    return { ...l, aJour, messages: messagesLint(l.scenes ?? []), avis: avisLint(l.scenes ?? []) };
   }
 
   // Code des scènes libres écrites, par fichier : l'aperçu du studio le compile dans la page.
@@ -156,6 +163,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
     const etude = lireJson(join(d, "etude.json"));
     const storyboard = lireJson(join(d, "storyboard.json"));
     const journal = existsSync(join(d, "travail.log")) ? readFileSync(join(d, "travail.log"), "utf8").trim().split("\n").slice(-6) : [];
+    const exports = FORMATS.map((f) => ({ format: f, fichier: `exports/film-${f.replace(":", "x")}.mp4` })).filter((e) => existsSync(join(d, e.fichier)));
     return {
       ...resume(nom),
       etude: etude && { url: etude.url, titre: etude.titre, langue: etude.langue, palette: etude.palette, police: etude.police?.famille, policeSource: etude.policeSource,
@@ -166,8 +174,9 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       generes: lireJson(join(d, "generes.json")) ?? {},
       versions: listerVersions(d),
       // Les quatre formats rendus d'un coup (audit du 25/12), dans l'ordre des formats.
-      exports: FORMATS.map((f) => ({ format: f, fichier: `exports/film-${f.replace(":", "x")}.mp4` })).filter((e) => existsSync(join(d, e.fichier)))
-        .map((e) => ({ ...e, octets: statSync(join(d, e.fichier)).size })),
+      exports: exports.map((e) => ({ ...e, octets: statSync(join(d, e.fichier)).size })),
+      // Film rendu depuis (rendu simple, version reprise) : ces fichiers montrent le film d'avant.
+      exportsPerimes: exports.length > 0 && existsSync(join(d, "film.mp4")) && statSync(join(d, "film.mp4")).mtimeMs > Math.max(...exports.map((e) => statSync(join(d, e.fichier)).mtimeMs)),
       reference: existsSync(join(d, "reference", "reference.mp4")) ? { video: "reference/reference.mp4", fiche: existsSync(join(d, "reference", "reference.md")) ? readFileSync(join(d, "reference", "reference.md"), "utf8") : "" } : null,
       dateStoryboard: existsSync(join(d, "storyboard.json")) ? statSync(join(d, "storyboard.json")).mtimeMs : 0,
       coutTotal: (lireJson(join(d, "couts.json"))?.postes ?? []).reduce((t: Record<string, number>, p: { cout: number; devise: string }) => ({ ...t, [p.devise]: Math.round(((t[p.devise] ?? 0) + p.cout) * 1000) / 1000 }), {}),
@@ -175,6 +184,14 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       plafondImages: plafondDuPoste("images")?.max ?? null,
       plafondModele: etatPlafond(lireTexte(join(d, "projet.json")), lireCouts(d), process.env.MS_PLAFOND_FILM),
       historique: existsSync(join(d, "historique")) ? readdirSync(join(d, "historique")).filter((f) => f.endsWith(".json")).length : 0,
+      pack: lirePack(d),
+      // Scènes sorties seules (lot C1), la plus récente d'abord.
+      scenesSeules: (existsSync(join(d, "exports")) ? readdirSync(join(d, "exports")) : []).filter((x) => /^scene-\d+\.(mp4|webm)$/.test(x))
+        .map((x) => { const s = statSync(join(d, "exports", x)); return { fichier: `exports/${x}`, octets: s.size, date: s.mtime.toISOString() }; })
+        .sort((a, b) => b.date.localeCompare(a.date)),
+      demandes: lireFil(d),
+      variantes: lireVariantes(d),
+      directions: lireDirections(d),
       storyboardMd: existsSync(join(d, "STORYBOARD.md")) ? readFileSync(join(d, "STORYBOARD.md"), "utf8") : "",
       rendu: lireFicheRendu(join(d, "rendu.json")),
       lint: lint(nom),
@@ -230,7 +247,10 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
       }
       try {
         if (morceaux[1] === "musiques" && methode === "GET") return repondre(lireMusiques());
-        if (morceaux[1] === "modeles" && methode === "GET") return repondre(MODELES);
+        if (morceaux[1] === "modeles" && methode === "GET") return repondre({ ...MODELES, ...listerModelesPerso(mesModeles) });
+        if (morceaux[1] === "modeles" && morceaux.length === 3 && methode === "DELETE") {
+          try { supprimerModele(morceaux[2], mesModeles); return repondre({ ok: true }); } catch (e) { return erreur((e as Error).message); }
+        }
         // Coque (lot 5.8) : bibliothèque, fiche de marque, médias, coûts, réglages.
         if (morceaux[1] === "bibliotheque") {
           const b = await import("../bibliotheque/bibliotheque");
@@ -273,11 +293,18 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             }
           } catch (e) { return erreur((e as Error).message); }
         }
+        // Étude d'une nouvelle marque : la page suit son état, pour montrer la marque ou dire que l'étude a échoué.
+        if (morceaux[1] === "marques" && morceaux[2] && morceaux[3] === "etat" && methode === "GET") {
+          const cle = `marque-${morceaux[2]}`;
+          return repondre({ enCours: travaux.has(cle), ok: finis.get(cle)?.ok ?? null });
+        }
         if (morceaux[1] === "marques" && morceaux.length === 2 && methode === "POST") {
           const { url = "", slug: s = "" } = await requete.json().catch(() => ({}));
           if (!/^https?:\/\/\S+$/.test(String(url))) return erreur("URL attendue (http ou https)");
           if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(String(s))) return erreur("nom de marque : minuscules, chiffres et tirets");
           if (travaux.has(`marque-${s}`)) return erreur("cette marque est déjà en préparation", 409);
+          const { listerMarques } = await import("../marques/marque");
+          if (listerMarques(marques).some((x) => x.slug === s)) return erreur("une marque porte déjà ce nom : choisis-en un autre", 409);
           demarrer(`marque-${s}`, "nouvelle marque", ["marque", "site", String(url), String(s)]);
           return repondre({ slug: s }, 202);
         }
@@ -311,13 +338,16 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             const marque = typeof corps.marque === "string" && corps.marque ? corps.marque : null;
             const sansSite = corps.sansSite === true || !!marque;
             if (!sansSite && (typeof corps.url !== "string" || !/^https?:\/\/[^\s]+$/.test(corps.url))) return erreur("URL attendue (http ou https)");
-            if (corps.modele && !MODELES[corps.modele]) return erreur(`modèle inconnu « ${corps.modele} »`);
             if (corps.format && !FORMATS.includes(corps.format)) return erreur("format : 16:9, 4:5, 1:1 ou 9:16");
             if (corps.maquettes && !["plat", "3d"].includes(corps.maquettes)) return erreur("maquettes : plat ou 3d");
             let briefGuide;
             try { briefGuide = (await import("../storyboard/brief")).lireBriefGuide(corps.briefGuide); } catch (e) { return erreur((e as Error).message); }
+            let article;
+            try { article = sansSite && !marque ? lireArticle(corps.article) : null; } catch (e) { return erreur((e as Error).message); }
             let duree: ChoixDuree;
             try { duree = lireDuree(corps.duree); } catch (e) { return erreur((e as Error).message); }
+            let choix: Record<string, any>;
+            try { choix = poserModele({ format: corps.format, maquettes: corps.maquettes, duree }, String(corps.modele || "lancement"), mesModeles); } catch (e) { return erreur((e as Error).message); }
             let nom: string;
             try { nom = corps.nom ? String(corps.nom) : sansSite ? slug(String(corps.titre ?? corps.marque ?? corps.brief ?? "projet")) || "projet" : nomDepuisUrl(corps.url); } catch { return erreur("URL illisible"); }
             if (!NOM.test(nom)) return erreur("nom de film : minuscules, chiffres et tirets");
@@ -325,10 +355,10 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             if (existsSync(dossier(nom)) && existsSync(join(dossier(nom), "etude.json"))) return erreur(`un film « ${nom} » existe déjà`, 409);
             mkdirSync(dossier(nom), { recursive: true });
             const projet = {
-              url: sansSite ? "" : corps.url, sansSite, titre: corps.titre ?? null, brief: corps.brief ?? "", modele: corps.modele ?? "lancement",
+              url: sansSite ? "" : corps.url, sansSite, titre: corps.titre ?? null, brief: corps.brief ?? "",
               langue: ["fr", "en", "es", "de", "it"].includes(corps.langue) ? corps.langue : undefined,
               ...(Object.keys(briefGuide).length ? { briefGuide } : {}),
-              format: corps.format ?? MODELES[corps.modele ?? "lancement"].format, maquettes: corps.maquettes ?? "plat", voixOff: corps.voixOff ?? null, duree,
+              ...choix, format: choix.format ?? MODELES[choix.modele].format, maquettes: choix.maquettes ?? "plat", voixOff: corps.voixOff ?? null,
             };
             if (marque) {
               // Film depuis un kit de marque (lot 5.1) : charte, logo, polices et faits sans refaire d'étude.
@@ -341,7 +371,7 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             }
             writeFileSync(join(dossier(nom), "projet.json"), JSON.stringify(projet, null, 2));
             if (sansSite) {
-              etudeSansSite(dossier(nom), String(corps.titre ?? nom), String(corps.brief ?? ""));
+              etudeSansSite(dossier(nom), String(corps.titre ?? nom), String(corps.brief ?? ""), article);
               return repondre({ nom }, 201);
             }
             demarrer(nom, "préparation", ["film", corps.url, dossier(nom), ...(corps.brief ? ["--brief", String(corps.brief)] : [])]);
@@ -507,6 +537,21 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
             demarrer(nom, "modification", ["demande", d, String(n), String(texte).trim().slice(0, 500)]);
             return repondre({ ok: true }, 202);
           }
+          // Trois réécritures de l'accroche à comparer (lot B5) : le storyboard ne change pas, le choix se fait dans la page.
+          const variantes = action.match(/^scenes\/(\d+)\/variantes$/);
+          if (variantes && methode === "POST") {
+            if (renduEnCours) return erreur(`un rendu est déjà en cours (${renduEnCours}) : un seul à la fois`, 409);
+            if (!peutVarier(lireJson(join(d, "storyboard.json"))?.scenes ?? [], Number(variantes[1]) - 1)) return erreur("les variantes se demandent sur l'accroche du film");
+            demarrer(nom, "variantes", ["variantes", d, variantes[1]]);
+            return repondre({ ok: true }, 202);
+          }
+          // Trois directions visuelles à comparer (lot B2), sur demande : même règle, le film attend le choix.
+          if (action === "directions" && methode === "POST") {
+            if (renduEnCours) return erreur(`un rendu est déjà en cours (${renduEnCours}) : un seul à la fois`, 409);
+            if (!existsSync(join(d, "storyboard.json"))) return erreur("ce film n'a pas encore de storyboard");
+            demarrer(nom, "directions", ["directions", d]);
+            return repondre({ ok: true }, 202);
+          }
           // Images et plans générés (lot 5.4) : 3 candidats en arrière-plan, puis le choix d'un candidat.
           const generer = action.match(/^scenes\/(\d+)\/generer$/);
           if (generer && methode === "POST") {
@@ -579,6 +624,34 @@ export function creerApi({ racine, lancer, jeton, ui, marques, bibliotheque, mod
               ...(bruitages === true ? ["--bruitages"] : bruitages === false ? ["--sans-bruitages"] : []),
               // Qualité maximale (décision d'Alexis du 8/12) : moteur web et capture HTML-in-canvas, sur demande seulement.
               ...(qualiteMaximale === true ? ["--moteur", "web", "--html-in-canvas"] : [])]);
+            return repondre({ ok: true }, 202);
+          }
+
+          // Film gardé comme modèle (lot C3) : sa structure seulement.
+          if (action === "modele" && methode === "POST") {
+            const { nom: nomModele } = await requete.json().catch(() => ({}));
+            try { return repondre(enregistrerModele(d, String(nomModele ?? ""), mesModeles), 201); } catch (e) { return erreur((e as Error).message); }
+          }
+          // Pack de lancement et scène seule (lot C1) : un travail chacun, qui occupe le rendu.
+          if (action === "pack" && methode === "GET") {
+            const fichiers = fichiersDuPack(d);
+            if (!fichiers.length) return erreur("pack absent : prépare-le d'abord", 404);
+            return new Response(ecrireZip(fichiers.map((f) => ({ chemin: f.nom, donnees: new Uint8Array(readFileSync(join(d, f.fichier))) }))),
+              { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${nom}-pack.zip"` } });
+          }
+          if (action === "pack" && methode === "POST") {
+            if (renduEnCours) return erreur(`un rendu est déjà en cours (${renduEnCours}) : un seul à la fois`, 409);
+            if (!existsSync(join(d, "film.mp4"))) return erreur("pack : rendre le film d'abord");
+            demarrer(nom, "pack", ["pack", d]);
+            return repondre({ ok: true }, 202);
+          }
+          const seule = action.match(/^scenes\/(\d+)\/exporter$/);
+          if (seule && methode === "POST") {
+            if (renduEnCours) return erreur(`un rendu est déjà en cours (${renduEnCours}) : un seul à la fois`, 409);
+            const { webm } = await requete.json().catch(() => ({}));
+            const total = lireJson(join(d, "storyboard.json"))?.scenes?.length ?? 0;
+            if (Number(seule[1]) < 1 || Number(seule[1]) > total) return erreur(`position ${seule[1]} hors du film (1 à ${total})`);
+            demarrer(nom, "export", ["exporter", d, "--scene", seule[1], ...(webm === true ? ["--webm"] : [])]);
             return repondre({ ok: true }, 202);
           }
 

@@ -1,7 +1,7 @@
 // Contrôle de mise en page, partie pure (lot des finitions web) : lignes « MS_LINT: » de la sonde (src/film/lint.tsx)
 // rassemblées par scène, défauts en clair, empreinte du film contrôlé. Partagé par le moteur du Mac (src/rendu/lint.ts)
 // et le studio web (cadre de rendu isolé, OPFS). Aucun accès disque ni Bun.
-import { decrireDefaut, PREFIXE_LINT, type Defaut } from "./mise-en-page";
+import { decrireDefaut, estAvis, PREFIXE_LINT, type Defaut } from "./mise-en-page";
 import { lireLigneLint, type LigneLint } from "./lint-lecture";
 export { DEFAUTS_MAX, lireDefaut, lireLigneLint, type LigneLint } from "./lint-lecture";
 
@@ -45,7 +45,9 @@ export function rassemblerMesures(mesures: LigneLint[], images: number[][]): Lin
   });
 }
 
-export const messagesLint = (r: LintScene[]) => r.flatMap((s) => s.defauts.map((d) => decrireDefaut(s.scene, d)));
+export const messagesLint = (r: LintScene[]) => r.flatMap((s) => s.defauts.filter((d) => !estAvis(d)).map((d) => decrireDefaut(s.scene, d)));
+/** Avis (zones masquées en 9:16) : montrés à part, jamais bloquants. */
+export const avisLint = (r: LintScene[]) => [...new Set(r.flatMap((s) => s.defauts.filter(estAvis).map((d) => decrireDefaut(s.scene, d))))];
 
 // ─── Aperçu d'une scène libre ───────────────────────────────────────────────
 
@@ -58,7 +60,7 @@ export function defautsDApercu(mesures: LigneLint[], cadres: number[], parts: nu
     if (i < 0) continue;
     if (m.erreur) erreurs.push(`contrôle de mise en page impossible : ${m.erreur}`);
     const moment = `à ${Math.round(parts[i] * 100)} % de la scène, en ${format}`;
-    for (const d of m.defauts) defauts.push(`${decrireDefaut(1, d).replace(/^scène 1 : /, "")} (${moment})`);
+    for (const d of m.defauts) if (!estAvis(d)) defauts.push(`${decrireDefaut(1, d).replace(/^scène 1 : /, "")} (${moment})`);
   }
   return { defauts: [...new Set(defauts)], erreurs: [...new Set(erreurs)] };
 }

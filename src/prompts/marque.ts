@@ -11,5 +11,5 @@ export function consigneDeMarque(marque: MarquePrompt): string {
     lignes.push("Faits validés, les seuls chiffres et citations que tu peux employer en dehors du site et du brief (n'en invente aucun autre) :");
     for (const f of marque.faits) lignes.push(`- ${f.texte} (source : ${f.source}, ${f.date})`);
   }
-  return lignes.length ? `Marque ${marque.nom}.\n${lignes.join("\n")}` : "";
+  return lignes.length ? `Marque du film : « ${marque.nom} ». Écris ce nom tel quel dans l'ouverture et la fin.\n${lignes.join("\n")}` : "";
 }

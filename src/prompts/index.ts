@@ -4,10 +4,11 @@
 import type { Langue } from "../langue/langue";
 import type { Film } from "../film/schema";
 import { promptBibliotheque, type DonneesBibliotheque } from "./bibliotheque";
-import { promptCharte, type DonneesCharte } from "./charte";
+import { promptCharte, promptDirections, type DonneesCharte, type DonneesDirections } from "./charte";
 import { promptTraduction } from "./doublage";
 import { promptFiche, type DonneesFiche } from "./fiche";
 import { consigneRelecture, promptLibre, type DonneesLibre, type DonneesRelecture, type ModeImages } from "./libre";
+import { promptPost, type DonneesPost } from "./post";
 import { promptRetouche, type DonneesRetouche } from "./retouche";
 import { promptStoryboard, type DonneesStoryboard } from "./storyboard";
 import { sansLangueInvalide } from "./langue-interface";
@@ -21,13 +22,15 @@ export type DonneesRoutes = {
   relecture: DonneesRelecture;
   doublage: DonneesDoublage;
   charte: DonneesCharte;
+  directions: DonneesDirections;
   fiche: DonneesFiche;
   bibliotheque: DonneesBibliotheque;
+  post: DonneesPost;
 };
 export type Route = keyof DonneesRoutes;
-export const ROUTES_CLAUDE = ["storyboard", "retouche", "libre", "relecture", "doublage", "charte", "fiche", "bibliotheque"] as const satisfies readonly Route[];
+export const ROUTES_CLAUDE = ["storyboard", "retouche", "libre", "relecture", "doublage", "charte", "directions", "fiche", "bibliotheque", "post"] as const satisfies readonly Route[];
 
-export type { DonneesBibliotheque, DonneesCharte, DonneesFiche, DonneesLibre, DonneesRelecture, DonneesRetouche, DonneesStoryboard, ModeImages };
+export type { DonneesBibliotheque, DonneesCharte, DonneesFiche, DonneesLibre, DonneesPost, DonneesRelecture, DonneesRetouche, DonneesStoryboard, ModeImages };
 
 export function construirePrompt<R extends Route>(route: R, donnees: DonneesRoutes[R], mode: ModeImages = "lecture"): string {
   // Langue de l'interface validée ici, pour le moteur comme pour le service (données venues de l'app) : fr ou en, sinon retirée.
@@ -39,8 +42,10 @@ export function construirePrompt<R extends Route>(route: R, donnees: DonneesRout
     case "relecture": { const r = d as DonneesRelecture; return consigneRelecture(r.images, r.intention, mode, r.langueInterface); }
     case "doublage": { const r = d as DonneesDoublage; return promptTraduction(r.film, r.source, r.cible, r.refus); }
     case "charte": return promptCharte(d as DonneesCharte);
+    case "directions": return promptDirections(d as DonneesDirections);
     case "fiche": return promptFiche((d as DonneesFiche).plans, mode, (d as DonneesFiche).langueInterface);
     case "bibliotheque": return promptBibliotheque(d as DonneesBibliotheque);
+    case "post": return promptPost(d as DonneesPost);
   }
   throw new Error(`route Claude inconnue : ${String(route)}`);
 }

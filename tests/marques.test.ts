@@ -7,7 +7,7 @@ import { film as Film } from "../src/film/schema";
 const FIN = { type: "fin", duree: 3, marque: "Acme", phrase: "Merci", cta: "acme.test" };
 import {
   consigneDeMarque, etudeDepuisMarque, lireMarque, listerMarques, marqueDepuisEtude, marqueSchema, sourcesDeMarque, validerSlug,
-  ecrireMarque,
+  ecrireMarque, nomCourt,
 } from "../src/marques/marque";
 import { chiffresNonSources, citationsNonSources } from "../src/storyboard/controles";
 
@@ -136,6 +136,20 @@ describe("étude -> marque -> étude", () => {
     expect(existsSync(join(f3, e.police!.fichiers[0].chemin))).toBe(true);
   });
 
+  test("nom de la marque tiré du titre : celui de l'adresse, sinon le plus court", () => {
+    expect(nomCourt("MotionStudio : ton site, en film de lancement", "https://motionstudio.morain.fr")).toBe("MotionStudio");
+    expect(nomCourt("L'annuaire des logiciels – SaaS Radar", "https://saasradar.fr")).toBe("SaaS Radar");
+    expect(nomCourt("Menuiserie sur mesure à Laval | Atelier Dupré", "https://www.escaliers53.fr")).toBe("Atelier Dupré");
+    expect(nomCourt("Café Crème - Torréfacteur à Nantes", "https://cafe-creme.fr/")).toBe("Café Crème");
+    expect(nomCourt("Acme", "")).toBe("Acme");
+    expect(nomCourt(undefined, "")).toBe("");
+  });
+  test("langue du film : le brief, sinon celle du site de la marque", () => {
+    ecrireMarque("anglaise", { nom: "Workshop", charte: { fond: "#ffffff", texte: "#111111", accent: "#ff5500" }, langue: "en" }, racine);
+    const film = () => mkdtempSync(join(tmpdir(), "marque-langue-"));
+    expect(etudeDepuisMarque("anglaise", film(), racine).langue).toBe("en");
+    expect(etudeDepuisMarque("anglaise", film(), racine, { brief: "Un film pour les clients de la région, avec les prix" }).langue).toBe("fr");
+  });
   test("marque inconnue : erreur claire", () => {
     expect(() => lireMarque("zzz", racine)).toThrow(/zzz/);
   });

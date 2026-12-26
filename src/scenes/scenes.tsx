@@ -34,7 +34,9 @@ function useColonne(largeurPaysage: number): { style: CSSProperties; largeur: nu
 
 function usePleinCadre(): CSSProperties {
   const c = useCadre();
-  return { position: "absolute", left: c.marge, right: c.marge, top: 0, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "center" };
+  // 9:16 sous-titré : centré entre l'en-tête des réseaux et la pastille, qui mordait sinon sur l'appel à l'action (lot C2).
+  const entre = c.forme === "vertical" && c.basLibre < c.hauteur ? { top: Math.round(c.hauteur * 0.11), bottom: c.hauteur - c.basLibre } : { top: 0, bottom: 0 };
+  return { position: "absolute", left: c.marge, right: c.marge, ...entre, display: "flex", flexDirection: "column", justifyContent: "center" };
 }
 
 // Étiquette rangée sous le titre, dans le flux de la colonne (paysage) : l'écart tient quelle que soit la longueur du titre.

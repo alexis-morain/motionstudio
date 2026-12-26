@@ -7,7 +7,7 @@ import { controlesParScene, PREFIXE_LINT } from "../film/mise-en-page";
 import type { Film } from "../film/schema";
 import { rassemblerLint, type LintScene } from "../film/lint-commun";
 // Rassemblement et messages : partie pure, partagée avec le studio web.
-export { messagesLint, rassemblerLint, type LintScene } from "../film/lint-commun";
+export { avisLint, messagesLint, rassemblerLint, type LintScene } from "../film/lint-commun";
 
 
 // Props passées au film par le rendu et le contrôle : la sonde de mise en page, et l'anti-tremblement

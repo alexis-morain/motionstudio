@@ -103,7 +103,8 @@ bun scripts/ms.ts film https://exemple.fr films/exemple --duree 25 --format 16:9
 
 Étude du site, puis storyboard : environ 2 minutes, téléchargement de Chrome compris (annoncé dans la sortie).
 `--duree` va de 15 à 120 secondes (`auto` laisse le modèle choisir), `--format` vaut `16:9`, `4:5`, `1:1` ou `9:16`.
-Pour partir d'un brief sans site : `bun scripts/ms.ts film --sans-site films/exemple --brief "…"`.
+Pour partir d'un brief sans site : `bun scripts/ms.ts film --sans-site films/exemple --brief "…"`. Pour partir d'un article :
+ajouter `--article article.txt` (dans le studio, « Un article ou un PDF »).
 
 **6. Relire.** Ouvre `films/exemple/STORYBOARD.md` (les scènes, leurs textes, leurs durées). Pour corriger, modifie
 `films/exemple/storyboard.json`, ou demande-le en une phrase : `bun scripts/ms.ts demande films/exemple 3 "raccourcis le titre"`.

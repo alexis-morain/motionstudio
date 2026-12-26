@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { annonceFin } from "../ui/src/fin-travail";
+import { annonceFin, reecritLeFilm } from "../ui/src/fin-travail";
 
 const fin = "2026-12-25T10:00:00.000Z";
 
@@ -26,5 +26,15 @@ describe("annonce de fin de travail dans l'éditeur", () => {
   test("le dernier travail fini n'est pas celui qu'on suivait : on ne lui prête pas son résultat", () => {
     expect(annonceFin("voix", { travail: null, dernierTravail: { type: "rendu", ok: false, fin }, journal: ["x"] }))
       .toEqual({ ton: "ok", type: "voix", film: false });
+  });
+});
+
+// Une retouche faite pendant ces travaux serait perdue ou refusée : l'éditeur fige ses champs.
+describe("travaux qui réécrivent le storyboard", () => {
+  test("rendu, voix, demande, scène libre, face caméra et réécriture : figés", () => {
+    for (const t of ["rendu", "voix off", "modification", "scène libre", "face caméra", "storyboard", "préparation"]) expect(reecritLeFilm(t)).toBe(true);
+  });
+  test("contrôle, doublage, génération, visite, écran, référence : l'édition continue", () => {
+    for (const t of ["contrôle", "doublage", "génération", "visite du site", "enregistrement de l'écran", "référence", "bibliothèque", null, undefined]) expect(reecritLeFilm(t)).toBe(false);
   });
 });

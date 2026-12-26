@@ -1,4 +1,7 @@
 import type { Film } from "../../src/film/schema";
+import type { Directions } from "../../src/storyboard/directions-pur";
+import type { Variantes } from "../../src/storyboard/variantes-pur";
+import type { DemandePassee } from "../../src/storyboard/fil-demandes";
 import type { EtatPlafond } from "../../src/claude/plafond";
 import { estWeb } from "./web";
 import { ecrirePreferencesWeb, entetesPlafonds, preferencesWeb } from "./preferences";
@@ -24,6 +27,11 @@ export type Detail = Resume & {
   storyboard: Film | null;
   codes: Record<string, string>;
   historique: number;
+  pack?: { date: string; gif: string; images: string[]; post: string | null; raisonPost?: string; perime: boolean } | null; // lot C1
+  scenesSeules?: { fichier: string; octets: number; date: string }[];
+  directions?: Directions | null; // styles à comparer (lot B2)
+  variantes?: Variantes | null; // réécritures de l'accroche à comparer (lot B5)
+  demandes?: DemandePassee[]; // la plus récente d'abord (lot B4)
   generes: Record<string, { type: "image" | "plan"; fichiers: string[]; prompt: string; date: string }>;
   coutImages: number;
   coutTotal: Record<string, number>;
@@ -31,6 +39,7 @@ export type Detail = Resume & {
   plafondModele: EtatPlafond;
   /** Les quatre formats rendus d'un coup (studio local). */
   exports?: { format: string; fichier: string; octets: number }[];
+  exportsPerimes?: boolean; // le film a été rendu de nouveau depuis
   versions: { n: number; date: string; format?: string; qualite?: string; secondesDeCalcul?: string; images?: number }[];
   dateStoryboard: number;
   reference: null | { video: string; fiche: string };
@@ -43,10 +52,10 @@ export type Detail = Resume & {
 };
 
 // Contrôle de mise en page (lint.json) : à jour tant que le storyboard enregistré n'a pas changé.
-export type Lint = { date: string; format: string; aJour: boolean; messages: string[]; scenes: { scene: number; defauts: unknown[]; erreur?: string }[] };
+export type Lint = { date: string; format: string; aJour: boolean; messages: string[]; avis?: string[]; scenes: { scene: number; defauts: unknown[]; erreur?: string }[] };
 
 export type Musique = { titre: string; fichier: string; credit: string; caractere: string };
-export type Modele = { nom: string; description: string; duree: [number, number]; format: string; voix: boolean; consigne: string };
+export type Modele = { nom: string; description: string; duree: [number, number]; format: string; voix: boolean; consigne: string; perso?: true; maquettes?: "plat" | "3d"; scenes?: number };
 export type MarqueResume = { slug: string; nom: string; accent: string; fond: string; ton: string; faits: number };
 export type EntreeBiblio = { slug: string; resume: string; valide: boolean; duree: [number, number]; formats: string[]; emplacements: { chemin: string; type: string; max?: number }[]; origine?: string };
 export type MarqueComplete = { nom: string; charte: { fond: string; texte: string; accent: string; palette?: string[] }; logo?: string | null; ton?: string; faits: { texte: string; source: string; date: string }[]; voix?: { moteur: string; voix: string } | null };
@@ -141,6 +150,11 @@ export const api = {
     ? import("./claude-web").then((m) => m.libreWeb(nom, position, intention))
     : appel(`/api/films/${nom}/scenes/${position}/libre`, json("POST", { intention, inserer }))),
   garderBibliotheque: (nom: string, position: number) => appel(`/api/films/${nom}/scenes/${position}/bibliotheque`, json("POST", {})),
+  preparerPack: (nom: string) => appel(`/api/films/${nom}/pack`, json("POST", {})),
+  telechargerPack: (nom: string) => api.telecharger(`/api/films/${nom}/pack`, `${nom}-pack.zip`),
+  exporterScene: (nom: string, position: number, webm: boolean) => appel(`/api/films/${nom}/scenes/${position}/exporter`, json("POST", { webm })),
+  diriger: (nom: string) => appel(`/api/films/${nom}/directions`, json("POST", {})),
+  varier: (nom: string, position: number) => appel(`/api/films/${nom}/scenes/${position}/variantes`, json("POST", {})),
   demander: (nom: string, position: number, texte: string) => (estWeb() ? import("./claude-web").then((m) => m.demandeWeb(nom, position, texte))
     : appel(`/api/films/${nom}/scenes/${position}/demande`, json("POST", { texte }))),
   // Plafond de dépense du modèle pour ce film, en dollars ; null : celui par défaut.
@@ -163,9 +177,12 @@ export const api = {
   supprimer: (nom: string) => appel(`/api/films/${nom}`, { method: "DELETE" }),
   musiques: () => appel<Record<string, Musique>>("/api/musiques"),
   modeles: () => appel<Record<string, Modele>>("/api/modeles"),
+  garderModele: (film: string, nom: string) => appel<{ cle: string }>(`/api/films/${film}/modele`, json("POST", { nom })),
+  supprimerModele: (cle: string) => appel(`/api/modeles/${cle}`, { method: "DELETE" }),
   marques: () => appel<MarqueResume[]>("/api/marques"),
   marque: (slug: string) => appel<MarqueComplete>(`/api/marques/${slug}`),
   majMarque: (slug: string, corps: Partial<MarqueComplete>) => appel<MarqueComplete>(`/api/marques/${slug}`, json("PUT", corps)),
+  etatMarque: (slug: string) => appel<{ enCours: boolean; ok: boolean | null }>(`/api/marques/${slug}/etat`),
   marqueDepuisSite: (url: string, slug: string) => appel(`/api/marques`, json("POST", { url, slug })),
   bibliotheque: () => appel<EntreeBiblio[]>("/api/bibliotheque"),
   validerEntree: (slug: string) => appel(`/api/bibliotheque/${slug}/valider`, json("POST", {})),

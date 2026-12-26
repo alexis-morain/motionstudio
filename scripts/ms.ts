@@ -13,12 +13,16 @@
 //   bun scripts/ms.ts voix <dossier> [--voix mac:Thomas|elevenlabs:<id>] [--garder-voix] [--ajuster-scenes]   (synthèse des voix off ; plus de 10 % au-dessus de la durée visée : voix les plus longues raccourcies par Claude, sauf --garder-voix ; si les voix sont déjà courtes, retrait ou fusion d'une scène proposé, appliqué avec --ajuster-scenes)
 //   bun scripts/ms.ts libre <dossier> <n> "intention" [--inserer] [--tous-formats]   (écrit la scène n en scène libre ; --inserer : nouvelle scène avant n ; relue dans le format du film, --tous-formats : les 4)
 //   bun scripts/ms.ts demande <dossier> <n> "ce qu'il faut changer"   (modifie la scène n)
+//   bun scripts/ms.ts directions <dossier>   (trois directions visuelles à comparer, sans toucher au storyboard)
+//   bun scripts/ms.ts variantes <dossier> [n]   (trois réécritures de l'accroche à comparer, sans toucher au storyboard)
 //   bun scripts/ms.ts annuler <dossier>   (remet le storyboard d'avant la dernière demande)
 //   bun scripts/ms.ts lint <dossier> [--format 9:16]   (contrôle de mise en page, une image par scène)
 //   bun scripts/ms.ts copier <film> <copie> [--format 9:16]   (copie sans rendus ni exports, coûts remis à zéro)
 //   bun scripts/ms.ts marque liste | enregistrer <film> <slug> | fait <slug> "texte" [--source url] | images <slug> <film|image>… [--titre "description"]   (kits de marque)
+//   bun scripts/ms.ts film --sans-site <dossier> --article <fichier.txt|.md> [--brief "angle"]   (le film part du texte d'un article)
 //   bun scripts/ms.ts film --marque <slug> <dossier> --brief "…"   (un film depuis un kit, sans étude)
 //   bun scripts/ms.ts exporter <dossier> --scene <n> [--webm] | --sous-titres   (exports/ : scène seule, calques transparents)
+//   bun scripts/ms.ts pack <dossier>   (pack/ : extrait GIF, une image par scène, texte du post)
 //   bun scripts/ms.ts rendre <dossier> --tous-formats   (les 4 formats l'un après l'autre, dans exports/)
 //   bun scripts/ms.ts generer <dossier> <n> image|plan [--intention "…"]   (3 candidats, plafond 0,50 € par film)
 //   bun scripts/ms.ts choisir <dossier> <n> <chemin>   (la scène n prend ce candidat)
@@ -45,7 +49,7 @@ const option = (nom: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const drapeau = (nom: string) => args.includes(`--${nom}`);
-const AVEC_VALEUR = ["--exemple", "--insert", "--intention", "--histoire", "--rythme", "--look", "--fin", "--scene", "--marque", "--source", "--humeur", "--duree", "--qualite", "--moteur", "--navigateur", "--nom", "--titre", "--brief", "--musique", "--format", "--secondes", "--port", "--modele", "--voix", "--maquettes"];
+const AVEC_VALEUR = ["--article", "--exemple", "--insert", "--intention", "--histoire", "--rythme", "--look", "--fin", "--scene", "--marque", "--source", "--humeur", "--duree", "--qualite", "--moteur", "--navigateur", "--nom", "--titre", "--brief", "--musique", "--format", "--secondes", "--port", "--modele", "--voix", "--maquettes"];
 const positionnels = args.filter((a, i) => !a.startsWith("--") && !AVEC_VALEUR.includes(args[i - 1] ?? ""));
 
 async function cmdEtudier(url: string, dossier: string) {
@@ -63,12 +67,13 @@ async function poserProjet(dossier: string, extra: Record<string, unknown> = {})
   const d = resolve(dossier);
   mkdirSync(d, { recursive: true });
   const p = join(d, "projet.json");
-  const projet = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
+  let projet = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
   const voix = option("voix");
-  if (option("modele")) projet.modele = option("modele");
   if (option("format")) projet.format = option("format");
   if (option("maquettes")) projet.maquettes = option("maquettes");
   if (option("duree")) { const { lireDuree } = await import("../src/modeles"); projet.duree = lireDuree(option("duree")); }
+  // Après le format, les maquettes et la durée : un modèle personnel (perso-…) ne remplit que ce qui n'est pas choisi.
+  if (option("modele")) { const { poserModele } = await import("../src/modeles-perso"); projet = poserModele(projet, option("modele")!); }
   if (voix) { const [moteur, ...nom] = voix.split(":"); projet.voixOff = { moteur, voix: nom.join(":") || "Thomas" }; }
   if (option("brief")) projet.brief = option("brief");
   // Brief guidé (lot 5.3) : --histoire, --rythme, --look, --fin.
@@ -281,7 +286,7 @@ async function main() {
       } else if (sous === "enregistrer") console.log(`marque « ${reste[1]} » enregistrée : ${m.marqueDepuisEtude(resolve(reste[0]), reste[1]).nom}`);
       else if (sous === "fait") {
         const k = m.lireMarque(reste[0]);
-        m.ecrireMarque(reste[0], { ...k, faits: [...k.faits, { texte: reste[1], source: option("source") ?? "Alexis", date: new Date().toISOString().slice(0, 10) }] });
+        m.ecrireMarque(reste[0], { ...k, faits: [...k.faits, { texte: reste[1], source: option("source") ?? "ajouté à la main", date: new Date().toISOString().slice(0, 10) }] });
         console.log(`fait ajouté à « ${reste[0]} » (${k.faits.length + 1} en tout)`);
       } else if (sous === "images") {
         // Captures et images d'un film étudié, ou fichiers image (--titre : leur description).
@@ -323,6 +328,18 @@ async function main() {
       const { modifierScene } = await import("../src/storyboard/demande");
       const r = await modifierScene(resolve(positionnels[0]), Number(positionnels[1]) - 1, positionnels[2] ?? "");
       console.log(JSON.stringify(r.scene, null, 2));
+      break;
+    }
+    case "variantes": {
+      const { proposerVariantes } = await import("../src/storyboard/variantes");
+      const v = await proposerVariantes(resolve(positionnels[0]), Number(positionnels[1] ?? 1) - 1);
+      console.log(JSON.stringify(v.choix, null, 2));
+      break;
+    }
+    case "directions": {
+      const { proposerDirections } = await import("../src/storyboard/directions");
+      const r = await proposerDirections(resolve(positionnels[0]));
+      console.log(JSON.stringify(r.choix, null, 2));
       break;
     }
     case "revenir": {
@@ -371,6 +388,12 @@ async function main() {
         break;
       }
       process.exit((await cmdRendre(positionnels[0])) ? 0 : 1);
+    case "pack": {
+      const { preparerPack } = await import("../src/rendu/pack");
+      const p = await preparerPack(resolve(positionnels[0]));
+      if (p.raisonPost) console.log(`texte du post absent : ${p.raisonPost}`);
+      break;
+    }
     case "exporter": {
       const e = await import("../src/rendu/exporter");
       const d = resolve(positionnels[0]);
@@ -395,7 +418,10 @@ async function main() {
       const projet = await poserProjet(dossier, { url, sansSite, ...(option("exemple") ? { exemple: option("exemple") } : {}) });
       if (sansSite) {
         const { etudeSansSite } = await import("../src/etude/etudier");
-        etudeSansSite(resolve(dossier), option("titre") ?? (projet.titre as string) ?? dossier.split("/").pop(), option("brief") ?? "");
+        // --article <fichier.txt|.md> : le texte d'un article comme matière du film (lot C4).
+        const fichierArticle = option("article");
+        const article = fichierArticle ? (await import("../src/etude/article")).lireArticle({ nom: fichierArticle.split("/").pop(), texte: readFileSync(resolve(fichierArticle), "utf8") }) : null;
+        etudeSansSite(resolve(dossier), option("titre") ?? (projet.titre as string) ?? dossier.split("/").pop(), option("brief") ?? "", article);
         console.log("projet sans site : étude minimale, images de images/");
       } else {
         const { etudierAPart } = await import("../src/etude/a-part");
@@ -418,12 +444,13 @@ async function main() {
       // lint <dossier> [--format 9:16] : contrôle de mise en page du storyboard, une image par scène.
       const f = option("format");
       if (f && !["16:9", "4:5", "1:1", "9:16"].includes(f)) throw new Error(`format inconnu « ${f} »`);
-      const { controlerDossier, messagesLint } = await import("../src/rendu/lint");
+      const { avisLint, controlerDossier, messagesLint } = await import("../src/rendu/lint");
       const debut = performance.now();
       const r = await controlerDossier(resolve(positionnels[0]), f as "16:9" | undefined);
       const messages = messagesLint(r);
       for (const s of r) if (s.erreur) console.log(`  scène ${s.scene} : ${s.erreur}`);
       console.log(messages.length ? messages.join("\n") : "mise en page : aucun défaut");
+      for (const a of avisLint(r)) console.log(`avis, ${a}`);
       console.log(`  (${r.length} scènes en ${((performance.now() - debut) / 1000).toFixed(1)} s)`);
       process.exit(messages.length ? 1 : 0);
     }

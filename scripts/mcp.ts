@@ -45,7 +45,7 @@ serveur.registerTool("proposer_storyboard", {
   inputSchema: {
     dossier,
     brief: z.string().optional().describe("Idée du film, public, CTA voulu"),
-    modele: z.enum(["lancement", "explainer", "entreprise", "social", "temoignage", "annonce"]).optional(),
+    modele: z.string().optional().describe("lancement, explainer, entreprise, social, temoignage, annonce, ou un modèle personnel (perso-…, fichiers de mes-modeles/)"),
     format: z.enum(["16:9", "4:5", "1:1", "9:16"]).optional(),
     maquettes: z.enum(["plat", "3d"]).optional(),
     voix: z.string().optional().describe("Voix off, par exemple mac:Thomas ou elevenlabs:<id> ; absent = sans voix"),
@@ -64,11 +64,11 @@ serveur.registerTool("proposer_storyboard", {
     if (!existsSync(join(dir, "etude.json"))) m.etudeDepuisMarque(marque, dir, undefined, { titre: m.lireMarque(marque).nom, brief: brief ?? "" });
   }
   const p = join(dir, "projet.json");
-  const projet = existsSync(p) ? JSON.parse(lire(p)) : {};
-  if (modele) projet.modele = modele;
+  let projet = existsSync(p) ? JSON.parse(lire(p)) : {};
   if (format) projet.format = format;
   if (maquettes) projet.maquettes = maquettes;
   if (duree !== undefined) projet.duree = duree;
+  if (modele) projet = (await import("../src/modeles-perso")).poserModele(projet, modele);
   if (marque) projet.marque = marque;
   if (briefGuide) projet.briefGuide = (await import("../src/storyboard/brief")).lireBriefGuide(briefGuide);
   if (voix) { const [moteur, ...n] = voix.split(":"); projet.voixOff = { moteur, voix: n.join(":") || "Thomas" }; }

@@ -41,6 +41,7 @@ function ecrireStoryboard(d: string, titre: string) {
 }
 
 // `lancer` simulé : le travail se termine après un court délai, avec ce que le moteur aurait écrit.
+const termines: string[] = []; // dossiers des travaux finis
 function lancer(args: string[], fin: () => void) {
   const [commande] = args;
   const d = args.find((a) => a.startsWith(films)) ?? "";
@@ -50,6 +51,7 @@ function lancer(args: string[], fin: () => void) {
       copyFileSync(mp4, join(d, "film.mp4"));
       writeFileSync(join(d, "rendu.json"), JSON.stringify({ format: "16:9", qualite: "1080p", images: 225, secondesDeCalcul: "9,0", son: null, credit: null, problemes: [] }));
     }
+    termines.push(d);
     fin();
   }, commande === "lint" ? 10 : 1200);
 }
@@ -196,6 +198,9 @@ describe("éditeur : annuler et rétablir", () => {
     await p.getByRole("button", { name: "Réécrire avec l’IA" }).click();
     await p.locator(".reecrire .principal, .reecrire button").first().click();
     await p.waitForFunction(() => [...document.querySelectorAll<HTMLButtonElement>(".actions-studio button")].filter((b) => /^(Annuler|Rétablir)$/.test(b.getAttribute("aria-label") ?? "")).every((b) => b.disabled), undefined, { timeout: 15_000 });
+    // Boutons figés dès le départ du travail : attendre sa fin, sinon il recrée le dossier après la suppression.
+    for (let i = 0; i < 40 && !termines.includes(d); i++) await Bun.sleep(250);
+    expect(termines).toContain(d);
     await p.context().close();
     rmSync(d, { recursive: true, force: true }); // les autres parcours partent d'un accueil sans film
   }, 60_000);

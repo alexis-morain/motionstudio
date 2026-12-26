@@ -60,21 +60,22 @@ export const Champ = ({ libelle, aide, children }: { libelle: string; aide?: str
   </label>
 );
 
-const Texte = ({ valeur, maj, max, long }: { valeur: string; maj: (v: string) => void; max?: number; long?: boolean }) =>
-  long ? <textarea value={valeur} maxLength={max} rows={3} onChange={(e) => maj(e.target.value)} />
-       : <input value={valeur} maxLength={max} onChange={(e) => maj(e.target.value)} />;
+/** `champ` : chemin du texte dans la scène, pour y arriver depuis un clic dans l'aperçu (lot B3). */
+const Texte = ({ champ, valeur, maj, max, long }: { champ?: string; valeur: string; maj: (v: string) => void; max?: number; long?: boolean }) =>
+  long ? <textarea data-champ={champ} value={valeur} maxLength={max} rows={3} onChange={(e) => maj(e.target.value)} />
+       : <input data-champ={champ} value={valeur} maxLength={max} onChange={(e) => maj(e.target.value)} />;
 
 const Nombre = ({ valeur, maj, min, max, pas = 0.1 }: { valeur: number; maj: (v: number) => void; min: number; max: number; pas?: number }) => (
   <input type="number" value={valeur} min={min} max={max} step={pas} onChange={(e) => maj(Number(e.target.value))} />
 );
 
-function Lignes({ valeurs, maj, max, nbMax, ajout }: { valeurs: string[]; maj: (v: string[]) => void; max: number; nbMax: number; ajout: string }) {
+function Lignes({ champ, valeurs, maj, max, nbMax, ajout }: { champ: string; valeurs: string[]; maj: (v: string[]) => void; max: number; nbMax: number; ajout: string }) {
   const t = tx();
   return (
     <div className="lignes">
       {valeurs.map((v, i) => (
         <div key={i} className="ligne">
-          <input value={v} maxLength={max} onChange={(e) => maj(valeurs.map((x, j) => (j === i ? e.target.value : x)))} />
+          <input data-champ={`${champ}.${i}`} value={v} maxLength={max} onChange={(e) => maj(valeurs.map((x, j) => (j === i ? e.target.value : x)))} />
           <button type="button" className="lien" onClick={() => maj(valeurs.filter((_, j) => j !== i))}>{t.commun.retirer}</button>
         </div>
       ))}
@@ -83,9 +84,9 @@ function Lignes({ valeurs, maj, max, nbMax, ajout }: { valeurs: string[]; maj: (
   );
 }
 
-function ChoixImage({ valeur, options, maj }: { valeur: string; options: string[]; maj: (v: string) => void }) {
+function ChoixImage({ champ, valeur, options, maj }: { champ?: string; valeur: string; options: string[]; maj: (v: string) => void }) {
   return (
-    <select value={valeur} onChange={(e) => maj(e.target.value)}>
+    <select data-champ={champ} value={valeur} onChange={(e) => maj(e.target.value)}>
       {[...new Set([valeur, ...options])].map((o) => <option key={o} value={o}>{o.replace(/^(captures|images|videos)\//, "")}</option>)}
     </select>
   );
@@ -98,49 +99,49 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
   const images = [...captures, ...(d.etude?.sections ?? []).map((x) => x.image), ...(d.etude?.images ?? []).map((x) => x.image)];
   switch (s.type) {
     case "ouverture":
-      return <Champ libelle={t.marque}><Texte valeur={s.nom} max={40} maj={(nom) => maj({ ...s, nom })} /></Champ>;
+      return <Champ libelle={t.marque}><Texte champ="nom" valeur={s.nom} max={40} maj={(nom) => maj({ ...s, nom })} /></Champ>;
     case "accroche":
       return (
         <>
-          <Champ libelle={t.lignes}><Lignes valeurs={s.lignes} max={80} nbMax={2} ajout={t.ajouterLigne} maj={(lignes) => maj({ ...s, lignes })} /></Champ>
+          <Champ libelle={t.lignes}><Lignes champ="lignes" valeurs={s.lignes} max={80} nbMax={2} ajout={t.ajouterLigne} maj={(lignes) => maj({ ...s, lignes })} /></Champ>
           <Champ libelle={t.motSurligne} aide={t.motSurligneAide}><Texte valeur={s.motCle ?? ""} max={40} maj={(v) => maj({ ...s, motCle: v || undefined })} /></Champ>
         </>
       );
     case "site":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
           <Champ libelle={t.defilement} aide={t.defilementAide}>
             <input type="range" min={0} max={0.85} step={0.05} value={s.defilement} onChange={(e) => maj({ ...s, defilement: Number(e.target.value) })} />
           </Champ>
-          <Champ libelle={t.etiquettes}><Lignes valeurs={s.etiquettes} max={30} nbMax={3} ajout={t.ajouterEtiquette} maj={(etiquettes) => maj({ ...s, etiquettes })} /></Champ>
+          <Champ libelle={t.etiquettes}><Lignes champ="etiquettes" valeurs={s.etiquettes} max={30} nbMax={3} ajout={t.ajouterEtiquette} maj={(etiquettes) => maj({ ...s, etiquettes })} /></Champ>
         </>
       );
     case "mobile":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
-          <Champ libelle={t.etiquettes}><Lignes valeurs={s.etiquettes} max={30} nbMax={2} ajout={t.ajouterEtiquette} maj={(etiquettes) => maj({ ...s, etiquettes })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.etiquettes}><Lignes champ="etiquettes" valeurs={s.etiquettes} max={30} nbMax={2} ajout={t.ajouterEtiquette} maj={(etiquettes) => maj({ ...s, etiquettes })} /></Champ>
         </>
       );
     case "appareils":
-      return <Champ libelle={t.titre}><Texte valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>;
+      return <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>;
     case "image":
       return (
         <>
-          <Champ libelle={t.image}><ChoixImage valeur={s.image} options={(d.etude?.images ?? []).map((x) => x.image)} maj={(image) => maj({ ...s, image })} /></Champ>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
-          <Champ libelle={t.legende}><Texte valeur={s.legende} max={90} maj={(legende) => maj({ ...s, legende })} /></Champ>
+          <Champ libelle={t.image}><ChoixImage champ="image" valeur={s.image} options={(d.etude?.images ?? []).map((x) => x.image)} maj={(image) => maj({ ...s, image })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.legende}><Texte champ="legende" valeur={s.legende} max={90} maj={(legende) => maj({ ...s, legende })} /></Champ>
         </>
       );
     case "sections":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
           {s.cartes.map((c, i) => (
             <div key={i} className="groupe">
-              <Champ libelle={t.carte(i + 1)}><ChoixImage valeur={c.image} options={images} maj={(image) => maj({ ...s, cartes: s.cartes.map((x, j) => (j === i ? { ...x, image } : x)) })} /></Champ>
-              <Champ libelle={t.legende}><Texte valeur={c.legende} max={40} maj={(legende) => maj({ ...s, cartes: s.cartes.map((x, j) => (j === i ? { ...x, legende } : x)) })} /></Champ>
+              <Champ libelle={t.carte(i + 1)}><ChoixImage champ={`cartes.${i}.image`} valeur={c.image} options={images} maj={(image) => maj({ ...s, cartes: s.cartes.map((x, j) => (j === i ? { ...x, image } : x)) })} /></Champ>
+              <Champ libelle={t.legende}><Texte champ={`cartes.${i}.legende`} valeur={c.legende} max={40} maj={(legende) => maj({ ...s, cartes: s.cartes.map((x, j) => (j === i ? { ...x, legende } : x)) })} /></Champ>
               {s.cartes.length > 2 ? <button type="button" className="lien" onClick={() => maj({ ...s, cartes: s.cartes.filter((_, j) => j !== i) })}>{t.retirerCarte}</button> : null}
             </div>
           ))}
@@ -150,8 +151,8 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
     case "video":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
-          <Champ libelle={t.enregistrement}><ChoixImage valeur={s.fichier} options={d.videos} maj={(fichier) => maj({ ...s, fichier })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={70} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.enregistrement}><ChoixImage champ="fichier" valeur={s.fichier} options={d.videos} maj={(fichier) => maj({ ...s, fichier })} /></Champ>
           <div className="duo">
             <Champ libelle={t.debut}><Nombre valeur={s.debut} min={0} max={600} pas={0.5} maj={(debut) => maj({ ...s, debut })} /></Champ>
             <Champ libelle={t.zoomFinal}><Nombre valeur={s.zoom} min={1} max={1.8} pas={0.05} maj={(zoom) => maj({ ...s, zoom })} /></Champ>
@@ -163,8 +164,8 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
         <>
           {s.points.map((p, i) => (
             <div key={i} className="groupe">
-              <Champ libelle={t.point(i + 1)}><Texte valeur={p.titre} max={40} maj={(titre) => maj({ ...s, points: s.points.map((x, j) => (j === i ? { ...x, titre } : x)) })} /></Champ>
-              <Champ libelle={t.detail}><Texte valeur={p.detail} max={90} maj={(detail) => maj({ ...s, points: s.points.map((x, j) => (j === i ? { ...x, detail } : x)) })} /></Champ>
+              <Champ libelle={t.point(i + 1)}><Texte champ={`points.${i}.titre`} valeur={p.titre} max={40} maj={(titre) => maj({ ...s, points: s.points.map((x, j) => (j === i ? { ...x, titre } : x)) })} /></Champ>
+              <Champ libelle={t.detail}><Texte champ={`points.${i}.detail`} valeur={p.detail} max={90} maj={(detail) => maj({ ...s, points: s.points.map((x, j) => (j === i ? { ...x, detail } : x)) })} /></Champ>
               {s.points.length > 1 ? <button type="button" className="lien" onClick={() => maj({ ...s, points: s.points.filter((_, j) => j !== i) })}>{t.retirerPoint}</button> : null}
             </div>
           ))}
@@ -174,8 +175,8 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
     case "chiffre":
       return (
         <>
-          <Champ libelle={t.valeur} aide={t.valeurAide}><Texte valeur={s.valeur} max={12} maj={(valeur) => maj({ ...s, valeur })} /></Champ>
-          <Champ libelle={t.legende}><Texte valeur={s.legende} max={60} maj={(legende) => maj({ ...s, legende })} /></Champ>
+          <Champ libelle={t.valeur} aide={t.valeurAide}><Texte champ="valeur" valeur={s.valeur} max={12} maj={(valeur) => maj({ ...s, valeur })} /></Champ>
+          <Champ libelle={t.legende}><Texte champ="legende" valeur={s.legende} max={60} maj={(legende) => maj({ ...s, legende })} /></Champ>
         </>
       );
     case "citation":
@@ -189,8 +190,8 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
               </select>
             </Champ>
           ) : null}
-          <Champ libelle={t.texte} aide={t.motPourMot}><Texte long valeur={s.texte} max={220} maj={(texte) => maj({ ...s, texte })} /></Champ>
-          <Champ libelle={t.auteur}><Texte valeur={s.auteur} max={60} maj={(auteur) => maj({ ...s, auteur })} /></Champ>
+          <Champ libelle={t.texte} aide={t.motPourMot}><Texte long champ="texte" valeur={s.texte} max={220} maj={(texte) => maj({ ...s, texte })} /></Champ>
+          <Champ libelle={t.auteur}><Texte champ="auteur" valeur={s.auteur} max={60} maj={(auteur) => maj({ ...s, auteur })} /></Champ>
         </>
       );
     case "facecam":
@@ -205,18 +206,18 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
     case "graphique":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
           <Champ libelle={t.forme}>
             <select value={s.forme} onChange={(e) => maj({ ...s, forme: e.target.value as typeof s.forme })}>
               {["barres", "courbe", "anneau", "compteurs"].map((f) => <option key={f} value={f}>{t.formes[f]}</option>)}
             </select>
           </Champ>
-          <Champ libelle={t.unite} aide={t.uniteAide}><Texte valeur={s.unite} max={6} maj={(unite) => maj({ ...s, unite })} /></Champ>
+          <Champ libelle={t.unite} aide={t.uniteAide}><Texte champ="unite" valeur={s.unite} max={6} maj={(unite) => maj({ ...s, unite })} /></Champ>
           <Champ libelle={t.valeurs} aide={t.valeursAide}>
             <div className="lignes">
               {s.series.map((x, i) => (
                 <div key={i} className="ligne">
-                  <input value={x.etiquette} maxLength={24} aria-label={t.etiquette} onChange={(e) => maj({ ...s, series: s.series.map((y, j) => (j === i ? { ...y, etiquette: e.target.value } : y)) })} />
+                  <input data-champ={`series.${i}.etiquette`} value={x.etiquette} maxLength={24} aria-label={t.etiquette} onChange={(e) => maj({ ...s, series: s.series.map((y, j) => (j === i ? { ...y, etiquette: e.target.value } : y)) })} />
                   <input type="number" value={x.valeur} aria-label={t.valeur} style={{ width: 90 }} onChange={(e) => maj({ ...s, series: s.series.map((y, j) => (j === i ? { ...y, valeur: Number(e.target.value) } : y)) })} />
                   {s.series.length > 2 ? <button type="button" className="lien" onClick={() => maj({ ...s, series: s.series.filter((_, j) => j !== i) })}>{retirer}</button> : null}
                 </div>
@@ -229,7 +230,7 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
     case "etapes":
       return (
         <>
-          <Champ libelle={t.titre}><Texte valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
+          <Champ libelle={t.titre}><Texte champ="titre" valeur={s.titre} max={60} maj={(titre) => maj({ ...s, titre })} /></Champ>
           <Champ libelle={t.etapes}>
             <div className="lignes">
               {s.etapes.map((x, i) => (
@@ -237,8 +238,8 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
                   <select value={x.icone} aria-label={t.icone} onChange={(e) => maj({ ...s, etapes: s.etapes.map((y, j) => (j === i ? { ...y, icone: e.target.value as typeof y.icone } : y)) })}>
                     {NOMS_ICONES.map((n) => <option key={n} value={n}>{tx().icones[n] ?? n}</option>)}
                   </select>
-                  <input value={x.titre} maxLength={30} aria-label={t.titreEtape} onChange={(e) => maj({ ...s, etapes: s.etapes.map((y, j) => (j === i ? { ...y, titre: e.target.value } : y)) })} />
-                  <input value={x.detail ?? ""} maxLength={70} placeholder={t.detailFacultatif} aria-label={t.detail} onChange={(e) => maj({ ...s, etapes: s.etapes.map((y, j) => (j === i ? { ...y, detail: e.target.value || undefined } : y)) })} />
+                  <input data-champ={`etapes.${i}.titre`} value={x.titre} maxLength={30} aria-label={t.titreEtape} onChange={(e) => maj({ ...s, etapes: s.etapes.map((y, j) => (j === i ? { ...y, titre: e.target.value } : y)) })} />
+                  <input data-champ={`etapes.${i}.detail`} value={x.detail ?? ""} maxLength={70} placeholder={t.detailFacultatif} aria-label={t.detail} onChange={(e) => maj({ ...s, etapes: s.etapes.map((y, j) => (j === i ? { ...y, detail: e.target.value || undefined } : y)) })} />
                   {s.etapes.length > 2 ? <button type="button" className="lien" onClick={() => maj({ ...s, etapes: s.etapes.filter((_, j) => j !== i) })}>{retirer}</button> : null}
                 </div>
               ))}
@@ -251,7 +252,7 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
       return (
         <>
           <Champ libelle={t.intention} aide={t.intentionAide}>
-            <Texte long valeur={s.intention} max={600} maj={(intention) => maj({ ...s, intention })} />
+            <Texte long champ="intention" valeur={s.intention} max={600} maj={(intention) => maj({ ...s, intention })} />
           </Champ>
           {s.fichier ? (
             <Champ libelle={t.textesScene} aide={t.textesSceneAide}><PropsJson valeur={s.props} maj={(props) => maj({ ...s, props })} /></Champ>
@@ -261,9 +262,9 @@ export function ChampsScene({ s, maj, d }: { s: Scene; maj: Maj; d: Detail }) {
     case "fin":
       return (
         <>
-          <Champ libelle={t.marque}><Texte valeur={s.marque} max={40} maj={(marque) => maj({ ...s, marque })} /></Champ>
-          <Champ libelle={t.phrase}><Texte valeur={s.phrase} max={70} maj={(phrase) => maj({ ...s, phrase })} /></Champ>
-          <Champ libelle={t.cta}><Texte valeur={s.cta} max={60} maj={(cta) => maj({ ...s, cta })} /></Champ>
+          <Champ libelle={t.marque}><Texte champ="marque" valeur={s.marque} max={40} maj={(marque) => maj({ ...s, marque })} /></Champ>
+          <Champ libelle={t.phrase}><Texte champ="phrase" valeur={s.phrase} max={70} maj={(phrase) => maj({ ...s, phrase })} /></Champ>
+          <Champ libelle={t.cta}><Texte champ="cta" valeur={s.cta} max={60} maj={(cta) => maj({ ...s, cta })} /></Champ>
         </>
       );
   }

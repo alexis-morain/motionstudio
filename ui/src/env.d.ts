@@ -8,6 +8,10 @@ declare module "*?raw" {
 declare const __MS_ESSAIS__: boolean;
 
 // Fichiers servis par Vite (adresse construite) et phonétiseur Piper en WASM (lot 0.6).
+declare module "*?worker" {
+  const Travailleur: new () => Worker;
+  export default Travailleur;
+}
 declare module "*?url" {
   const adresse: string;
   export default adresse;

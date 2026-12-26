@@ -13,6 +13,7 @@ type Brique = { nom: string; role: keyof ReturnType<typeof ta>["credits"]["roles
 const BRIQUES: Brique[] = [
   { nom: "Remotion", role: "rendu", licence: "Remotion License", lien: LICENCE_REMOTION },
   { nom: "Mediabunny", role: "video", licence: "MPL-2.0", lien: "https://mediabunny.dev" },
+  { nom: "PDF.js", role: "pdf", licence: "Apache-2.0", lien: "https://mozilla.github.io/pdf.js/" },
   { nom: "Playwright", role: "etude", licence: "Apache-2.0", lien: "https://playwright.dev" },
   { nom: "Piper", role: "voix", licence: "MIT", lien: "https://github.com/rhasspy/piper" },
   { nom: "espeak-ng", role: "phonetique", licence: "GPL-3.0-or-later", lien: "https://github.com/rhasspy/espeak-ng" },
