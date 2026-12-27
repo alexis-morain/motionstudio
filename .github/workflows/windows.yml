@@ -83,7 +83,10 @@ jobs:
       # Sans variables Azure : installeur non signé (electron-builder.config.cjs l'annonce dans le journal).
       - run: bunx electron-builder --win nsis --x64 --config electron-builder.config.cjs --publish never
         working-directory: app
+      # L'installeur publié vient du dépôt public. Le dépôt privé construit tout pareil mais ne dépose rien : ses artefacts
+      # comptent dans le quota de stockage du compte, atteint le 26/12.
       - uses: actions/upload-artifact@v4
+        if: ${{ !github.event.repository.private }}
         with:
           name: MotionStudio-windows-x64-non-signe
           path: app/sortie/*.exe
