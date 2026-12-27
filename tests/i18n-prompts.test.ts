@@ -34,6 +34,7 @@ describe("prompts : langue de l'interface", () => {
     expect(construirePrompt("fiche", { plans, langueInterface: "en" })).not.toContain("Français clair");
     expect(construirePrompt("relecture", { images: [{ chemin: "a.png", format: "16:9", part: 0.5 }], intention: "x", langueInterface: "en" } as never))
       .toContain("Écris les défauts et les remarques en anglais");
+    expect(construirePrompt("directions", { sources: "Menuiserie.", nombre: 3, deja: [], actuelle: "{}", langueInterface: "en" })).toContain("Écris « nom » et « raison » en anglais");
     const libre = construirePrompt("libre", { film, index: 0, etude: {}, brief: "", relance, langueInterface: "en" } as never);
     expect(libre).toContain("Écris « intention » et « raison » en anglais");
     expect(construirePrompt("bibliotheque", { code: "x", props: {}, intention: "y", langueInterface: "en" })).toContain("Écris « resume » et les « description » en anglais");

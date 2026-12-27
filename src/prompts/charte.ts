@@ -1,6 +1,8 @@
 // Prompt de la charte d'un projet sans site (lot 2.3). Pur : partagé par le moteur et le service.
+import { consigneLangue, type AvecLangueInterface } from "./langue-interface";
+
 export type DonneesCharte = { titre: string; brief: string; refus?: string };
-export type DonneesDirections = { sources: string; nombre: number; deja: string[]; actuelle: string; refus?: string };
+export type DonneesDirections = { sources: string; nombre: number; deja: string[]; actuelle: string; refus?: string } & AvecLangueInterface;
 
 export function consigneCharte(titre: string, brief: string): string {
   return `Tu choisis la charte graphique d'un film court pour un projet qui n'a pas de site : « ${titre} ».
@@ -26,7 +28,7 @@ d'elles reste proche des couleurs de la marque. Réponds uniquement par un objet
  "palette": ["accent d'abord", "2 à 5 couleurs de série"], "police": "nom exact d'une police de Google Fonts (titres et texte)"}
 Règles : texte très lisible sur le fond et sur la surface (contraste 7 au moins), texte secondaire 4,5 au moins, accent
 bien visible sur le fond (2,5 au moins), pas de dégradé, pas de noir pur sur blanc pur. Police : une famille de Google
-Fonts qui existe, avec un gras, à largeur normale ou étroite ; ni Inter, ni Roboto, ni Geist.
+Fonts qui existe, avec un gras, à largeur normale ou étroite ; ni Inter, ni Roboto, ni Geist.${consigneLangue(d.langueInterface, "Écris « nom » et « raison »")}
 
 Style actuel : ${d.actuelle}
 ${d.deja.length ? `Déjà proposées, à ne pas répéter :\n${d.deja.join("\n")}\n` : ""}

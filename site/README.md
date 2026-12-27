@@ -17,13 +17,14 @@ Direction : « Type and nothing else » (`.taste-skill/direction.json`, graine 1
 | --- | --- |
 | `src/pages/index.astro`, `src/pages/en/index.astro`, `src/pages/404.astro` | Les trois pages ; FR et EN rendent le même `Page.astro` avec leur dictionnaire. |
 | `src/i18n/fr.ts`, `src/i18n/en.ts` | Tout le texte, un fichier par langue (EN a la forme de FR, typé), et les storyboards réels des exemples. `typo.ts` pose apostrophes courbes et espaces insécables du français à la construction. Un texte changé dans l'une se change dans l'autre. |
-| `src/components/` | Un composant par section : `Header`, `Hero`, `Film`, `Champ`, `Barre`, `Phrase`, `Demos`, `Fonctions`, `Prix`, `Faq`, `Fin`, `Pied`. |
+| `src/components/` | Un composant par section : `Header`, `Hero`, `Film`, `Champ`, `Barre`, `Phrase`, `Demos`, `Choix`, `Fonctions`, `Prix`, `Faq`, `Fin`, `Pied`. |
 | `src/styles/global.css` | Tout le CSS (jetons, chapitres, sections, téléphone, mode réduit). |
 | `src/scripts/main.ts` | Le seul script : Lenis, couture du hero, couleur d'en-tête, entrées, film du haut, champ géant, barre de rendu, liste de fonctions, démos. |
 | `public/` | Copié tel quel dans `dist/` : `medias/` (films, affiches, bande des scènes), `polices/` (woff2 + licences OFL), `og.jpg`, `favicon.svg`, `robots.txt`, `sitemap.xml`. |
 | `worker.js` | Ne sert que `/medias/*` : rend les plages d'octets (206) que Safari exige pour lire une vidéo, à partir des fichiers de `dist/`. |
 | `wrangler.jsonc` | Worker `motionstudio-site`, `assets.directory` = `./dist`, domaine `motionstudio.morain.fr`, offre gratuite, sans D1. |
 | `scripts/medias.sh` | Refait `public/medias/` depuis `films/` (ffmpeg seulement). `zsh site/scripts/medias.sh exemples` ne refait que les deux films du champ géant (`exemple-ferrand`, `exemple-morain`). |
+| `scripts/captures-app.mjs` | Captures de la section `Choix` (`public/medias/app/`) dans la vraie app installée, FR et EN, vrai modèle, données à part ; à convertir ensuite en WebP avec `cwebp`. |
 | `scripts/captures.ts` | Captures à 1440, 1024 et 390 px dans `captures/` (page entière, premier écran, 9:16, mode réduit), contrôle de contraste, titres, poids : `captures/rapport.json`. |
 
 `node_modules/`, `dist/`, `.astro/`, `.wrangler/` et `.taste-skill/` sont hors git.

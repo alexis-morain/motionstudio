@@ -338,6 +338,26 @@ html[data-anim] .hero-fond, html[data-anim] .hero .immerge, html[data-anim] .her
 .ex .retouches ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
 .ex-pied { margin-top: clamp(64px, 8vw, 120px); font-size: var(--t-lead); line-height: 1.3; font-weight: 600; max-width: 32ch; }
 
+/* ───────── 6 ter. Choix (27/12) : captures de la vraie app ───────── */
+.choix .entete { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--margin); align-items: end; }
+.choix .intro { font-size: var(--t-lead); line-height: 1.3; max-width: 26ch; justify-self: end; }
+.ch-grille { margin-top: clamp(64px, 8vw, 120px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--margin); row-gap: clamp(88px, 10vw, 160px); align-items: start; }
+.ch { display: grid; gap: clamp(20px, 2vw, 32px); align-content: start; min-width: 0; }
+.ch-image img { width: 100%; height: auto; }
+.ch .texte { display: grid; gap: 14px; align-content: start; }
+.ch .texte p { max-width: 44ch; }
+.ch .source { font-size: var(--t-small); color: var(--soft); }
+.ch-directions, .ch-depart { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.ch-directions .ch-image { grid-column: 1 / -1; }
+.ch-directions .texte { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.ch-directions h3 { grid-column: 1 / 7; grid-row: 1 / 3; }
+.ch-directions .texte p { grid-column: 8 / 13; }
+.ch-accroches { grid-column: 1 / 6; }
+.ch-pack { grid-column: 8 / 13; }
+.ch-depart { align-items: end; }
+.ch-depart .texte { grid-column: 1 / 5; grid-row: 1; }
+.ch-depart .ch-image { grid-column: 5 / 13; grid-row: 1; }
+
 /* ───────── 7. Fonctions : la liste de commandes ───────── */
 .fonctions { padding-bottom: calc(var(--gap) * 0.6); }
 .recherche {
@@ -488,6 +508,11 @@ html[data-anim] .entre:not(.vu) { opacity: 0.25; transform: translateY(24px); } 
   .exemples .intro { justify-self: start; }
   .ex-liste { grid-template-columns: 1fr; row-gap: 80px; }
   .ex, .ex:first-child, .ex:last-child:not(:first-child) { grid-column: 1; grid-template-columns: 1fr; }
+  .choix .entete { grid-template-columns: 1fr; gap: 20px; }
+  .choix .intro { justify-self: start; }
+  .ch-grille { grid-template-columns: 1fr; row-gap: 80px; }
+  .ch, .ch-directions .texte { grid-column: 1; grid-template-columns: 1fr; }
+  .ch > *, .ch-directions h3, .ch-directions .texte p { grid-column: 1 !important; grid-row: auto !important; }
   .recherche { width: 100%; height: 56px; font-size: 1.25rem; line-height: 56px; }
   .commande { padding: 6px 0.3em; }
   .commande .nom { font-size: 8.5vw; line-height: 1.05; }
