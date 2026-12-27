@@ -17,7 +17,7 @@ const RACINE = join(import.meta.dir, "..");
  */
 export const PUBLIES = [
   ".github/", "app/", "bibliotheque/", "bruitages/", "exemples/", "musiques/", "outils/", "patches/", "polices/", "scripts/", "service/", "site/", "src/", "tests/", "ui/",
-  ".gitignore", "CONTRIBUTING.md", "DESIGN.md", "LICENCES-TIERCES.md", "LICENSE", "NOTICE.md", "README.md", "bun.lock", "bunfig.toml", "package.json", "docs/exemples.md",
+  ".gitignore", "CONTRIBUTING.md", "DESIGN.md", "LICENCES-TIERCES.md", "LICENSE", "NOTICE.md", "README.md", "README.en.md", "bun.lock", "bunfig.toml", "package.json", "docs/exemples.md",
 ];
 /** Dans ce qui part, ce qui reste quand même dehors. */
 export const EXCLUS = ["site/captures/"];

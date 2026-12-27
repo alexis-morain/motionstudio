@@ -6,7 +6,7 @@ ton modèle d'IA écrit le storyboard, tu retouches dans l'éditeur, ton ordinat
 Libre et gratuit : pas de compte, pas de filigrane, rien à payer à MotionStudio. Tu branches ton modèle d'IA
 (abonnement Claude ou ChatGPT, clé API d'un fournisseur, modèle local, MCP) et tu ne paies que lui.
 
-*English summary [below](#in-english).*
+*[Full English version](README.en.md), summary [below](#in-english).*
 
 - Site : https://motionstudio.morain.fr
 - Studio web, sans installation : https://studio.motionstudio.morain.fr
