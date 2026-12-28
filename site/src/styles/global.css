@@ -127,6 +127,7 @@ h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; l
 }
 .barre nav { display: flex; align-items: center; gap: clamp(16px, 2.2vw, 36px); }
 .barre .liens { display: flex; gap: clamp(16px, 2.2vw, 36px); }
+.barre .liens a { display: block; }
 .barre a:not(.bouton), .barre summary { text-decoration: none; font-size: var(--t-small); font-weight: 600; }
 .barre a:not(.bouton):hover { text-decoration: underline; }
 .barre .bouton { background: var(--hbtn); color: var(--hbtn-fg); min-height: 40px; transition: background-color 300ms ease, color 300ms ease, transform var(--t-press) var(--ease-out); }

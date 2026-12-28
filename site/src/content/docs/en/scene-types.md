@@ -46,7 +46,7 @@ The number in brackets is the maximum length in characters. Fields shared by eve
 | `video` | 3 s | `titre` (70), `fichier`, `debut`, `zoom` (1 to 1.8), `zoomAuto` | A screen recording that zooms on clicks. |
 | `libre` | 2.5 s | `intention` (10 to 600), `props`, `repli` | A scene written in code. See [Free scenes](/en/docs/free-scenes/). |
 | `fin` | 2.5 s | `marque` (40), `phrase` (70), `cta` (60) | Brand, one sentence, call to action. Required last. |
-| `facecam` | 1.5 s | `fichier`, `mots`, `reperes`, `insert` | An edited talking-head take. Written by `ms facecam`, up to 180 s |
+| `facecam` | 1.5 s | `fichier`, `mots`, `reperes`, `insert` | An edited talking-head take. Written by `ms facecam`, up to 180 s. |
 
 ## Shared fields
 

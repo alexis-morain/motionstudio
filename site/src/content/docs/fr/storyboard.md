@@ -71,7 +71,7 @@ Un texte doit rester assez longtemps pour être lu : une demi-seconde, plus troi
 
 Le film peut donc dépasser la durée demandée. Le rendu le dit au-delà de 5 % et donne la raison. Pour raccourcir, enlève des mots ou une scène : baisser les durées ne sert à rien, le moteur les remonte.
 
-Deux scènes se recouvrent pendant la transition, soit dix images ou un tiers de seconde. La durée totale est la somme des scènes moins ces recouvrements.
+Deux scènes se recouvrent pendant la transition, soit dix images, un tiers de seconde. La durée totale est la somme des scènes moins ces recouvrements.
 
 ## Les transitions
 
@@ -79,7 +79,7 @@ Deux scènes se recouvrent pendant la transition, soit dix images ou un tiers de
 
 | Valeur | Effet | Prise d'office quand |
 | --- | --- | --- |
-| `rideau` | Un volet de la couleur d'accent | la scène suivante est la fin |
+| `rideau` | Un volet de la couleur d'accent | la scène est la fin |
 | `glissement` | L'une pousse l'autre | deux captures se suivent |
 | `zoom-avant` | On entre dans l'image | un texte mène à une capture |
 | `zoom-arriere` | On en sort | une capture mène à un texte |

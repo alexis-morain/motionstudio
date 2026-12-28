@@ -1,6 +1,5 @@
 ---
 titre: Partir d'une source
-court: Partir d'une source
 description: Un site, un brief, un article ou un PDF, une marque, un film de référence, une prise face caméra, un enregistrement d'écran.
 ---
 

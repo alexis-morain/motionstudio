@@ -3,9 +3,16 @@ import { getEntry, render } from "astro:content";
 import { typo } from "../i18n/typo";
 import { adresse, PAGES, type Langue } from "./plan";
 
-const enTexte = (md: string) => md
-  .replace(/<[^>]+>/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\|?[\s:|-]+\|$/gm, " ")
-  .replace(/[`*|>#]/g, " ").replace(/\s+/g, " ").trim();
+// Un tableau se lit ligne par ligne, sans son en-tête : « MS_LINT : 0 éteint le contrôle, actif. »
+const enPhrases = (md: string) => md
+  .replace(/^\|.*\|\n(?=\|[\s:|-]+\|$)/gm, "").replace(/^\|[\s:|-]+\|$/gm, "")
+  .replace(/^\|(.*)\|$/gm, (_, l: string) => {
+    const [tete, ...suite] = l.split("|").map((c) => c.trim()).filter(Boolean);
+    return `${tete}${suite.length ? ` : ${suite.join(", ")}` : ""}.`.replace(/\.\.$/, ".");
+  });
+const enTexte = (md: string) => enPhrases(md).replace(/^```\w*$/gm, " ")
+  .replace(/<[^>]+>/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  .replace(/`/g, "").replace(/[*|>#]/g, " ").replace(/\s+/g, " ").trim();
 
 export async function indexer(l: Langue): Promise<Response> {
   const entrees: { p: string; s: string; u: string; t: string }[] = [];

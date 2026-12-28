@@ -7,7 +7,7 @@ description: MotionStudio makes short films from a website or a brief. Your AI m
 <video controls playsinline preload="none" poster="/medias/exemples/lancement-motionstudio.jpg" src="/medias/exemples/lancement-motionstudio.mp4" aria-label="MotionStudio launch film, 16:9, in French"></video>
 <p class="legende">MotionStudio's launch film, made from its own website (in French): 28 seconds long, 1 min 41 of computing, three edits.</p>
 
-You give it a web address. A minute later you have a storyboard: scenes, their text, their timing, in the colours of the site. You fix what is wrong, start the render, and get a video file between 15 seconds and 2 minutes long.
+You give it a web address. One or two minutes later you have a storyboard: scenes, their text, their timing, in the colours of the site. You fix what is wrong, start the render, and get a video file between 15 seconds and 2 minutes long.
 
 <ol class="chaine">
 <li><b>Study</b>Colours, typeface, logo, screenshots, figures on the page.</li>

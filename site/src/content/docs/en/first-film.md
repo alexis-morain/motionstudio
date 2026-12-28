@@ -48,7 +48,7 @@ bun scripts/ms.ts verifier
 bun scripts/ms.ts film https://example.com films/example --duree 25 --format 16:9
 ```
 
-After about two minutes, open `films/example/STORYBOARD.md`. Ask for a change if you need one, then render:
+After one or two minutes, open `films/example/STORYBOARD.md`. Ask for a change if you need one, then render:
 
 ```bash
 bun scripts/ms.ts demande films/example 3 "make the title shorter"
@@ -66,7 +66,7 @@ bun scripts/ms.ts film https://example.com films/example \
   --brief "For tradespeople who write quotes in the evening. Idea: the quote leaves from the building site. Ending: free trial on example.com."
 ```
 
-One idea per film. If you have three, make three films: each one takes two minutes.
+One idea per film. If you have three, make three films: each one takes a few minutes.
 
 ## Next
 

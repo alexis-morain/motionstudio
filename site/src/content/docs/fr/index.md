@@ -7,7 +7,7 @@ description: MotionStudio fait des films courts à partir d'un site ou d'un brie
 <video controls playsinline preload="none" poster="/medias/exemples/lancement-motionstudio.jpg" src="/medias/exemples/lancement-motionstudio.mp4" aria-label="Film de lancement de MotionStudio, en 16:9"></video>
 <p class="legende">Le film de lancement de MotionStudio, tiré de son propre site : 28 secondes, fait en 1 min 41 de calcul et trois retouches.</p>
 
-Tu donnes une adresse. Une minute plus tard, tu as un storyboard : des scènes, leurs textes, leurs durées, aux couleurs du site. Tu corriges ce qui ne va pas, tu lances le rendu, tu récupères un fichier vidéo de 15 secondes à 2 minutes.
+Tu donnes une adresse. Une à deux minutes plus tard, tu as un storyboard : des scènes, leurs textes, leurs durées, aux couleurs du site. Tu corriges ce qui ne va pas, tu lances le rendu, tu récupères un fichier vidéo de 15 secondes à 2 minutes.
 
 <ol class="chaine">
 <li><b>Étude</b>Couleurs, police, logo, captures, chiffres de la page.</li>

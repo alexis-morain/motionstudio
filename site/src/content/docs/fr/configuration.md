@@ -3,7 +3,7 @@ titre: Configuration
 description: Les variables d'environnement et les fichiers de réglages, avec leur valeur par défaut.
 ---
 
-Dans l'app, tout ce qui suit se règle dans l'interface. Ces variables servent à la ligne de commande et au serveur MCP.
+Dans l'app, l'essentiel se règle dans l'interface. Ces variables servent à la ligne de commande et au serveur MCP.
 
 ## Le modèle
 
@@ -11,14 +11,14 @@ Dans l'app, tout ce qui suit se règle dans l'interface. Ces variables servent �
 | --- | --- |
 | `MS_CLAUDE` | La voie : `cli-client` (abonnement Claude), `fournisseur` (clé ou modèle local), `chatgpt` |
 | `MS_FOURNISSEUR` | Avec `fournisseur` : `anthropic`, `openai`, `openrouter`, `gemini`, `mistral`, `groq`, `deepseek`, `together`, `fireworks`, `ollama`, `lmstudio`, `compatible` |
-| `MS_FOURNISSEUR_URL` | L'adresse du serveur, avec `compatible` |
+| `MS_FOURNISSEUR_URL` | L'adresse du serveur : obligatoire avec `compatible`, facultative avec Ollama et LM Studio |
 | `MS_CLE_<ID>` | La clé, par exemple `MS_CLE_OPENAI` |
 | `MS_MODELE_STANDARD` | Le modèle de tous les jours |
 | `MS_MODELE_FORT` | Celui des scènes difficiles |
 
 ### Décrire un modèle inconnu
 
-MotionStudio connaît les capacités des modèles courants. Pour un autre, dis-le lui :
+MotionStudio connaît les capacités des modèles courants. Pour un autre, dis-le-lui :
 
 | Variable | Valeur |
 | --- | --- |

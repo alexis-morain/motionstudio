@@ -21,7 +21,7 @@ description: Les seize types de scènes, leurs champs, leurs durées minimales e
 <figure><img src="/medias/docs/fin.jpg" width="640" height="360" loading="lazy" alt="Scène de type fin" /><figcaption><code>fin</code></figcaption></figure>
 </div>
 
-Il manque `facecam` dans les images, parce qu'elle montre une vraie personne.
+`facecam` n'est pas en image : elle montre une vraie personne.
 
 ## Les gabarits et leurs champs
 
@@ -44,7 +44,7 @@ Entre parenthèses, la longueur maximale en caractères. Les champs communs à t
 | `video` | 3 s | `titre` (70), `fichier`, `debut`, `zoom` (1 à 1,8), `zoomAuto` | Un enregistrement d'écran, zoomé sur les clics. |
 | `libre` | 2,5 s | `intention` (10 à 600), `props`, `repli` | Une scène écrite en code. Voir [Scènes libres](/docs/scenes-libres/). |
 | `fin` | 2,5 s | `marque` (40), `phrase` (70), `cta` (60) | La marque, une phrase, l'appel à l'action. Obligatoire en dernier. |
-| `facecam` | 1,5 s | `fichier`, `mots`, `reperes`, `insert` | Une prise face caméra montée. Écrite par `ms facecam`, 180 s au plus |
+| `facecam` | 1,5 s | `fichier`, `mots`, `reperes`, `insert` | Une prise face caméra montée. Écrite par `ms facecam`, 180 s au plus. |
 
 ## Les champs communs
 

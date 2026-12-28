@@ -1,6 +1,5 @@
 ---
 titre: Pourquoi MotionStudio
-court: Pourquoi MotionStudio
 description: L'idée de départ, les principes qui tranchent les décisions, et les cas où il vaut mieux prendre un autre outil.
 ---
 

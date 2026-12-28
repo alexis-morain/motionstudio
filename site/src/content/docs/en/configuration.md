@@ -3,7 +3,7 @@ titre: Configuration
 description: Environment variables and settings files, with their default values.
 ---
 
-In the app, all of this is set in the interface. These variables are for the command line and the MCP server.
+In the app, most of this is set in the interface. These variables are for the command line and the MCP server.
 
 ## The model
 
@@ -11,7 +11,7 @@ In the app, all of this is set in the interface. These variables are for the com
 | --- | --- |
 | `MS_CLAUDE` | The path: `cli-client` (Claude subscription), `fournisseur` (key or local model), `chatgpt` |
 | `MS_FOURNISSEUR` | With `fournisseur`: `anthropic`, `openai`, `openrouter`, `gemini`, `mistral`, `groq`, `deepseek`, `together`, `fireworks`, `ollama`, `lmstudio`, `compatible` |
-| `MS_FOURNISSEUR_URL` | The server's address, with `compatible` |
+| `MS_FOURNISSEUR_URL` | The server's address: required with `compatible`, optional with Ollama and LM Studio |
 | `MS_CLE_<ID>` | The key, for example `MS_CLE_OPENAI` |
 | `MS_MODELE_STANDARD` | The everyday model |
 | `MS_MODELE_FORT` | The one for difficult scenes |

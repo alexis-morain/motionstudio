@@ -13,7 +13,7 @@ Un modèle d'IA se trompe avec aplomb. MotionStudio part de là : aucune répons
 | Chiffres | Chaque nombre affiché existe dans la page étudiée, le brief ou l'article. « 2 000 » et « 2000 » sont le même nombre, « 1,4 » et « 14 » non |
 | Citations | Le texte se retrouve mot pour mot dans la source |
 | Noms sur une capture | Un nom propre posé sur une capture du site doit figurer sur ce site |
-| Mots interdits | Les superlatifs de brochure sont refusés, dans les textes et dans la voix |
+| Mots interdits | Les superlatifs de brochure sont refusés dans les textes à l'écran |
 
 Le contrôle des chiffres vérifie qu'un nombre existe, pas qu'il est bien employé. Si ta page dit « 120 chantiers » et que le film dit « 120 clients », le nombre passe. Relis les chiffres : c'est la partie de la relecture que rien ne remplace.
 
@@ -46,7 +46,7 @@ Lance cette commande avant de changer de format. Un titre à l'aise en 16:9 peut
 
 ## Les scènes libres
 
-Leur code passe des contrôles en plus : compilation, liste fermée d'imports, exécution isolée, mesure de mise en page, puis relecture d'une image par le modèle s'il sait les lire. Seuls les défauts bloquants refusent la scène. Le détail est dans [Scènes libres](/docs/scenes-libres/).
+Leur code passe des contrôles en plus : compilation, liste fermée d'imports, exécution isolée, mesure de mise en page, puis relecture de trois images par le modèle, s'il sait les lire. Seuls les défauts bloquants refusent la scène. Le détail est dans [Scènes libres](/docs/scenes-libres/).
 
 ## Ce qui n'est pas contrôlé
 

@@ -12,7 +12,7 @@ AI models are wrong with great confidence. MotionStudio starts from there: no an
 | Figures | Every number on screen exists in the page, the brief or the article. "2,000" and "2000" are the same number, "1.4" and "14" are not |
 | Quotes | The text appears word for word in the source |
 | Names on a screenshot | A proper noun placed on a screenshot has to be on that site |
-| Banned words | Brochure superlatives are refused, on screen and in the voice-over |
+| Banned words | Brochure superlatives are refused in on-screen text |
 
 The figure check verifies that a number exists, not that it is used correctly. If your page says "120 building sites" and the film says "120 customers", the number passes. Read the figures yourself. Nothing replaces that part of the review.
 
@@ -45,7 +45,7 @@ Run this before changing format. A title that is comfortable in 16:9 can run out
 
 ## Free scenes
 
-Their code goes through extra checks: compilation, a closed list of imports, isolated execution, layout measurement, then a look at one frame by the model if it can read images. Only blocking defects reject the scene. Details in [Free scenes](/en/docs/free-scenes/).
+Their code goes through extra checks: compilation, a closed list of imports, isolated execution, layout measurement, then a look at three frames by the model, if it can read images. Only blocking defects reject the scene. Details in [Free scenes](/en/docs/free-scenes/).
 
 ## What isn't checked
 

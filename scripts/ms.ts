@@ -419,6 +419,7 @@ async function main() {
       if (sansSite) {
         const { etudeSansSite } = await import("../src/etude/etudier");
         // --article <fichier.txt|.md> : le texte d'un article comme matière du film (lot C4).
+        const { readFileSync } = await import("node:fs");
         const fichierArticle = option("article");
         const article = fichierArticle ? (await import("../src/etude/article")).lireArticle({ nom: fichierArticle.split("/").pop(), texte: readFileSync(resolve(fichierArticle), "utf8") }) : null;
         etudeSansSite(resolve(dossier), option("titre") ?? (projet.titre as string) ?? dossier.split("/").pop(), option("brief") ?? "", article);

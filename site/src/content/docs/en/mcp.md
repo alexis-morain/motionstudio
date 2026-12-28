@@ -10,7 +10,7 @@ MCP is the protocol that lets an assistant call tools. With MotionStudio's serve
 From source, for Claude Code:
 
 ```bash
-claude mcp add --scope user motion-studio -- bun $PWD/scripts/mcp.ts
+claude mcp add --scope user motion-studio -- bun "$PWD/scripts/mcp.ts"
 ```
 
 For another assistant, declare a local server with the `bun` command and the full path to `scripts/mcp.ts`:
@@ -60,6 +60,6 @@ The other mode needs no configuration, because the assistant is the model. `cons
 
 ## Limits
 
-The tools only read and write inside the films folder. An assistant misled by a web page can't use them to open some other file on your disk. Spending caps apply here too.
+The tools only write inside the films folder. They only read there too, with two exceptions: `poser_facecam` and `analyser_reference` open the video whose path they are given, wherever it is, and frames of the reference go to the model. Check that path before you approve the call. Spending caps apply here too.
 
 After updating MotionStudio, open a new conversation: the tool list is read at startup.

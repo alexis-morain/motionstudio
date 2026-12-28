@@ -39,7 +39,7 @@ Ne lance pas `bun test tests` : les rendus se marchent dessus dans un seul proce
 
 ## Proposer un changement
 
-Pour plus que quelques lignes, ouvre un ticket d'abord. Ensuite :
+Au-delà de quelques lignes, ouvre d'abord un ticket. Ensuite :
 
 - un test qui échoue sans ton changement et passe avec ;
 - pas de dépendance ajoutée sans raison écrite ;

@@ -26,7 +26,7 @@ MotionStudio ne facture rien. Tu paies ton modèle. Voici les six films de la ga
 | Post social de 18 s, sans retouche | 1 | 0,17 $ |
 | Explainer de 50 s avec voix, sans retouche | 1 | 0,20 $ |
 | Présentation, une retouche | 2 | 0,28 $ |
-| Lancement, deux retouches demandées | 3 | 0,38 $ |
+| Lancement, deux retouches par le modèle et une à la main | 3 | 0,38 $ |
 | Témoignage, une scène libre | 4 | 0,58 $ |
 | Annonce, une scène libre, un storyboard refusé | 5 | 0,74 $ |
 
@@ -36,11 +36,11 @@ Une scène libre coûte plus cher que le reste du storyboard. Le rendu, la voix 
 
 | Dépense | Plafond par film | Se change avec |
 | --- | --- | --- |
-| Modèle payé à l'appel | 2 $ | `MS_PLAFOND_FILM`, `plafondModele` dans `projet.json`, en-tête du studio |
-| Images et plans générés | 0,50 € | |
-| Musique générée | 0,25 $ | |
+| Modèle payé à l'appel | 2 $ | `MS_PLAFOND_FILM`, `plafondModele` dans `projet.json`, en-tête du studio, page Réglages |
+| Images et plans générés | 0,50 € | page Réglages |
+| Musique générée | 0,25 $ | page Réglages |
 
-Le plafond du modèle est vérifié avant chaque appel : un appel qui pourrait le dépasser n'est pas lancé. `0` l'enlève.
+Le plafond du modèle est vérifié avant chaque appel : un appel qui pourrait le dépasser n'est pas lancé. `0` enlève un plafond.
 
 > Le plafond a deux trous. Si le prix du modèle est inconnu, il ne compte que ce que le fournisseur annonce, donc parfois rien. Et si `ANTHROPIC_API_KEY` est posée, Claude Code s'en sert hors de sa vue. Une limite de dépense chez ton fournisseur couvre les deux.
 

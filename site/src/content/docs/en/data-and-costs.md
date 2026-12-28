@@ -26,7 +26,7 @@ MotionStudio charges nothing. You pay for your model. These are the six films in
 | 18 s social post, no edits | 1 | $0.17 |
 | 50 s explainer with voice, no edits | 1 | $0.20 |
 | Company film, one edit | 2 | $0.28 |
-| Launch film, two requested edits | 3 | $0.38 |
+| Launch film, two edits by the model and one by hand | 3 | $0.38 |
 | Testimonial, one free scene | 4 | $0.58 |
 | Announcement, one free scene, one rejected storyboard | 5 | $0.74 |
 
@@ -36,11 +36,11 @@ A free scene costs more than the rest of the storyboard. Rendering, the free voi
 
 | Spending | Cap per film | Change it with |
 | --- | --- | --- |
-| Pay-per-call model | $2 | `MS_PLAFOND_FILM`, `plafondModele` in `projet.json`, the studio header |
-| Generated images and clips | €0.50 | |
-| Generated music | $0.25 | |
+| Pay-per-call model | $2 | `MS_PLAFOND_FILM`, `plafondModele` in `projet.json`, the studio header, the Settings page |
+| Generated images and clips | €0.50 | the Settings page |
+| Generated music | $0.25 | the Settings page |
 
-The model cap is checked before every call: a call that could exceed it isn't made. `0` removes it.
+The model cap is checked before every call: a call that could exceed it isn't made. `0` removes a cap.
 
 > The cap has two holes. If the model's price is unknown, it only counts what the provider reports, which may be nothing. And if `ANTHROPIC_API_KEY` is set, Claude Code uses it out of the cap's sight. A spending limit at your provider covers both.
 

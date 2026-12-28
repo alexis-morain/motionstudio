@@ -18,7 +18,9 @@ if (!entree) throw new Error(`doc sans texte : ${lang}/${id}`);
 const { Content, headings } = await render(entree);
 const titre = typo(entree.data.titre, lang);
 const description = typo(entree.data.description, lang);
-const ancres = headings.filter((h) => h.depth === 2);
+// Les titres se répondent d'une langue à l'autre (tests/site-docs.test.ts) : changer de langue garde la section lue.
+const jumelles = (await render((await getEntry("docs", `${autre}/${id}`))!)).headings.filter((h) => h.depth === 2);
+const ancres = headings.filter((h) => h.depth === 2).map((h, i) => ({ href: `#${h.slug}`, texte: typo(h.text, lang), autre: jumelles[i]?.slug }));
 const voisin = async (i: number) => {
   const p = PAGES[i];
   if (!p) return null;
@@ -67,13 +69,24 @@ const titrePage = id === "index" ? `${t.docs} · MotionStudio` : `${titre} · Mo
   </header>
   <div class="docs-grille">
     <div class="docs-cote">
-      <div class="docs-recherche" data-index={t.index} data-aucun={t.aucun}>
+      <div class="docs-recherche" data-index={t.index} data-aucun={t.aucun} data-un={t.resultats(1)} data-des={t.resultats(2)}>
         <label class="sr" for="chercher">{t.chercher}</label>
-        <input id="chercher" type="search" placeholder={t.chercher} autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <input id="chercher" type="search" placeholder={t.chercher} autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/ Meta+K Control+K">
+        <kbd aria-hidden="true">/</kbd>
         <p class="sr" role="status" id="chercher-etat"></p>
         <ul id="chercher-liste" hidden></ul>
       </div>
       <nav class="docs-nav" aria-label={t.nav}><Sommaire lang={lang} id={id} /></nav>
+      <script is:inline>
+        // Avant le premier affichage : le sommaire reprend sa position d'une page à l'autre, page courante visible.
+        (() => {
+          const n = document.querySelector(".docs-nav"), a = n.querySelector("[aria-current]");
+          try { n.scrollTop = Number(sessionStorage.getItem("docs-nav")) || 0; } catch {}
+          const c = n.getBoundingClientRect(), r = a.getBoundingClientRect();
+          if (r.top < c.top + 8 || r.bottom > c.bottom - 8) n.scrollTop += r.top - c.top - c.height / 2;
+          addEventListener("pagehide", () => { try { sessionStorage.setItem("docs-nav", n.scrollTop); } catch {} });
+        })();
+      </script>
       <details class="docs-menu">
         <summary>{t.menu}</summary>
         <nav aria-label={t.nav}><Sommaire lang={lang} id={id} /></nav>
@@ -83,6 +96,12 @@ const titrePage = id === "index" ? `${t.docs} · MotionStudio` : `${titre} · Mo
       <article class="prose">
         <h1>{titre}</h1>
         <p class="chapo">{description}</p>
+        {ancres.length > 1 ? (
+          <details class="docs-ici">
+            <summary>{t.surPage}</summary>
+            <ul>{ancres.map((a) => <li><a href={a.href}>{a.texte}</a></li>)}</ul>
+          </details>
+        ) : null}
         <Corps lang={lang}><Content /></Corps>
       </article>
       <nav class="docs-suite" aria-label={`${t.avant}, ${t.apres}`}>
@@ -101,7 +120,7 @@ const titrePage = id === "index" ? `${t.docs} · MotionStudio` : `${titre} · Mo
       {ancres.length > 1 ? (
         <nav aria-label={t.surPage}>
           <p>{t.surPage}</p>
-          <ul>{ancres.map((h) => <li><a href={`#${h.slug}`}>{typo(h.text, lang)}</a></li>)}</ul>
+          <ul>{ancres.map((a) => <li><a href={a.href} data-autre={a.autre}>{a.texte}</a></li>)}</ul>
         </nav>
       ) : null}
     </aside>

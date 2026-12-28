@@ -14,13 +14,13 @@ ms demande films/exemple 3 "titre plus court, et parle du prix"
 
 Seule la scène désignée change. La nouvelle version passe les contrôles de chiffres et de mise en page. Si elle échoue, l'ancienne reste.
 
-Dans le studio, le champ s'appelle « Demander une modification ». À l'arrêt, clique un élément de l'aperçu : la demande part de lui.
+Dans le studio, le champ s'appelle « Demander une modification ». À l'arrêt, clique sur un élément de l'aperçu : la demande part de lui.
 
 Sois précis sur ce qui ne doit pas bouger. « Remplace X par Y. Ne change rien d'autre. » marche très bien.
 
 ## À la main
 
-Dans le studio, clique une scène : ses textes, sa transition, son fond et ses bruitages s'ouvrent à droite. C'est plus rapide qu'une demande pour un mot, et ça ne coûte rien. Tout s'enregistre seul.
+Dans le studio, clique sur une scène : ses textes, sa transition, son fond et ses bruitages s'ouvrent à droite. C'est plus rapide qu'une demande pour un mot, et ça ne coûte rien. Tout s'enregistre seul.
 
 En ligne de commande, modifie `storyboard.json`. Voir [Le storyboard](/docs/storyboard/).
 

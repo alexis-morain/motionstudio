@@ -73,7 +73,7 @@ Text has to stay long enough to be read: half a second, plus three tenths per wo
 
 So a film can run past the duration you asked for. Beyond 5%, the render says so and gives the reason. To shorten it, cut words or a scene. Lowering durations does nothing, because the engine raises them again.
 
-Two scenes overlap during a transition, for ten frames or a third of a second. The total duration is the sum of the scenes minus those overlaps.
+Two scenes overlap during a transition, for ten frames, a third of a second. The total duration is the sum of the scenes minus those overlaps.
 
 ## Transitions
 
@@ -81,7 +81,7 @@ Two scenes overlap during a transition, for ten frames or a third of a second. T
 
 | Value | Effect | Chosen by default when |
 | --- | --- | --- |
-| `rideau` (curtain) | A panel in the accent colour | the next scene is the ending |
+| `rideau` (curtain) | A panel in the accent colour | the scene is the ending |
 | `glissement` (slide) | One pushes the other | two screenshots follow each other |
 | `zoom-avant` (zoom in) | We go into the picture | text leads to a screenshot |
 | `zoom-arriere` (zoom out) | We come back out | a screenshot leads to text |

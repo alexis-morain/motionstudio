@@ -22,7 +22,7 @@ A good description says what moves and gives the exact text. "Something dynamic 
 1. The model writes the scene's code and its text, separately.
 2. The compiler refuses any import or word outside the list.
 3. The scene runs in the sandbox and its layout is measured.
-4. If the model can read images, it looks at a frame of the scene and notes defects.
+4. If the model can read images, it looks at three frames of the scene and notes defects.
 5. If the scene is rejected, it starts again with the reason.
 
 It gets four attempts: two with the standard model, two with the strong one. From the third, it may simplify the description, and the log says what it removed. After four failures, a template takes over if the storyboard had planned one.
@@ -35,7 +35,7 @@ A machine writes this code from a web page you may not control. A page can hide 
 
 - Allowed imports: `react`, `remotion`, `ms-kit`. Nothing else.
 - Words refused everywhere, even inside a string: `fetch`, `window`, `document`, `eval`, `process`, `constructor` and their neighbours. The list is in [ms-kit](/en/docs/ms-kit/#what-is-refused).
-- A content security policy without `unsafe-eval`.
+- A content security policy: `unsafe-eval` is only there to compile, and is removed before the scene runs.
 - A rendering browser behind a guard, which refuses any request outside the render's own port.
 - Sixty seconds per frame at most, so an infinite loop gets killed.
 - In the studio, the preview lives in an isolated frame.

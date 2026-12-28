@@ -10,7 +10,7 @@ MCP est le protocole qui permet à un assistant d'appeler des outils. Avec le se
 Depuis les sources, pour Claude Code :
 
 ```bash
-claude mcp add --scope user motion-studio -- bun $PWD/scripts/mcp.ts
+claude mcp add --scope user motion-studio -- bun "$PWD/scripts/mcp.ts"
 ```
 
 Pour un autre assistant, déclare un serveur local avec la commande `bun` et le chemin complet de `scripts/mcp.ts` :
@@ -60,6 +60,6 @@ L'autre mode se passe de réglage : l'assistant est lui-même le modèle. `consi
 
 ## Les limites posées
 
-Les outils ne lisent et n'écrivent que dans le dossier des films. Un assistant trompé par une page web ne peut donc pas s'en servir pour ouvrir un autre fichier de ton disque. Les plafonds de dépense valent aussi ici.
+Les outils n'écrivent que dans le dossier des films, et ne lisent que là, à deux exceptions près : `poser_facecam` et `analyser_reference` ouvrent la vidéo dont on leur donne le chemin, où qu'elle soit, et des images de la référence partent au modèle. Vérifie ce chemin avant d'accepter l'appel. Les plafonds de dépense valent aussi ici.
 
 Après une mise à jour de MotionStudio, ouvre une nouvelle conversation : la liste des outils est lue au démarrage.

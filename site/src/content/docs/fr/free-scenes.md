@@ -23,7 +23,7 @@ Une bonne intention dit ce qui bouge et donne les textes exacts. « Quelque chos
 1. Le modèle écrit le code et les textes de la scène, séparément.
 2. Le compilateur refuse tout import ou mot hors de la liste.
 3. La scène tourne dans le bac à sable et sa mise en page est mesurée.
-4. Si le modèle lit les images, il relit un rendu de la scène et note les défauts.
+4. Si le modèle lit les images, il relit trois images de la scène et note les défauts.
 5. En cas de refus, il recommence avec la raison.
 
 Il a quatre essais : deux avec le modèle standard, deux avec le modèle fort. À partir du troisième, il peut simplifier l'intention, et le journal dit ce qu'il a retiré. Après quatre échecs, un gabarit prend la place si le storyboard en avait prévu un.
@@ -36,7 +36,7 @@ Ce code est écrit par une machine à partir d'une page web que tu ne contrôles
 
 - Imports permis : `react`, `remotion`, `ms-kit`. Rien d'autre.
 - Mots refusés partout, même dans une chaîne : `fetch`, `window`, `document`, `eval`, `process`, `constructor` et leurs voisins. La liste complète est dans [ms-kit](/docs/ms-kit/#ce-qui-est-refusé).
-- Politique de sécurité de la page sans `unsafe-eval`.
+- Politique de sécurité de la page : `unsafe-eval` ne sert qu'à compiler, il est retiré avant que la scène s'exécute.
 - Navigateur de rendu derrière une garde, qui refuse toute requête hors du port du rendu.
 - Soixante secondes par image au plus : une boucle infinie est tuée.
 - Dans le studio, l'aperçu vit dans un cadre isolé.

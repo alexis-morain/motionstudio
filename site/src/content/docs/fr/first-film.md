@@ -11,7 +11,7 @@ Choisis une des trois voies. L'app est la plus simple si tu veux partir d'un sit
 2. Au premier lancement, l'app télécharge un Chrome de rendu d'environ 140 Mo, une seule fois.
 3. Dans les réglages, branche ton modèle. Si Claude Code est déjà connecté sur ton ordinateur, l'app le trouve. Les autres voies sont dans [Brancher un modèle](/docs/brancher-un-modele/).
 4. Clique sur « Faire mon premier film, guidé ». Colle l'adresse de ton site, garde la durée sur « Auto » et lance.
-5. Relis la planche. Clique une scène pour changer son texte, ou écris ce que tu veux dans « Demander une modification ».
+5. Relis la planche. Clique sur une scène pour changer son texte, ou écris ce que tu veux dans « Demander une modification ».
 6. Ouvre l'onglet Export, choisis une musique si tu en veux une, puis « Rendre le MP4 ».
 
 Bun, ffmpeg et ffprobe sont dans l'app. Tu n'as rien d'autre à installer.
@@ -48,7 +48,7 @@ bun scripts/ms.ts verifier
 bun scripts/ms.ts film https://exemple.fr films/exemple --duree 25 --format 16:9
 ```
 
-Au bout de deux minutes environ, ouvre `films/exemple/STORYBOARD.md`. Corrige en une phrase si besoin, puis rends :
+Au bout d'une à deux minutes, ouvre `films/exemple/STORYBOARD.md`. Corrige en une phrase si besoin, puis rends :
 
 ```bash
 bun scripts/ms.ts demande films/exemple 3 "raccourcis le titre"
@@ -66,7 +66,7 @@ bun scripts/ms.ts film https://exemple.fr films/exemple \
   --brief "Pour des artisans qui font leurs devis le soir. Idée : le devis part depuis le chantier. Fin : essai gratuit sur exemple.fr."
 ```
 
-Une seule idée par film. Si tu en as trois, fais trois films : chacun prend deux minutes.
+Une seule idée par film. Si tu en as trois, fais trois films : chacun prend quelques minutes.
 
 ## Ensuite
 
