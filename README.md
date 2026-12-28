@@ -9,6 +9,7 @@ Libre et gratuit : pas de compte, pas de filigrane, rien à payer à MotionStudi
 *[Full English version](README.en.md), summary [below](#in-english).*
 
 - Site : https://motionstudio.morain.fr
+- Documentation : https://motionstudio.morain.fr/docs/
 - Studio web, sans installation : https://studio.motionstudio.morain.fr
 - App de bureau (Mac, Windows) : [dernière version](https://github.com/alexis-morain/motionstudio/releases/latest)
 

@@ -17,6 +17,8 @@ Direction : « Type and nothing else » (`.taste-skill/direction.json`, graine 1
 | --- | --- |
 | `src/pages/index.astro`, `src/pages/en/index.astro`, `src/pages/404.astro` | Les trois pages ; FR et EN rendent le même `Page.astro` avec leur dictionnaire. |
 | `src/i18n/fr.ts`, `src/i18n/en.ts` | Tout le texte, un fichier par langue (EN a la forme de FR, typé), et les storyboards réels des exemples. `typo.ts` pose apostrophes courbes et espaces insécables du français à la construction. Un texte changé dans l'une se change dans l'autre. |
+| `src/content/docs/<fr\|en>/<id>.md`, `src/docs/plan.ts` | La documentation (`/docs/`, `/en/docs/`) : une page Markdown par langue, ordre et adresses dans le plan. Ajouter une page = le plan + deux fichiers ; `tests/site-docs.test.ts` contrôle le tout. |
+| `src/layouts/Docs.astro`, `src/styles/docs.css`, `src/scripts/docs.ts` | Mise en page, styles et recherche de la doc. Vignettes des scènes : `scripts/vignettes-docs.py`. |
 | `src/components/` | Un composant par section : `Header`, `Hero`, `Film`, `Champ`, `Barre`, `Phrase`, `Demos`, `Choix`, `Fonctions`, `Prix`, `Faq`, `Fin`, `Pied`. |
 | `src/styles/global.css` | Tout le CSS (jetons, chapitres, sections, téléphone, mode réduit). |
 | `src/scripts/main.ts` | Le seul script : Lenis, couture du hero, couleur d'en-tête, entrées, film du haut, champ géant, barre de rendu, liste de fonctions, démos. |

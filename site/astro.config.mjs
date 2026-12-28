@@ -8,4 +8,5 @@ export default defineConfig({
   build: { format: "directory", inlineStylesheets: "auto" },
   devToolbar: { enabled: false },
   compressHTML: true,
+  markdown: { shikiConfig: { theme: "vesper" } }, // code de la documentation (src/content/docs)
 });

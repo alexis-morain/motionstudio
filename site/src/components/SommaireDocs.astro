@@ -1,0 +1,22 @@
+---
+import { getEntry } from "astro:content";
+import { typo } from "../i18n/typo";
+import { adresse, PLAN, type Langue } from "../docs/plan";
+interface Props { lang: Langue; id: string }
+const { lang, id } = Astro.props;
+const groupes = await Promise.all(PLAN.map(async (g) => ({
+  nom: g[lang],
+  pages: await Promise.all(g.pages.map(async (p) => {
+    const { data } = (await getEntry("docs", `${lang}/${p.id}`))!;
+    return { href: adresse(p, lang), texte: typo(data.court ?? data.titre, lang), ici: p.id === id };
+  })),
+})));
+---
+{groupes.map((g) => (
+  <div class="groupe">
+    <p>{g.nom}</p>
+    <ul>
+      {g.pages.map((p) => <li><a href={p.href} aria-current={p.ici ? "page" : undefined}>{p.texte}</a></li>)}
+    </ul>
+  </div>
+))}

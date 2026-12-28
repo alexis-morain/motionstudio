@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://motionstudio.morain.fr/sitemap.xml
+Sitemap: https://motionstudio.morain.fr/sitemap-docs.xml

@@ -1,0 +1,6 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import { chemins } from "../../docs/plan";
+export const getStaticPaths = () => chemins("fr");
+---
+<Docs lang="fr" id={Astro.props.id} />

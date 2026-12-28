@@ -1,0 +1,6 @@
+---
+import { finir } from "../docs/html";
+interface Props { lang: "fr" | "en" }
+const html = finir(await Astro.slots.render("default"), Astro.props.lang);
+---
+<Fragment set:html={html} />

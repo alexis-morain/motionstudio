@@ -1,0 +1,111 @@
+---
+import { getEntry, render } from "astro:content";
+import "../styles/global.css";
+import "../styles/docs.css";
+import Corps from "../components/CorpsDocs.astro";
+import Sommaire from "../components/SommaireDocs.astro";
+import { DEPOT, TELECHARGER } from "../i18n/liens";
+import { typo } from "../i18n/typo";
+import { adresse, PAGES, SITE, TEXTES, type Langue } from "../docs/plan";
+interface Props { lang: Langue; id: string }
+const { lang, id } = Astro.props;
+const t = TEXTES[lang];
+const autre: Langue = lang === "fr" ? "en" : "fr";
+const rang = PAGES.findIndex((p) => p.id === id);
+const page = PAGES[rang];
+const entree = await getEntry("docs", `${lang}/${id}`);
+if (!entree) throw new Error(`doc sans texte : ${lang}/${id}`);
+const { Content, headings } = await render(entree);
+const titre = typo(entree.data.titre, lang);
+const description = typo(entree.data.description, lang);
+const ancres = headings.filter((h) => h.depth === 2);
+const voisin = async (i: number) => {
+  const p = PAGES[i];
+  if (!p) return null;
+  const { data } = (await getEntry("docs", `${lang}/${p.id}`))!;
+  return { href: adresse(p, lang), titre: typo(data.court ?? data.titre, lang) };
+};
+const [avant, apres] = [await voisin(rang - 1), await voisin(rang + 1)];
+const url = SITE + adresse(page, lang);
+const titrePage = id === "index" ? `${t.docs} · MotionStudio` : `${titre} · MotionStudio`;
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titrePage}</title>
+  <meta name="description" content={description}>
+  <link rel="canonical" href={url}>
+  <link rel="alternate" hreflang="fr" href={SITE + adresse(page, "fr")}>
+  <link rel="alternate" hreflang="en" href={SITE + adresse(page, "en")}>
+  <link rel="alternate" hreflang="x-default" href={SITE + adresse(page, "en")}>
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MotionStudio">
+  <meta property="og:title" content={titrePage}>
+  <meta property="og:description" content={description}>
+  <meta property="og:url" content={url}>
+  <meta property="og:image" content={`${SITE}/og.jpg`}>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f4f3f0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/polices/big-shoulders-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/polices/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body class="docs" data-copier={t.copier} data-copie={t.copie}>
+  <a class="saut" href="#contenu">{t.saut}</a>
+  <header class="barre" data-ink="papier">
+    <div class="docs-marque">
+      <a class="marque" href={lang === "fr" ? "/" : "/en/"} aria-label={t.accueil}>MotionStudio</a>
+      <a class="docs-titre" href={adresse(PAGES[0], lang)}>Docs</a>
+    </div>
+    <nav aria-label={t.navHaut}>
+      <a class="docs-source" href={DEPOT}>{t.code}</a>
+      <a class="langue" href={adresse(page, autre)} hreflang={autre} lang={autre}>{t.langue}</a>
+      <a class="bouton" href={TELECHARGER}>{t.telecharger}</a>
+    </nav>
+  </header>
+  <div class="docs-grille">
+    <div class="docs-cote">
+      <div class="docs-recherche" data-index={t.index} data-aucun={t.aucun}>
+        <label class="sr" for="chercher">{t.chercher}</label>
+        <input id="chercher" type="search" placeholder={t.chercher} autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <p class="sr" role="status" id="chercher-etat"></p>
+        <ul id="chercher-liste" hidden></ul>
+      </div>
+      <nav class="docs-nav" aria-label={t.nav}><Sommaire lang={lang} id={id} /></nav>
+      <details class="docs-menu">
+        <summary>{t.menu}</summary>
+        <nav aria-label={t.nav}><Sommaire lang={lang} id={id} /></nav>
+      </details>
+    </div>
+    <main id="contenu" tabindex="-1">
+      <article class="prose">
+        <h1>{titre}</h1>
+        <p class="chapo">{description}</p>
+        <Corps lang={lang}><Content /></Corps>
+      </article>
+      <nav class="docs-suite" aria-label={`${t.avant}, ${t.apres}`}>
+        {avant ? <a rel="prev" href={avant.href}><span>{t.avant}</span>{avant.titre}</a> : <span />}
+        {apres ? <a rel="next" href={apres.href}><span>{t.apres}</span>{apres.titre}</a> : null}
+      </nav>
+      <footer class="docs-pied">
+        <p>{t.piedNote}</p>
+        <p>
+          <a href={`${DEPOT}/edit/main/site/src/content/docs/${lang}/${id}.md`}>{t.modifier}</a>
+          <a href={`${DEPOT}/issues/new`}>{t.signaler}</a>
+        </p>
+      </footer>
+    </main>
+    <aside class="docs-ancres">
+      {ancres.length > 1 ? (
+        <nav aria-label={t.surPage}>
+          <p>{t.surPage}</p>
+          <ul>{ancres.map((h) => <li><a href={`#${h.slug}`}>{typo(h.text, lang)}</a></li>)}</ul>
+        </nav>
+      ) : null}
+    </aside>
+  </div>
+  <script>import "../scripts/docs.ts";</script>
+</body>
+</html>

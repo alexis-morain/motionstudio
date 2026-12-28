@@ -13,6 +13,7 @@ Rendering relies on Remotion, which is **not** open source: free for individuals
 three people, paid beyond that. See [Licence](#licence).
 
 - Website: https://motionstudio.morain.fr/en/
+- Documentation: https://motionstudio.morain.fr/en/docs/
 - Web studio, nothing to install: https://studio.motionstudio.morain.fr
 - Desktop app (Mac, Windows): [latest release](https://github.com/alexis-morain/motionstudio/releases/latest)
 
